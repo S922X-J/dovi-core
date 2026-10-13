@@ -45,11 +45,12 @@ bash -n .envrc
 nix flake check --no-build --all-systems
 nix develop --command uv sync --locked
 nix develop --command uv run --locked python -c 'import tomllib; tomllib.load(open("pyproject.toml", "rb"))'
+nix develop --command uv run --locked python -m unittest discover -s tests -v
 git diff --check
 git diff --cached --check
 ```
 
-No analysis code or runtime tests exist yet. Add a focused test with each
+Offline CRC-reader tests use synthetic fixtures. Add a focused test with each
 nontrivial analysis tool; kernel builds and hardware tests are separate gates.
 
 ## Documentation

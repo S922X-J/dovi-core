@@ -3,6 +3,8 @@
 Research date: 2026-10-13 UTC. This page preserves source reconnaissance.
 Subsequent [acquisition and static inventory](8wj-acquisition.md) records the
 current Amlogic-no candidate, hashes, source pins and unresolved compatibility.
+[Offline image/ABI analysis](lrs-image-abi.md) now corroborates its build identity
+and compares all 17 CRC records (15 match, 2 differ); runtime remains untested.
 HTML sources below returned HTTP 200 and were read with `agnt web-fetch` after
 `agnt web-search` discovery.
 
@@ -84,7 +86,8 @@ independently tested. See [acquisition evidence](8wj-acquisition.md).
 ## Binary-analysis sequence
 
 Acquisition and initial ELF inventory are now recorded for the newer candidate.
-The remaining sequence below still requires image/ABI and behavioral evidence.
+Image identity and initial ABI comparisons are also recorded. The sequence below
+remains the broader workflow; full ABI and behavioral evidence are still needed.
 
 1. Confirm AM6+ versus AM6B+ and the intended CoreELEC/kernel version.
 2. Acquire one approved module into ignored `artifacts/`; record URL, UTC time,
