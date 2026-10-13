@@ -3,8 +3,9 @@
 Research workspace for the Dolby Vision `dovi.ko` used with CoreELEC on Ugoos
 AM6+/AM6B+ (Amlogic S922X-J).
 
-**Status:** environment scaffold and source reconnaissance only. No firmware
-acquired, module analyzed, or replacement C implemented.
+**Status:** patched module and CoreELEC image acquired; source revisions pinned
+and downloaded; static ELF inventory recorded. No replacement C or hardware
+validation. See [acquisition evidence](docs/8wj-acquisition.md).
 
 ## Setup
 
@@ -27,9 +28,10 @@ Intel macOS. See [CONTRIBUTING.md](CONTRIBUTING.md) for checks and workflow.
 firmware from the separately supplied module used by CoreELEC. The exact device
 variant and module/kernel pair must be established before reconstruction.
 
-First milestone: acquire one approved artifact, record provenance and SHA-256,
-then inventory ELF headers, sections, module metadata, symbols, and relocations
-without executing it. Match dependencies against the corresponding kernel tree.
+Acquisition and initial ELF inventory are recorded for the 20261013 Amlogic-no
+candidate. Next: verify image build identity and module ABI against the pinned
+kernel and drivers, then recover one testable callback path. Source pins and
+successful module loading would not alone establish functional compatibility.
 
 Longer-term goal: recover testable behavior and implement maintainable C with a
 small kernel/hardware adapter. This is a proposed direction, not an established

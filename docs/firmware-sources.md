@@ -1,8 +1,10 @@
 # Firmware and module sources
 
-Research date: 2026-10-13 UTC. Scope: locate sources, not acquire or analyze
-binaries. HTML sources below returned HTTP 200 and were read with
-`agnt web-fetch` after `agnt web-search` discovery.
+Research date: 2026-10-13 UTC. This page preserves source reconnaissance.
+Subsequent [acquisition and static inventory](8wj-acquisition.md) records the
+current Amlogic-no candidate, hashes, source pins and unresolved compatibility.
+HTML sources below returned HTTP 200 and were read with `agnt web-fetch` after
+`agnt web-search` discovery.
 
 ## Findings
 
@@ -75,9 +77,14 @@ compatibility. We have not acquired that artifact or verified its ELF headers.
 `5.15_2.6_dovi_patched.ko`, and includes an S922X success report. This is a distinct
 newer target; do not mix it into the historical `-ng` baseline or treat the older
 guide's statement about FEL availability as current for all CoreELEC branches.
-Attachments and runtime claims have not been independently tested.
+The user-supplied current attachment has since been statically inventoried;
+its original retrieval URL remains unverified. Runtime claims have not been
+independently tested. See [acquisition evidence](8wj-acquisition.md).
 
-## First binary-analysis milestone
+## Binary-analysis sequence
+
+Acquisition and initial ELF inventory are now recorded for the newer candidate.
+The remaining sequence below still requires image/ABI and behavioral evidence.
 
 1. Confirm AM6+ versus AM6B+ and the intended CoreELEC/kernel version.
 2. Acquire one approved module into ignored `artifacts/`; record URL, UTC time,
