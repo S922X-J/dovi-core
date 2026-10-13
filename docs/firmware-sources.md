@@ -7,6 +7,8 @@ current Amlogic-no candidate, hashes, source pins and unresolved compatibility.
 and compares all 17 CRC records (15 match, 2 differ); runtime remains untested.
 [Parser lifecycle analysis](4mk-parser-lifecycle.md) maps static allocation,
 reset/release ownership and shared-state limits against pinned callers.
+[Bounded process analysis](w0i-process-contract.md) records DOVI framing,
+fixed output limits, partial errors and an unmeasured vector/oracle matrix.
 HTML sources below returned HTTP 200 and were read with `agnt web-fetch` after
 `agnt web-search` discovery.
 
