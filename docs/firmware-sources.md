@@ -5,6 +5,8 @@ Subsequent [acquisition and static inventory](8wj-acquisition.md) records the
 current Amlogic-no candidate, hashes, source pins and unresolved compatibility.
 [Offline image/ABI analysis](lrs-image-abi.md) now corroborates its build identity
 and compares all 17 CRC records (15 match, 2 differ); runtime remains untested.
+[Parser lifecycle analysis](4mk-parser-lifecycle.md) maps static allocation,
+reset/release ownership and shared-state limits against pinned callers.
 HTML sources below returned HTTP 200 and were read with `agnt web-fetch` after
 `agnt web-search` discovery.
 

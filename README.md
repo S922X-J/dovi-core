@@ -6,8 +6,9 @@ AM6+/AM6B+ (Amlogic S922X-J).
 **Status:** patched module and CoreELEC image acquired; source revisions pinned
 and downloaded; image identity, 17 CRC records and callback slots compared.
 15 CRCs match; 2 differ. No replacement C or hardware validation. See
-[acquisition evidence](docs/8wj-acquisition.md) and
-[image/ABI findings](docs/lrs-image-abi.md).
+[acquisition evidence](docs/8wj-acquisition.md),
+[image/ABI findings](docs/lrs-image-abi.md), and
+[parser lifecycle](docs/4mk-parser-lifecycle.md).
 
 ## Setup
 
@@ -32,9 +33,11 @@ variant and module/kernel pair must be established before reconstruction.
 
 Acquisition and initial ELF inventory are recorded for the 20261013 Amlogic-no
 candidate. Image identity now corroborates the pinned build; callback-table
-bounds and full ABI equivalence remain open. Next: recover the multi-parser
-context lifecycle, then one testable processing path. Source pins and successful
-module loading would not alone establish functional compatibility.
+bounds and full ABI equivalence remain open. Static multi-parser lifecycle now
+maps three owned allocations, ignored flags and shared counter state. Next:
+trace one bounded processing path and define test vectors/oracle requirements.
+Source pins and successful module loading would not alone establish functional
+compatibility.
 
 Longer-term goal: recover testable behavior and implement maintainable C with a
 small kernel/hardware adapter. This is a proposed direction, not an established
