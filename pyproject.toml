@@ -1,0 +1,9 @@
+[project]
+name = "dovi-ko-reverse-eng"
+version = "0.1.0"
+description = "Static analysis and reconstruction research for the Amlogic Dolby Vision kernel module"
+requires-python = ">=3.13,<3.14"
+dependencies = []
+
+[tool.uv]
+package = false

@@ -1,0 +1,43 @@
+# Contributing
+
+Use a Bead for each meaningful change. Start with `bd prime`, `bd ready`, and
+`agnt work direct-start <id> --claim`. Use Pi planning, verification, and review
+skills when relevant; keep plans under `.pi/plans/`.
+
+## Environment
+
+Review `.envrc`, then run:
+
+```sh
+direnv allow
+uv sync --locked
+```
+
+Without direnv, use `nix develop`. Nix supplies Python 3.13, uv, Git, ripgrep,
+`file`, and LLVM tools including `llvm-readelf` and `llvm-objdump`.
+Use `uv run` for Python work. There is no installable Python package yet.
+
+## Test commands
+
+```sh
+bash -n .envrc
+nix flake check --no-build --all-systems
+nix develop --command uv sync --locked
+nix develop --command uv run --locked python -c 'import tomllib; tomllib.load(open("pyproject.toml", "rb"))'
+git diff --check
+git diff --cached --check
+```
+
+These check scaffolding, not firmware behavior. Add focused tests when adding
+analysis code. A successful host shell does not prove Linux kernel compatibility.
+
+## Evidence and completion
+
+Keep acquired binaries in ignored `artifacts/`; record hashes and provenance in
+docs. Do not load or execute unknown modules. Keep inferred behavior distinct
+from directly observed behavior and independently implemented code.
+
+Request review for substantive changes. Commit only authorized task-owned files,
+then use `agnt work direct-closeout <id> --outcome success --reason "..."`.
+Closeout exports/verifies portable Beads state; it does not push. No Git remote,
+hooks, CI, or release automation is configured by this bootstrap.

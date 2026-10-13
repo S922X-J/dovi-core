@@ -1,0 +1,108 @@
+# Firmware and module sources
+
+Research date: 2026-10-13 UTC. Scope: locate sources, not acquire or analyze
+binaries. HTML sources below returned HTTP 200 and were read with
+`agnt web-fetch` after `agnt web-search` discovery.
+
+## Findings
+
+### 1. CoreELEC's S922X-J installation target
+
+[CoreELEC installation guide](https://discourse.coreelec.org/t/guide-s922x-j-ugoos-am6b-coreelec-ng-installation-and-faqs/51231)
+lists Ugoos AM6+, AM6B+, and Minix U22X-J (Max). It specifies:
+
+- `CoreELEC-Amlogic-ng.arm-21.3-Omega-Generic.img.gz`.
+- A separate `dovi.ko` copied to the boot partition.
+- For AM6B+, `g12b_s922x_ugoos_am6b.dtb` renamed to `dtb.img`.
+
+Reply 20 by vpeter says some devices supply the correct module from Android;
+otherwise it must be copied manually, and it will not be bundled in the image.
+This is a maintainer statement, not an independently inspected image inventory.
+
+The [21.3-Omega release page](https://github.com/CoreELEC/CoreELEC/releases/tag/21.3-Omega)
+exists and describes the release. Its asset list did not render in the fetched
+HTML; the image filename above comes from the installation guide.
+
+The [CoreELEC Ugoos wiki](https://wiki.coreelec.org/coreelec:ugoos) distinguishes
+AM6/AM6 Plus/AM6 Pro device trees from AM6B Plus. Do not select firmware merely
+from the shorthand "AM6". Exact physical variant remains unconfirmed.
+
+### 2. Standalone module linked by that guide
+
+The guide's primary download points to a **Stream DV8555 Altice Android dump**,
+not a Ugoos stock firmware image. Observed source coordinates:
+
+```text
+Host: dumps.tadiphone.dev
+Repository: dumps/stream/dv8555-altice
+Ref: franklin-user-12-STTC.220815.001-20230722-release-keys
+Member: odm/lib/modules/dovi.ko
+```
+
+The exact raw endpoint is available via the guide's first `dovi.ko` link.
+A headers-only check returned HTTP 200, `application/octet-stream`, and
+`Content-Length: 1292544`. This establishes endpoint availability only, not
+binary identity, authenticity, architecture, version, or compatibility.
+No SHA-256 is available because no binary was downloaded. The guide also
+lists Google Drive and Mega mirrors; their contents were not checked.
+
+**Recommended first acquisition:** this guide-linked standalone module, after
+approval, for the historical CoreELEC `-ng` target. Record its exact final URL
+and SHA-256; do not describe it as extracted from Ugoos stock firmware.
+
+### 3. Ugoos stock firmware source
+
+[Ugoos stable firmware v0.5.4 announcement](https://ugoos.com/stable-firmware-version-0-5-4-for-x2-x3-am6-families-available)
+(2022-10-18) publishes an AM6-family firmware folder link under "Ugoos AM6".
+Its changelog names Dolby Vision changes and a new CoreELEC build.
+
+This is the verified vendor entry point for stock firmware research. Folder
+contents, exact archive names, module presence/path, and hashes remain unchecked.
+Version 0.5.4 is a located release, not a claim about the latest available version.
+Do not assume it contains the same module as the installation guide.
+
+### 4. Useful comparison targets, not interchangeable modules
+
+[64-bit Dolby Vision module for S922X](https://discourse.coreelec.org/t/64bit-dolby-vision-module-for-s922x/50909)
+(2024) describes an Amazon Fire TV Cube 2nd-generation firmware source and
+`/vendor/lib/modules/dovi_vs10.ko`. The author reports a 64-bit kernel/module
+and preliminary loading on other hardware with black video/OSD problems.
+This is useful comparative evidence that loading does not establish functional
+compatibility. We have not acquired that artifact or verified its ELF headers.
+
+[CoreELEC FEL / Amlogic NO support](https://discourse.coreelec.org/t/fel-amlogic-no-support/58631)
+(2026) names `5.15_2.6_dovi_patched_fix_fel.ko`, superseding
+`5.15_2.6_dovi_patched.ko`, and includes an S922X success report. This is a distinct
+newer target; do not mix it into the historical `-ng` baseline or treat the older
+guide's statement about FEL availability as current for all CoreELEC branches.
+Attachments and runtime claims have not been independently tested.
+
+## First binary-analysis milestone
+
+1. Confirm AM6+ versus AM6B+ and the intended CoreELEC/kernel version.
+2. Acquire one approved module into ignored `artifacts/`; record URL, UTC time,
+   byte size, SHA-256, and any containing firmware/member path.
+3. Inspect with `file`, `llvm-readelf`, and `llvm-objdump`: ELF class/machine,
+   sections, `.modinfo`/vermagic, symbol versions, imports/exports, relocations,
+   and entry points. Never infer module architecture from an image's `arm` label.
+4. Identify the matching kernel source revision/config and existing open-source
+   Dolby Vision integration before reconstructing interfaces already available.
+5. Establish whether the blob contains processing algorithms, vendor glue, or
+   both; use focused decompilation only after this inventory.
+6. Build tests for recovered behavior, then choose a bounded kernel/hardware
+   target for a C implementation. No module execution or device flashing is
+   authorized by the current reconnaissance scope.
+
+## Portability limits
+
+Recovering equivalent C is a research goal, not a guarantee of recovering the
+original source. Kernel APIs/configuration, architecture, vendor video drivers,
+and hardware interfaces constrain portability. Secure firmware or provisioned
+state may also matter; these are unresolved hypotheses until the artifact and
+its integration are examined.
+
+Separate algorithmic code from kernel integration only when evidence supports
+that boundary. A compile or successful module load is not proof of correct
+Dolby Vision/FEL output. No "any Linux kernel" support claim is justified.
+Publicly hosted firmware does not establish rights to redistribute the binary
+or reconstructed implementation; licensing remains unresolved.

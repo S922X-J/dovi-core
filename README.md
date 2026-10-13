@@ -1,0 +1,41 @@
+# dovi-ko-reverse-eng
+
+Research workspace for the Dolby Vision `dovi.ko` used with CoreELEC on Ugoos
+AM6+/AM6B+ (Amlogic S922X-J).
+
+**Status:** environment scaffold and source reconnaissance only. No firmware
+acquired, module analyzed, or replacement C implemented.
+
+## Setup
+
+Install Nix with flakes enabled and direnv with nix-direnv integration, then:
+
+```sh
+direnv allow
+uv sync --locked
+```
+
+Alternatively, run `nix develop` and then `uv sync --locked`. Nix provides Python
+3.13, uv, Git, ripgrep, `file`, and LLVM inspection tools. No Python dependencies
+or distributable package are needed yet. Shell outputs cover x86-64 Linux,
+AArch64 Linux, and Apple Silicon macOS; the pinned nixpkgs no longer supports
+Intel macOS. See [CONTRIBUTING.md](CONTRIBUTING.md) for checks and workflow.
+
+## Research target
+
+[Source reconnaissance](docs/firmware-sources.md) distinguishes the Ugoos vendor
+firmware from the separately supplied module used by CoreELEC. The exact device
+variant and module/kernel pair must be established before reconstruction.
+
+First milestone: acquire one approved artifact, record provenance and SHA-256,
+then inventory ELF headers, sections, module metadata, symbols, and relocations
+without executing it. Match dependencies against the corresponding kernel tree.
+
+Longer-term goal: recover testable behavior and implement maintainable C with a
+small kernel/hardware adapter. This is a proposed direction, not an established
+architecture. Compiling against one kernel does not prove correct video output;
+"any Linux kernel" is not a supportable compatibility promise. Vendor interfaces,
+architecture, hardware, and firmware dependencies must first be measured.
+
+Keep binary inputs under ignored `artifacts/`. Public download availability does
+not establish redistribution rights or a license for reconstructed code.

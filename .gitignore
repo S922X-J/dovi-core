@@ -5,3 +5,11 @@
 .beads-credential-key
 .beads/proxieddb/
 *.gate.lock*
+
+.direnv/
+.envrc.local.d/
+.worktrees/
+.venv/
+__pycache__/
+*.py[cod]
+artifacts/
