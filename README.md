@@ -8,8 +8,9 @@ and downloaded; image identity, 17 CRC records and callback slots compared.
 15 CRCs match; 2 differ. No replacement C or hardware validation. See
 [acquisition evidence](docs/8wj-acquisition.md),
 [image/ABI findings](docs/lrs-image-abi.md),
-[parser lifecycle](docs/4mk-parser-lifecycle.md), and
-[bounded process contract](docs/w0i-process-contract.md).
+[parser lifecycle](docs/4mk-parser-lifecycle.md),
+[bounded process contract](docs/w0i-process-contract.md), and
+[bitstream/header bounds](docs/r8x-header-bounds.md).
 
 ## Setup
 
@@ -38,7 +39,10 @@ bounds and full ABI equivalence remain open. Static multi-parser lifecycle now
 maps three owned allocations, ignored flags and shared counter state. The bounded
 DOVI process trace records framing, fixed output limits, partial-output behavior
 and unsafe short/all-zero input paths. Static vectors are not runtime results.
-Next: trace bitstream/header bounds before choosing executable oracle tests.
+Bitstream/header readers lack logical exhaustion errors and can consume stale
+slot bytes or recycle tail bits. Header acceptance is not valid-RPU proof.
+Next: header semantic validation and reference selection; executable oracle
+and hardware tests remain separate gates.
 Source pins and successful module loading would not alone establish functional
 compatibility.
 
