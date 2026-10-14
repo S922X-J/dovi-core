@@ -41,7 +41,11 @@ Revised evidence policy now permits one provisional private 140-byte candidate,
 justified by referenced ETSI composing clauses and pinned libplacebo consumer code.
 Two output-blind derivations match, with upstream-test exposure and shared-source/
 model limits disclosed. Focused checks do not prove normative or rendered FEL;
-maximum correspondence remains provisional. Execution and hardware gates stay closed.
+maximum correspondence remains provisional. The separately approved
+[3qp offline comparison](3qp-libdovi-comparison.md) now observes libdovi accept
+that unchanged candidate with matching fields/CRC, profile 7/FEL and no remainder.
+Reader consumption is source-inferred, not cursor telemetry. Vendor execution,
+harness and hardware gates remain closed.
 HTML sources below returned HTTP 200 and were read with `agnt web-fetch` after
 `agnt web-search` discovery.
 

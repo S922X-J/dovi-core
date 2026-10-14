@@ -18,8 +18,9 @@ and downloaded; image identity, 17 CRC records and callback slots compared.
 [private syntax projections](docs/qzh-private-syntax-projections.md),
 [complete-input evidence blocker](docs/lda-complete-input-blocker.md),
 [BDA source follow-up](docs/432-bda-source-gaps.md),
-[selected libdovi domain/CRC basis](docs/ved-libdovi-domain.md), and
-[provisional private candidate](docs/fmw-candidate-audit.md).
+[selected libdovi domain/CRC basis](docs/ved-libdovi-domain.md),
+[provisional private candidate](docs/fmw-candidate-audit.md), and
+[isolated libdovi comparison](docs/3qp-libdovi-comparison.md).
 
 ## Setup
 
@@ -64,7 +65,10 @@ ISO 2013 equivalence remains unchecked. Under revised evidence policy, ETSI comp
 semantics and a pinned libplacebo residual consumer now justify one provisional
 private 140-byte candidate. Two output-blind derivations match bytes/CRC and focused
 checks pass; upstream-test exposure and shared-source/model limits are disclosed.
-The ETSI-to-modern maximum interpretation remains provisional, not a normative bridge.
+An approved offline sandbox comparison now accepts that unchanged input: libdovi
+returns profile 7/FEL, matching fields and CRC, with no remainder. Reader-position
+consumption is source-inferred, not directly measured. The ETSI-to-modern maximum
+interpretation remains provisional, not a normative bridge.
 This is implementation-based research, not BDA or rendered-FEL conformance. FFmpeg explicitly
 credits dovi_tool, so their agreement is not independent corroboration. ETSI CCM 001
 supplies CM semantics and HDR-DM transport syntax, not RPU wire-header grammar.
@@ -84,10 +88,10 @@ output modes, chip capabilities and performance remain unknown. A small
 kernel/hardware adapter is a hypothesis, not an established architecture.
 Compiling or loading against one kernel does not prove correct video/FEL output;
 "any Linux kernel" is not a supportable compatibility promise. The
-[private candidate audit](docs/fmw-candidate-audit.md) now bounds the next gate:
-a separately scoped and approved isolated comparison. The historical BDA route
-stays blocked; explicit sequence fields avoid its missing inferences rather than
-resolving them. No harness implementation or execution starts automatically.
+[isolated comparison](docs/3qp-libdovi-comparison.md) completes one libdovi check,
+not the next vendor-side ABI/state/framing or harness gate; those require separate
+scope and approval. The historical BDA route stays blocked; explicit sequence
+fields avoid its missing inferences rather than resolving them. No harness implementation or execution starts automatically.
 
 Keep binary inputs under ignored `artifacts/`. Public download availability does
 not establish redistribution rights or a license for reconstructed code.

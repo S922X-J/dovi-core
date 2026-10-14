@@ -25,7 +25,11 @@ revised evidence policy, referenced ETSI composing clauses and a pinned libplace
 residual consumer now justify one provisional private candidate: 140 bytes, two
 matching output-blind derivations and focused checks. Maximum correspondence is
 provisional; consumer clipping differs, and upstream-test exposure plus shared-source/
-model limits are disclosed. No normative/rendered-FEL or execution claim follows.
+model limits are disclosed. No normative/rendered-FEL or execution claim follows
+from that authoring alone. The subsequent approved [3qp isolated comparison](3qp-libdovi-comparison.md)
+observes pinned libdovi accept the unchanged candidate with matching fields/CRC,
+profile 7/FEL and no remainder. Consumed position remains source-inferred; vendor
+execution, harness work and rendered-FEL proof remain separate gates.
 
 ## Result and boundary
 

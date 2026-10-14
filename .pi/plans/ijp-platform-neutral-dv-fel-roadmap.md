@@ -89,7 +89,7 @@ Record exclusions and failures. A blocked exam is not a passed milestone.
 
 | Phase | Work boundary | Exam required to advance |
 | --- | --- | --- |
-| 0. Independent evidence and oracle | `juv` specification complete; `qzh` admits narrow private header projections; `lda` identifies a complete-input evidence blocker; `432` stops the BDA source route; `ved` deliberately selects a pinned libdovi subset and provisional ISO 2000 CRC basis; `fmw` derives one provisional private candidate under revised evidence policy. See current next action below | One implementation-based input exists with disclosed independence/semantic limits, not a full-wrapper corpus. Specification identifies admission, ABI/state/call-order, bounds, isolation and execution-approval gates; it is not execution or equivalence proof |
+| 0. Independent evidence and oracle | `juv` specification complete; `qzh` admits narrow private header projections; `lda` identifies a complete-input evidence blocker; `432` stops the BDA source route; `ved` deliberately selects a pinned libdovi subset and provisional ISO 2000 CRC basis; `fmw` derives one provisional private candidate; `3qp` observes pinned libdovi accept it in an offline sandbox. See current next action below | One implementation-based input exists with disclosed independence/semantic limits, not a full-wrapper corpus. One libdovi execution matches declared fields/CRC/FEL classification; consumption is source-inferred. Vendor ABI/state/call-order, bounds and harness execution-approval gates remain; no equivalence/rendering proof |
 | 1. Portable metadata behavior | After separate approval, validate and reconstruct bounded parser/state/serialization behavior without kernel or video hardware dependencies | Independent vectors cover accepted inputs, errors, fresh/reset/reuse sequences and output lengths/bytes; tests distinguish intentional safe rejection from hazardous vendor behavior. Demonstrate the declared subset on distinct host architectures. Partial header recovery is not a complete metadata milestone |
 | 2. Same hardware, new kernel | Establish a separately authorized reference on an identified AM6+/AM6B+ first; then integrate the required path on one named new kernel | Resolve ABI/CFI/table bounds and lifetime hazards; compare metadata and reconstructed/output pictures against the reference for declared modes. Prove FEL contribution with discriminating vectors, not load success. Meet preset stability/timing budgets |
 | 3. Another demonstrably capable SoC | Use the capability inventory to select one target with equivalent accessible decode/composition/output operations | Show which functions remain hardware-backed and which are replaced; repeat correctness, FEL-contribution, output-mode and resource exams. State chip/driver/firmware dependencies rather than generalizing to its family |
@@ -137,8 +137,12 @@ stopped at NLQ semantics. Revised policy now permits a provisional choice suppor
 by referenced ETSI composing clauses and pinned libplacebo consumer code. One
 140-byte private input has matching output-blind derivations and focused checks;
 maximum correspondence, upstream-test exposure and shared-source/model limits are
-explicit. Next: separately scope and approve an isolated comparison, preserving
-representation, ABI/state, safety and execution gates. This updates the next-work
-pointer, not historical static evidence. No harness step starts automatically.
+explicit. The approved [3qp isolated comparison](../../docs/3qp-libdovi-comparison.md)
+now observes pinned libdovi accept the unchanged input with matching fields/CRC,
+profile 7/FEL and no remainder. Exact consumed position is source-inferred, not
+an exposed API observation. Next: separately scope and authorize vendor-side
+ABI/state/framing comparison or harness work, preserving representation, logical/
+backing bounds and safety gates. Historical static findings remain unchanged;
+no harness step starts automatically.
 Future implementation and platform experiments need bounded work items and authorization.
 No dates or universal compatibility claims are attached to these phases.
