@@ -11,6 +11,9 @@ reset/release ownership and shared-state limits against pinned callers.
 fixed output limits, partial errors and an unmeasured vector/oracle matrix.
 [Bitstream/header bounds](r8x-header-bounds.md) distinguishes logical overreads
 from arena bounds and records header errors, tail recycling and static vectors.
+[Header/reference validation](3sm-header-references.md) maps semantic tables,
+narrowing and retained bitmap state, including a static NULL-reference error
+sequence; no runtime or independent format oracle is claimed.
 HTML sources below returned HTTP 200 and were read with `agnt web-fetch` after
 `agnt web-search` discovery.
 

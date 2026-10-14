@@ -9,8 +9,9 @@ and downloaded; image identity, 17 CRC records and callback slots compared.
 [acquisition evidence](docs/8wj-acquisition.md),
 [image/ABI findings](docs/lrs-image-abi.md),
 [parser lifecycle](docs/4mk-parser-lifecycle.md),
-[bounded process contract](docs/w0i-process-contract.md), and
-[bitstream/header bounds](docs/r8x-header-bounds.md).
+[bounded process contract](docs/w0i-process-contract.md),
+[bitstream/header bounds](docs/r8x-header-bounds.md), and
+[header/reference validation](docs/3sm-header-references.md).
 
 ## Setup
 
@@ -41,8 +42,10 @@ DOVI process trace records framing, fixed output limits, partial-output behavior
 and unsafe short/all-zero input paths. Static vectors are not runtime results.
 Bitstream/header readers lack logical exhaustion errors and can consume stale
 slot bytes or recycle tail bits. Header acceptance is not valid-RPU proof.
-Next: header semantic validation and reference selection; executable oracle
-and hardware tests remain separate gates.
+Header/reference validation now maps narrowed fields, persistent bitmap state
+and a static accepted-header-to-NULL-reference error sequence. No independent
+format or runtime oracle exists. Next: bounded oracle/harness specification;
+execution and hardware tests remain separate gates.
 Source pins and successful module loading would not alone establish functional
 compatibility.
 
