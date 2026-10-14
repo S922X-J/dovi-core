@@ -10,8 +10,9 @@ and downloaded; image identity, 17 CRC records and callback slots compared.
 [image/ABI findings](docs/lrs-image-abi.md),
 [parser lifecycle](docs/4mk-parser-lifecycle.md),
 [bounded process contract](docs/w0i-process-contract.md),
-[bitstream/header bounds](docs/r8x-header-bounds.md), and
-[header/reference validation](docs/3sm-header-references.md).
+[bitstream/header bounds](docs/r8x-header-bounds.md),
+[header/reference validation](docs/3sm-header-references.md), and
+[oracle/harness specification](docs/juv-oracle-harness.md).
 
 ## Setup
 
@@ -44,8 +45,9 @@ Bitstream/header readers lack logical exhaustion errors and can consume stale
 slot bytes or recycle tail bits. Header acceptance is not valid-RPU proof.
 Header/reference validation now maps narrowed fields, persistent bitmap state
 and a static accepted-header-to-NULL-reference error sequence. No independent
-format or runtime oracle exists. Next: bounded oracle/harness specification;
-execution and hardware tests remain separate gates.
+format or runtime oracle exists. The bounded oracle/harness contract is now
+specified; independent corpus admission and execution remain blocked pending
+separate sourcing, harness validation and approval. Hardware tests remain separate.
 Source pins and successful module loading would not alone establish functional
 compatibility.
 
@@ -56,8 +58,9 @@ sets evidence gates and hardware/driver capability questions. Rendering split,
 output modes, chip capabilities and performance remain unknown. A small
 kernel/hardware adapter is a hypothesis, not an established architecture.
 Compiling or loading against one kernel does not prove correct video/FEL output;
-"any Linux kernel" is not a supportable compatibility promise. Next work remains
-oracle/harness specification, not execution; roadmap closure starts no new research.
+"any Linux kernel" is not a supportable compatibility promise. Next work needs
+human selection of independent-source research or a lawful supplied corpus;
+specification closure starts no new research or execution.
 
 Keep binary inputs under ignored `artifacts/`. Public download availability does
 not establish redistribution rights or a license for reconstructed code.
