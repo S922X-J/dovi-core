@@ -1,0 +1,129 @@
+# Platform-neutral Dolby Vision/FEL research roadmap
+
+Bead: `dovi-ko-reverse-eng-ijp`. Planning baseline: 2026-10-14.
+
+## Goal and scope
+
+The approved ultimate goal is complete Dolby Vision playback, including FEL
+(full enhancement layer), on unrelated chips—not merely loading `dovi.ko` on
+another kernel. Intermediate milestones are portable metadata behavior, the
+same hardware on a new kernel, and another demonstrably capable SoC.
+
+This is a research direction, not a compatibility or delivery promise. Success
+must include the enhancement layer's contribution to reconstructed pictures;
+base-layer playback, metadata parsing, or a display's Dolby Vision indicator
+alone cannot establish FEL correctness. Each milestone needs an explicit
+supported stream/profile and output-mode scope. No claim covers every chip,
+Linux kernel, display, or Dolby Vision mode.
+
+This Bead changes documentation only. It does not select a replacement
+architecture, implement C, or authorize downloads, vendor execution, module
+loading, filesystem mounting, flashing, device access, network probing, push,
+or remote changes. Those remain separately scoped gates.
+
+## Evidence baseline: what exists, what does not
+
+The following reports are the evidence base, not new measurements. Their
+referenced ignored artifacts retain hashes, source bounds and static checks.
+
+| Evidence | Established within the report's scope | Still unproved |
+| --- | --- | --- |
+| [Acquisition](../../docs/8wj-acquisition.md) | Acquired candidate is an AArch64 ELF module; source revisions and local binary hashes recorded | Physical device identity, authenticated patch history, working hardware pairing |
+| [Image/ABI](../../docs/lrs-image-abi.md) | Image identifies Linux 5.15.196; 15 of 17 CRCs match; multi-parser callback prefix mapped | Two CRC differences, full ABI/CFI compatibility, safe loading; HW5 slots lie outside the 96-byte table |
+| [Lifecycle](../../docs/4mk-parser-lifecycle.md) | Three owned allocations; selected reset/release behavior and shared counter mapped statically | Runtime behavior, complete concurrency/lifetime safety |
+| [Process contract](../../docs/w0i-process-contract.md) | Bounded DOVI framing, output limits and partial-error effects mapped | Payload/serializer semantics, control-path algorithms, ATSC/VUI; safe malformed-input handling |
+| [Header bounds](../../docs/r8x-header-bounds.md) | Logical exhaustion gap, stale suffix and recycled tail bits identified | Complete valid-RPU minimum and independent format oracle |
+| [Header/reference validation](../../docs/3sm-header-references.md) | Narrowing, bitmap persistence and bounded accepted-header-to-NULL-reference error sequence mapped | Independent runtime/format validation, complete metadata correctness, rendered video/FEL correctness |
+
+No replacement C, independent oracle, kernel integration test or hardware
+validation exists in this baseline. Static vectors predict bounded behavior;
+they are not observed executions. Existing tests validate research tooling,
+not Dolby Vision decoding. Successful loading would not close these gaps.
+
+## Separate the portability questions
+
+- **Kernel compatibility:** callback signatures, nested layouts, allocation,
+  lifetime/concurrency, CFI and driver integration on one named kernel/device.
+  Rebuilding or matching symbol CRCs is insufficient.
+- **Algorithm independence:** metadata, state transitions, mapping/composition
+  and rendering behavior recovered and checked independently of this module.
+  A portable metadata parser alone does not produce correct pictures.
+- **Hardware independence:** every required decode, pixel-processing and output
+  operation has an accessible equivalent on the target, or a verified software
+  replacement that meets its measured budget.
+
+A small kernel/hardware adapter remains a hypothesis. Do not fix that boundary
+until evidence separates portable algorithms from chip-specific operations.
+
+## Capability investigation required before platform claims
+
+The rendering split between `dovi.ko`, the open driver, firmware and video
+hardware is **unknown**. Output modes, other chips' capabilities and achievable
+performance are also **unknown**. Investigate these questions explicitly; do
+not infer capability from a chip family name or advertised Dolby Vision support.
+
+For the baseline and each proposed target, build an evidence-backed inventory:
+
+| Boundary | Questions to resolve | If unavailable on target |
+| --- | --- | --- |
+| Base/enhancement decoding | Which codec/profile, bit depth and paired-stream paths work? Are decoded BL/EL surfaces accessible and synchronized? | Identify software decode and surface-transfer requirements; do not assume a second decoder is sufficient |
+| FEL reconstruction/composition | Where are residual reconstruction, mapping, resampling, precision and clipping performed? Which operations depend on dedicated video blocks? | Specify independently tested CPU/GPU replacements for missing operations |
+| Metadata/control path | What do parser outputs and `multi_control_path` settings mean? Which tables, registers, CPU checks or firmware services are essential? | Separate portable computation from driver-specific programming; replace dependencies rather than rename interfaces |
+| Buffer/driver integration | What formats, strides, memory access, DMA, fences, scheduling and lifetime rules are required? Are access restrictions or firmware dependencies present? | Establish a lawful accessible path or stop; account for copies, conversion and synchronization |
+| Rendering/output | Who performs display mapping and color conversion? Which player/display-led or other output modes, signaling, precision and sink behaviors are actually supported? | Define a supported output path and its limits; generic HDR output is not proof of the requested DV mode |
+| Resource budget | What throughput, latency, memory, bandwidth, power and thermal limits apply at the declared resolution/frame rate? | Measure a software/hybrid path; if budget fails, narrow the target or defer real-time support |
+
+These are investigation questions, not recovered pipeline facts. Record exact
+chip/revision, kernel, driver/firmware version, stream and output mode alongside
+each result. Distinguish documentation/source evidence, static inference and
+measured behavior. Investigate the baseline split before choosing another SoC;
+repeat the inventory for each candidate. Do not declare one capable until its
+required paths are demonstrated.
+
+## Phases and pass/fail exams
+
+Every exam starts with lawful hashed vectors, reproducible provenance, declared
+scope and expected outcomes. Fix numerical tolerances and performance budgets
+before measuring; exact thresholds remain to be specified, not guessed here.
+Record exclusions and failures. A blocked exam is not a passed milestone.
+
+| Phase | Work boundary | Exam required to advance |
+| --- | --- | --- |
+| 0. Independent evidence and oracle | Next `dovi-ko-reverse-eng-juv`: specify independent header oracle and isolated offline harness only | Specification identifies lawful vectors, independent expected results, ABI/state/call-order and logical/physical buffer bounds, canaries, isolation, stop conditions and exact execution-approval boundary. A specification is not execution or equivalence proof |
+| 1. Portable metadata behavior | After separate approval, validate and reconstruct bounded parser/state/serialization behavior without kernel or video hardware dependencies | Independent vectors cover accepted inputs, errors, fresh/reset/reuse sequences and output lengths/bytes; tests distinguish intentional safe rejection from hazardous vendor behavior. Demonstrate the declared subset on distinct host architectures. Partial header recovery is not a complete metadata milestone |
+| 2. Same hardware, new kernel | Establish a separately authorized reference on an identified AM6+/AM6B+ first; then integrate the required path on one named new kernel | Resolve ABI/CFI/table bounds and lifetime hazards; compare metadata and reconstructed/output pictures against the reference for declared modes. Prove FEL contribution with discriminating vectors, not load success. Meet preset stability/timing budgets |
+| 3. Another demonstrably capable SoC | Use the capability inventory to select one target with equivalent accessible decode/composition/output operations | Show which functions remain hardware-backed and which are replaced; repeat correctness, FEL-contribution, output-mode and resource exams. State chip/driver/firmware dependencies rather than generalizing to its family |
+| 4. Unrelated chips | Replace remaining special video-block dependencies with verified software or other available compute, as needed | Demonstrate end-to-end BL/EL/metadata synchronization, FEL reconstruction, rendering and requested DV output modes on a named unrelated target. Compare against independent/reference pictures and signaling with fixed tolerances; meet real-time budgets for the declared operating point |
+
+Capability investigation runs across phases; it is not postponed until porting
+fails. Phase 2 needs the required control/render path characterized beyond the
+current parser reports. Phase 4 cannot inherit correctness from metadata tests
+or assume that accelerated decoding exposes the surfaces it needs.
+
+For picture exams, use vectors whose expected FEL contribution differs from
+base-layer-only output, plus an independently justified reference. Compare
+reconstructed pixels and final output separately so display processing cannot
+hide an error. Include frame order, seek/reset and stream transitions within
+the declared scope. Specify observation/capture methods and limitations before
+hardware authorization. Offline correctness and real-time playback are separate
+results; neither alone proves the other.
+
+## Gates, limits and next work
+
+Preserve all existing unsafe-input, partial-output, retained-state, concurrency
+and ABI findings when defining a harness or replacement contract. Do not
+reproduce unsafe accesses merely to claim equivalence; document deliberate
+safe deviations and test them. Keep algorithm tests, kernel integration and
+hardware/video exams separate.
+
+Binary acquisition, isolated execution and hardware work each require an exact
+scope and approval before action. Preserve vendor binaries under ignored
+`artifacts/`; public availability does not establish redistribution rights or
+an open-source license for reconstructed code. Licensing and lawful access
+remain constraints, not capabilities unlocked by successful reverse engineering.
+
+The next bounded Bead remains `dovi-ko-reverse-eng-juv`, **specification only**.
+Closing this roadmap does not start it or any new research. Pause for human
+selection; future implementation and platform experiments need their own
+bounded work items and authorization. No dates or universal compatibility
+claims are attached to these phases.

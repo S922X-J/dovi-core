@@ -49,11 +49,15 @@ execution and hardware tests remain separate gates.
 Source pins and successful module loading would not alone establish functional
 compatibility.
 
-Longer-term goal: recover testable behavior and implement maintainable C with a
-small kernel/hardware adapter. This is a proposed direction, not an established
-architecture. Compiling against one kernel does not prove correct video output;
-"any Linux kernel" is not a supportable compatibility promise. Vendor interfaces,
-architecture, hardware, and firmware dependencies must first be measured.
+Ultimate research goal: complete Dolby Vision/FEL playback on unrelated chips,
+through portable metadata behavior, the same hardware on a new kernel, and
+another demonstrably capable SoC. The [phased roadmap](.pi/plans/ijp-platform-neutral-dv-fel-roadmap.md)
+sets evidence gates and hardware/driver capability questions. Rendering split,
+output modes, chip capabilities and performance remain unknown. A small
+kernel/hardware adapter is a hypothesis, not an established architecture.
+Compiling or loading against one kernel does not prove correct video/FEL output;
+"any Linux kernel" is not a supportable compatibility promise. Next work remains
+oracle/harness specification, not execution; roadmap closure starts no new research.
 
 Keep binary inputs under ignored `artifacts/`. Public download availability does
 not establish redistribution rights or a license for reconstructed code.
