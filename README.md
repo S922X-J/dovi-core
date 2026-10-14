@@ -17,8 +17,9 @@ and downloaded; image identity, 17 CRC records and callback slots compared.
 [ETSI applicability/private-use review](docs/dzh-etsi-applicability.md),
 [private syntax projections](docs/qzh-private-syntax-projections.md),
 [complete-input evidence blocker](docs/lda-complete-input-blocker.md),
-[BDA source follow-up](docs/432-bda-source-gaps.md), and
-[selected libdovi domain/CRC basis](docs/ved-libdovi-domain.md).
+[BDA source follow-up](docs/432-bda-source-gaps.md),
+[selected libdovi domain/CRC basis](docs/ved-libdovi-domain.md), and
+[candidate NLQ blocker](docs/fmw-candidate-audit.md).
 
 ## Setup
 
@@ -59,8 +60,10 @@ source follow-up verified exact HEVC descriptors/trailing syntax, but the July
 2015 white paper supplied no located omitted-sequence rule. A deliberate domain
 change now selects pinned libdovi 3.4.0 format 18, explicit sequence information,
 profile 7 and enabled residuals, with a provisionally accepted ISO 2000 CRC model.
-ISO 2013 equivalence remains unchecked; no complete candidate exists. This is
-implementation-based research, not BDA or rendered-FEL conformance. FFmpeg explicitly
+ISO 2013 equivalence remains unchecked. The authorized candidate audit stopped
+before complete value assignment: NLQ maximum semantics and the historical
+residual equation's applicability remain unresolved. No complete candidate exists.
+This is implementation-based research, not BDA or rendered-FEL conformance. FFmpeg explicitly
 credits dovi_tool, so their agreement is not independent corroboration. ETSI CCM 001
 supplies CM semantics and HDR-DM transport syntax, not RPU wire-header grammar.
 Private EU functional authoring is recorded; no public corpus is distributed.
@@ -78,12 +81,12 @@ sets evidence gates and hardware/driver capability questions. Rendering split,
 output modes, chip capabilities and performance remain unknown. A small
 kernel/hardware adapter is a hypothesis, not an established architecture.
 Compiling or loading against one kernel does not prove correct video/FEL output;
-"any Linux kernel" is not a supportable compatibility promise. Next work needs
-separate scope for one private, independently derived complete candidate in the
-[selected implementation-based subset](docs/ved-libdovi-domain.md#smallest-next-gate).
-The historical BDA route stays blocked; explicit sequence fields avoid its missing
-inferences rather than resolving them. Research closure starts no candidate
-authoring, harness implementation or execution automatically.
+"any Linux kernel" is not a supportable compatibility promise. Current candidate
+work remains open at the [NLQ semantic gate](docs/fmw-candidate-audit.md): resolve
+maximum units/use and applicable residual semantics before freezing complete
+inputs and obtaining blind byte derivations. The historical BDA route stays
+blocked; explicit sequence fields avoid its missing inferences rather than
+resolving them. No harness implementation or execution starts automatically.
 
 Keep binary inputs under ignored `artifacts/`. Public download availability does
 not establish redistribution rights or a license for reconstructed code.

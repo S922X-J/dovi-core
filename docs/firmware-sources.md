@@ -35,9 +35,11 @@ rule in the July 2015 white paper. The [ved decision](ved-libdovi-domain.md) now
 selects an explicit alternative: pinned libdovi 3.4.0 format 18, sequence-present,
 non-reuse profile 7 with residuals enabled. Supplied ISO 2000 Annex A supports a
 provisional CRC model; equivalence to the referenced 2013 edition stays unchecked.
-This changes the research domain, not historical BDA evidence. No complete
-candidate exists; independent candidate authoring needs separate scope.
-Research closure does not open execution or hardware gates.
+This changes the research domain, not historical BDA evidence. The authorized
+[fmw candidate audit](fmw-candidate-audit.md) stopped at unresolved NLQ maximum
+semantics and the historical residual equation's applicability. No complete
+candidate or blind byte derivations exist; candidate work remains open.
+This blocker does not open execution or hardware gates.
 HTML sources below returned HTTP 200 and were read with `agnt web-fetch` after
 `agnt web-search` discovery.
 
