@@ -12,6 +12,10 @@ admits four locally authored, independently checked syntax-only records; no
 full-RPU corpus or execution is admitted. The later [lda complete-input audit](lda-complete-input-blocker.md)
 selects the patent's BDA non-reuse domain and records a precise missing
 absent-sequence coefficient-type rule; it generates no complete RPU.
+The [432 bounded source follow-up](432-bda-source-gaps.md) inspects the July 2015
+white paper and exact HEVC edition. HEVC descriptors/ending are established;
+BDA omitted-sequence and ISO CRC-model gaps persist. The route stops pending
+lawfully supplied clauses or deliberate selection of another documented domain.
 
 ## Result and boundary
 

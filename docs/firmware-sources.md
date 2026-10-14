@@ -29,8 +29,11 @@ Bytes/expectations stay ignored and private; no full-RPU, conformance, reference
 state, vendor-return or FEL claim follows. No execution is authorized.
 [Complete-input audit](lda-complete-input-blocker.md) selects the patent's BDA
 non-reuse domain and identifies a missing absent-sequence coefficient-type rule.
-No complete RPU was generated or admitted; referenced CRC/HEVC definitions
-remain unverified. Research closure does not open execution gates.
+No complete RPU was generated or admitted. The [bounded BDA source follow-up](432-bda-source-gaps.md)
+verified exact HEVC descriptors/trailing syntax, but found no omitted-sequence
+rule in the July 2015 white paper; the referenced CRC model remains unverified.
+This route is stopped pending supplied lawful clauses or an explicitly selected
+alternative domain. Research closure does not open execution gates.
 HTML sources below returned HTTP 200 and were read with `agnt web-fetch` after
 `agnt web-search` discovery.
 
