@@ -36,10 +36,12 @@ selects an explicit alternative: pinned libdovi 3.4.0 format 18, sequence-presen
 non-reuse profile 7 with residuals enabled. Supplied ISO 2000 Annex A supports a
 provisional CRC model; equivalence to the referenced 2013 edition stays unchecked.
 This changes the research domain, not historical BDA evidence. The authorized
-[fmw candidate audit](fmw-candidate-audit.md) stopped at unresolved NLQ maximum
-semantics and the historical residual equation's applicability. No complete
-candidate or blind byte derivations exist; candidate work remains open.
-This blocker does not open execution or hardware gates.
+[fmw candidate audit](fmw-candidate-audit.md) initially stopped at NLQ semantics.
+Revised evidence policy now permits one provisional private 140-byte candidate,
+justified by referenced ETSI composing clauses and pinned libplacebo consumer code.
+Two output-blind derivations match, with upstream-test exposure and shared-source/
+model limits disclosed. Focused checks do not prove normative or rendered FEL;
+maximum correspondence remains provisional. Execution and hardware gates stay closed.
 HTML sources below returned HTTP 200 and were read with `agnt web-fetch` after
 `agnt web-search` discovery.
 

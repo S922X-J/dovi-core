@@ -19,11 +19,13 @@ explicitly adopts pinned libdovi 3.4.0 format 18, sequence-present profile 7,
 non-reuse and residual-enabled, plus the supplied ISO 2000 Annex A CRC model
 provisionally. ISO 2013 equivalence remains unchecked. This is a new
 implementation-based source contract, not a repair of the historical BDA claim;
-no complete candidate or execution is admitted. The authorized [fmw candidate
-audit](fmw-candidate-audit.md) subsequently stopped before complete value assignment:
-NLQ maximum units/use and the historical residual equation's applicability remain
-unresolved. Representation and differential pivots are supported; a meaningful
-complete non-MEL tuple is not yet justified. Candidate work remains open.
+ved admitted no complete candidate or execution. The subsequent [fmw candidate
+audit](fmw-candidate-audit.md) initially stopped at NLQ semantics. Under the user's
+revised evidence policy, referenced ETSI composing clauses and a pinned libplacebo
+residual consumer now justify one provisional private candidate: 140 bytes, two
+matching output-blind derivations and focused checks. Maximum correspondence is
+provisional; consumer clipping differs, and upstream-test exposure plus shared-source/
+model limits are disclosed. No normative/rendered-FEL or execution claim follows.
 
 ## Result and boundary
 

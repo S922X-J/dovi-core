@@ -19,7 +19,7 @@ and downloaded; image identity, 17 CRC records and callback slots compared.
 [complete-input evidence blocker](docs/lda-complete-input-blocker.md),
 [BDA source follow-up](docs/432-bda-source-gaps.md),
 [selected libdovi domain/CRC basis](docs/ved-libdovi-domain.md), and
-[candidate NLQ blocker](docs/fmw-candidate-audit.md).
+[provisional private candidate](docs/fmw-candidate-audit.md).
 
 ## Setup
 
@@ -60,9 +60,11 @@ source follow-up verified exact HEVC descriptors/trailing syntax, but the July
 2015 white paper supplied no located omitted-sequence rule. A deliberate domain
 change now selects pinned libdovi 3.4.0 format 18, explicit sequence information,
 profile 7 and enabled residuals, with a provisionally accepted ISO 2000 CRC model.
-ISO 2013 equivalence remains unchecked. The authorized candidate audit stopped
-before complete value assignment: NLQ maximum semantics and the historical
-residual equation's applicability remain unresolved. No complete candidate exists.
+ISO 2013 equivalence remains unchecked. Under revised evidence policy, ETSI composing
+semantics and a pinned libplacebo residual consumer now justify one provisional
+private 140-byte candidate. Two output-blind derivations match bytes/CRC and focused
+checks pass; upstream-test exposure and shared-source/model limits are disclosed.
+The ETSI-to-modern maximum interpretation remains provisional, not a normative bridge.
 This is implementation-based research, not BDA or rendered-FEL conformance. FFmpeg explicitly
 credits dovi_tool, so their agreement is not independent corroboration. ETSI CCM 001
 supplies CM semantics and HDR-DM transport syntax, not RPU wire-header grammar.
@@ -81,11 +83,10 @@ sets evidence gates and hardware/driver capability questions. Rendering split,
 output modes, chip capabilities and performance remain unknown. A small
 kernel/hardware adapter is a hypothesis, not an established architecture.
 Compiling or loading against one kernel does not prove correct video/FEL output;
-"any Linux kernel" is not a supportable compatibility promise. Current candidate
-work remains open at the [NLQ semantic gate](docs/fmw-candidate-audit.md): resolve
-maximum units/use and applicable residual semantics before freezing complete
-inputs and obtaining blind byte derivations. The historical BDA route stays
-blocked; explicit sequence fields avoid its missing inferences rather than
+"any Linux kernel" is not a supportable compatibility promise. The
+[private candidate audit](docs/fmw-candidate-audit.md) now bounds the next gate:
+a separately scoped and approved isolated comparison. The historical BDA route
+stays blocked; explicit sequence fields avoid its missing inferences rather than
 resolving them. No harness implementation or execution starts automatically.
 
 Keep binary inputs under ignored `artifacts/`. Public download availability does

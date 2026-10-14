@@ -1,11 +1,135 @@
-# Profile-7 candidate audit: NLQ semantic blocker
+# Profile-7 candidate audit: provisional private input
 
-Bead: `dovi-ko-reverse-eng-fmw`. Audit: 2026-10-14 UTC.
-**Result: blocked before complete value assignment. No candidate generated.**
-The [ved implementation-based domain](ved-libdovi-domain.md) remains selected;
-this audit does not reopen its header/CRC decisions or repair historical BDA gaps.
+Bead: `dovi-ko-reverse-eng-fmw`. Audit and continuation: 2026-10-14 UTC.
+**Current result: one 140-byte private candidate, two matching byte derivations.**
+Admission is limited to the [ved implementation-based domain](ved-libdovi-domain.md)
+and the revised evidence policy below. No parser/vendor execution, normative
+format-18 conformance or rendered-FEL correctness is established. Historical
+partial findings from commit `ef9bb3b` remain below rather than being erased.
 
-## What stopped authoring
+## Continuation under revised evidence policy
+
+The user made specification traceability a preference, not a hard prerequisite:
+inspect documentation and actual residual consumers; use bounded static analysis
+of the verified existing module if still needed; preserve uncertainty and ask for
+help only after reasonable options are exhausted. This continuation found enough
+**documented plus implementation-derived evidence for a provisional synthetic
+choice**. Static module analysis was therefore unnecessary; no binary-derived
+semantics enter this candidate or purport to independently validate that binary.
+
+### Residual rationale and its limits
+
+Rehashed, previously acquired **ETSI GS CCM 001 V1.1.1**, clauses 5.3.4 and
+5.4.3.2–3, define fixed-point maximum, slope and threshold, symmetric residual
+clipping, and addition to the mapped base layer. Printed page 21 was visually
+checked. Its maximum-scaling expression has an unmatched parenthesis; that defect
+is retained, not silently declared an official correction. Mathematical scaling
+and clipping are read from the surrounding process, not executed publication code.
+ETSI describes composing parameters, not format-18 RPU grammar.
+
+Pinned [libplacebo consumer][pl-map], commit
+`54c8476dc9ef15d5b68c7dd4e431804abc5bc183`, maps offset/slope/threshold into a
+[shader that adds residuals][pl-shader] after reshaping and before color conversion.
+For EL code `e`, offset `O`, and normalized coefficients `S,T`, its arithmetic
+reduces to `sign(e-O) * ((abs(e-O)-1/2)*S + T)`, conditional on code-to-sample
+normalization. Its renderer normalizes sampled EL planes but spatial filtering,
+caller texture representation and floating-point effects remain separate limits.
+This is an actual consumer, unlike a metadata-only parser. The pinned FFmpeg
+`AVDOVINLQParams` declaration cites ETSI for interpretation; that citation is
+supporting context, not a normative version bridge.
+
+**Disagreement retained:** libplacebo uses `vdr_in_max` only in trivial-NLQ
+classification; it does not transfer a maximum to the shader or clip residuals
+with it. Its comment equating nontrivial metadata with existing residuals is not
+proof: changing maximum alone could activate a zero-slope path. Our choice instead
+has a deliberately nonzero slope. Mapping ETSI `hdr_in_max` to modern `vdr_in_max`
+is **provisional**, not established format-18 specification equivalence.
+
+Each component deliberately uses offset **512**, slope **1/1024**, threshold
+**1/2048**, maximum **1/2**. With denominator 23, fractional words are respectively
+8192, 4096 and 4194304; all whole parts are zero. Half-step cancellation produces
+`(e-512)/1024` over all 1024 input codes, from `-1/2` through `511/1024`.
+The maximum is a justified endpoint bound, not an arbitrary FEL-label change.
+Independent rational and clipped integer arithmetic agree for every code;
+clipping has no effect in this range. This does not calibrate real media or prove
+GPU output, and does not resolve the historical patent discrepancy.
+
+### Complete freeze and independent derivations
+
+Private root: `artifacts/dovi-ko-reverse-eng-fmw/oracle/`.
+New evidence is isolated under `originals/resume-20261014/` and
+`derivatives/resume-20261014/`; prior partial evidence remains untouched.
+`declared-inputs.json` freezes every header, mapping, NLQ and DM value;
+`choices.md` explains every group. Identity polynomial coefficients are chosen
+by algebra, not imported as profile-8 FEL truth. Pivot entries `[0,1023]` represent
+cumulative endpoints. Profile7 explicitly shares the selected DM matrices with
+Profile81; synthetic source PQ range 0..4095 is declared, not measured mastering
+metadata. Full uncompressed DM, zero-block CMv2.9 and both alignments are included.
+
+First derivation and inputs were sealed before the second author received only
+those inputs and permitted pinned source paths—not first bits, CRC, parser output,
+vendor vectors, media or restricted PDF/patent text. All **119 ledger rows** agree
+on values, encodings, codewords and half-open bit ranges, including zero-width
+outer alignment. Complete bytes and CRC agree; no candidate correction occurred.
+
+| Group | Bit range from prefix |
+| --- | --- |
+| Prefix / header | `[0,8)` / `[8,68)` |
+| Mapping controls / polynomial terms | `[68,159)` / `[159,318)` |
+| NLQ / full DM | `[318,564)` / `[564,1078)` |
+| CMv2.9 count / internal alignment | `[1078,1079)` / `[1079,1080)` |
+| Outer alignment / CRC / ending | `[1080,1080)` / `[1080,1112)` / `[1112,1120)` |
+
+Length is **140 bytes**, not a claimed minimum. CRC is **`fa8325a0`**, serialized
+big-endian, covering bytes `[1,135)`. First author uses bitwise register recurrence;
+second uses whole-message GF(2) polynomial division. Both match the catalog check
+`0376e6e7` and zero residue after appended CRC. CMv4 probing sees exactly 40 bits,
+below its 56-bit threshold. Candidate SHA-256:
+`bc4b8e80a5ea0a387945735a82279aef4d4e2f8af0faea5d419faa3384fc666d`.
+Representation remains unescaped libdovi prefix-through-`80`, not NAL/start-code,
+emulation-prevented transport, vendor DOVI wrapper or padded backing storage.
+
+**Independence caveat:** second author accidentally read the embedded upstream
+NLQ unit-test tail despite the packet's narrower no-tests instruction. It contains
+an unrelated threshold round trip, not candidate bytes/CRC or a vendor fixture;
+parent expectations remained unseen. Candidate-output blindness holds, but strict
+no-upstream-test isolation does not. The incident and all limits remain in
+`discrepancies.md` and the frozen second method. Shared implementation source and
+OpenAI model family are not independent normative oracles. Second author missed
+helper captures stored outside its searched subtree; parent separately verified
+BigEndian, ue/se, signed fixed-width and CRC definitions against pinned sources.
+
+### Checks, rights and next gate
+
+Private test-first primitives and candidate-specific checks passed: full field
+coverage and both ledgers; all 1120 bit truncation positions and single-bit flips;
+fixed-width bounds; alignment, ue width and fixed-field corruption with repaired
+CRC; reversed CRC, wrong ending, extra storage and wrapper distinctions; and all
+1024 residual codes. These are exact-input checks, **not a general parser test**
+or a self-roundtrip-only proof. One test initially expected the wrong diagnostic
+for a ue-bit mutation; its failure, ledger-based correction and passing rerun are
+retained. Candidate bytes were unchanged.
+
+The complete baseline project matrix passed; existing five kernel-CRC tests remain
+unrelated to RPU correctness. Final review/matrix and local commit evidence are
+recorded in private verification and Beads, not inferred from these focused checks.
+MIT libdovi notices and LGPL libplacebo/FFmpeg notices remain with private captures.
+No copied source, ISO/ETSI/patent expression, binary corpus or private tooling enters
+the tracked report. Private EU purpose is known; national exceptions, permission,
+noncommercial status and patent clearance remain unestablished. Provisional ISO
+2000 CRC basis is unchanged; ISO 2013 equivalence remains unchecked.
+
+Next gate is a **separately scoped and approved isolated comparison**, not automatic
+libdovi/vendor execution, harness/replacement work or hardware access. No such
+execution, binary/media download, device/mount/flash, push or remote change occurred.
+
+[pl-map]: https://raw.githubusercontent.com/haasn/libplacebo/54c8476dc9ef15d5b68c7dd4e431804abc5bc183/src/include/libplacebo/utils/libav_internal.h
+[pl-shader]: https://raw.githubusercontent.com/haasn/libplacebo/54c8476dc9ef15d5b68c7dd4e431804abc5bc183/src/shaders/colorspace.c
+
+## Historical partial audit: what stopped authoring
+
+The remainder records the pre-revision finding at `ef9bb3b`, not current admission
+status or a demand for specification proof under the revised policy.
 
 The task requires a deliberately justified non-MEL NLQ tuple, not an arbitrary
 change that produces libdovi's FEL label. The inspected sources establish wire

@@ -36,6 +36,38 @@ docs/52a-oracle-sources.md, docs/firmware-sources.md, and current pointer in
 reports unchanged. No callers, exports, configuration or dependencies change.
 Tests/fixtures change only if candidate tooling becomes justified.
 
+## Revised evidence policy and resumed design
+
+The user superseded the automatic semantic-specification stop: prefer documented
+semantics, inspect actual residual consumers, then use bounded static analysis of
+the verified existing module if those sources remain insufficient. Label every
+inference; ask the human only after reasonable options are exhausted. No new
+binary acquisition or external-code execution is authorized.
+
+Resumed evidence uses pinned libplacebo consumer source and rehashed, previously
+acquired ETSI CCM 001 clauses 5.3.4 and 5.4.3.2–3. The latter documents a symmetric
+residual cap; libplacebo implements the normalized deadzone equation but omits
+that cap. Provisionally map ETSI `hdr_in_max` to modern `vdr_in_max`, without
+claiming a normative format-18 bridge. Choose offset 512, slope 1/1024, threshold
+1/2048 and cap 1/2 for each component. All 1024 declared input codes must agree
+under clipped integer and unclipped rational arithmetic. No binary-derived
+semantic evidence is needed if this bounded provisional choice checks out.
+
+Freeze all values in private `derivatives/resume-20261014/declared-inputs.json`;
+record choices separately from derived bit positions. Use identity polynomials
+by algebra, not profile-8/FEL inference; use explicitly shared Profile7 DM
+constructor values, with declared synthetic full PQ source range. Private
+first-author tooling/ledger/bytes and cold second-author results stay separate.
+Test-first local primitives, then independent ledger/CRC checks and all corruption,
+truncation, alignment and representation checks. No reusable parser or dependency.
+Before dispatch, seal first derivation; second author receives declared inputs and
+permitted pinned implementation source only, not first expectations or restricted
+PDF/patent text. Keep discrepancies and shared-source/model limits.
+
+Tracked reach remains the six paths above; private tests/tooling do not change
+public interfaces or the existing five-test baseline. Final report may admit only
+this implementation-based private candidate, never execution or rendered FEL.
+
 ## Verification and stop conditions
 
 Baseline and final matrix:

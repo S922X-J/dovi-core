@@ -89,7 +89,7 @@ Record exclusions and failures. A blocked exam is not a passed milestone.
 
 | Phase | Work boundary | Exam required to advance |
 | --- | --- | --- |
-| 0. Independent evidence and oracle | `juv` specification complete; `qzh` admits narrow private header projections; `lda` identifies a complete-input evidence blocker; `432` stops the BDA source route; `ved` deliberately selects a pinned libdovi subset and provisional ISO 2000 CRC basis; `fmw` stops candidate authoring at unresolved NLQ semantics. See current next action below | Complete independently justified inputs remain unavailable. Specification identifies admission, ABI/state/call-order, bounds, isolation and execution-approval gates; it is not execution or equivalence proof |
+| 0. Independent evidence and oracle | `juv` specification complete; `qzh` admits narrow private header projections; `lda` identifies a complete-input evidence blocker; `432` stops the BDA source route; `ved` deliberately selects a pinned libdovi subset and provisional ISO 2000 CRC basis; `fmw` derives one provisional private candidate under revised evidence policy. See current next action below | One implementation-based input exists with disclosed independence/semantic limits, not a full-wrapper corpus. Specification identifies admission, ABI/state/call-order, bounds, isolation and execution-approval gates; it is not execution or equivalence proof |
 | 1. Portable metadata behavior | After separate approval, validate and reconstruct bounded parser/state/serialization behavior without kernel or video hardware dependencies | Independent vectors cover accepted inputs, errors, fresh/reset/reuse sequences and output lengths/bytes; tests distinguish intentional safe rejection from hazardous vendor behavior. Demonstrate the declared subset on distinct host architectures. Partial header recovery is not a complete metadata milestone |
 | 2. Same hardware, new kernel | Establish a separately authorized reference on an identified AM6+/AM6B+ first; then integrate the required path on one named new kernel | Resolve ABI/CFI/table bounds and lifetime hazards; compare metadata and reconstructed/output pictures against the reference for declared modes. Prove FEL contribution with discriminating vectors, not load success. Meet preset stability/timing budgets |
 | 3. Another demonstrably capable SoC | Use the capability inventory to select one target with equivalent accessible decode/composition/output operations | Show which functions remain hardware-backed and which are replaced; repeat correctness, FEL-contribution, output-mode and resource exams. State chip/driver/firmware dependencies rather than generalizing to its family |
@@ -132,12 +132,13 @@ selects pinned libdovi 3.4.0 format 18, sequence-present profile 7, non-reuse,
 residual-enabled and uncompressed DM. Supplied ISO 2000 Annex A is the accepted
 provisional CRC basis; ISO 2013 equivalence remains unchecked. This is an
 implementation-based subset, not normative BDA validity or rendered-FEL proof.
-The authorized [fmw candidate audit](../../docs/fmw-candidate-audit.md) stopped
-before complete value assignment. Next: resolve NLQ maximum units/use and the
-historical residual equation's applicability, then freeze all fields, obtain cold
-independent derivations, and check completeness/CRC/alignment before admission.
-Candidate work remains open; no candidate exists. This updates the next-work
-pointer, not the historical static evidence baseline above. No harness step
-starts automatically.
+The authorized [fmw candidate audit](../../docs/fmw-candidate-audit.md) initially
+stopped at NLQ semantics. Revised policy now permits a provisional choice supported
+by referenced ETSI composing clauses and pinned libplacebo consumer code. One
+140-byte private input has matching output-blind derivations and focused checks;
+maximum correspondence, upstream-test exposure and shared-source/model limits are
+explicit. Next: separately scope and approve an isolated comparison, preserving
+representation, ABI/state, safety and execution gates. This updates the next-work
+pointer, not historical static evidence. No harness step starts automatically.
 Future implementation and platform experiments need bounded work items and authorization.
 No dates or universal compatibility claims are attached to these phases.
