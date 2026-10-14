@@ -14,8 +14,9 @@ and downloaded; image identity, 17 CRC records and callback slots compared.
 [header/reference validation](docs/3sm-header-references.md),
 [oracle/harness specification](docs/juv-oracle-harness.md),
 [oracle source comparison](docs/52a-oracle-sources.md),
-[ETSI applicability/private-use review](docs/dzh-etsi-applicability.md), and
-[private syntax projections](docs/qzh-private-syntax-projections.md).
+[ETSI applicability/private-use review](docs/dzh-etsi-applicability.md),
+[private syntax projections](docs/qzh-private-syntax-projections.md), and
+[complete-input evidence blocker](docs/lda-complete-input-blocker.md).
 
 ## Setup
 
@@ -49,7 +50,9 @@ slot bytes or recycle tail bits. Header acceptance is not valid-RPU proof.
 Header/reference validation now maps narrowed fields, persistent bitmap state
 and a static accepted-header-to-NULL-reference error sequence. Four private,
 independently checked patent-table syntax projections are now admitted for named
-header claims only—not full-RPU validity or runtime behavior. FFmpeg explicitly
+header claims only—not full-RPU validity or runtime behavior. A complete-input
+audit of the patent's BDA non-reuse domain stopped at an unestablished omitted
+coefficient-type rule; no complete RPU was generated or admitted. FFmpeg explicitly
 credits dovi_tool, so their agreement is not independent corroboration. ETSI CCM 001
 supplies CM semantics and HDR-DM transport syntax, not RPU wire-header grammar.
 Private EU functional authoring is recorded; no public corpus is distributed.
@@ -68,8 +71,9 @@ output modes, chip capabilities and performance remain unknown. A small
 kernel/hardware adapter is a hypothesis, not an established architecture.
 Compiling or loading against one kernel does not prove correct video/FEL output;
 "any Linux kernel" is not a supportable compatibility promise. Next work needs
-human selection of a bounded follow-up; syntax-only admission starts no harness
-implementation or execution.
+human selection of a bounded follow-up: obtain the applicable BDA absent-sequence
+coefficient-type rule, then verify the referenced CRC and HEVC ending definitions.
+Research closure starts no harness implementation or execution.
 
 Keep binary inputs under ignored `artifacts/`. Public download availability does
 not establish redistribution rights or a license for reconstructed code.

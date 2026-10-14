@@ -27,6 +27,10 @@ ETSI is not an RPU wire-header oracle.
 locally authored, blind-checked patent-table records for narrow header claims.
 Bytes/expectations stay ignored and private; no full-RPU, conformance, reference
 state, vendor-return or FEL claim follows. No execution is authorized.
+[Complete-input audit](lda-complete-input-blocker.md) selects the patent's BDA
+non-reuse domain and identifies a missing absent-sequence coefficient-type rule.
+No complete RPU was generated or admitted; referenced CRC/HEVC definitions
+remain unverified. Research closure does not open execution gates.
 HTML sources below returned HTTP 200 and were read with `agnt web-fetch` after
 `agnt web-search` discovery.
 

@@ -9,7 +9,9 @@ coverage from RPU wire grammar and narrows the proposal for private EU use.
 The observations below retain their original 52a acquisition boundary.
 Subsequent [qzh private syntax report](qzh-private-syntax-projections.md)
 admits four locally authored, independently checked syntax-only records; no
-full-RPU corpus or execution is admitted.
+full-RPU corpus or execution is admitted. The later [lda complete-input audit](lda-complete-input-blocker.md)
+selects the patent's BDA non-reuse domain and records a precise missing
+absent-sequence coefficient-type rule; it generates no complete RPU.
 
 ## Result and boundary
 

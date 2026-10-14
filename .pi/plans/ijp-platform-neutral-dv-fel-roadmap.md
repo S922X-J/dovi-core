@@ -89,7 +89,7 @@ Record exclusions and failures. A blocked exam is not a passed milestone.
 
 | Phase | Work boundary | Exam required to advance |
 | --- | --- | --- |
-| 0. Independent evidence and oracle | Next `dovi-ko-reverse-eng-juv`: specify independent header oracle and isolated offline harness only | Specification identifies lawful vectors, independent expected results, ABI/state/call-order and logical/physical buffer bounds, canaries, isolation, stop conditions and exact execution-approval boundary. A specification is not execution or equivalence proof |
+| 0. Independent evidence and oracle | `juv` specification complete; `qzh` admits narrow private header projections; `lda` identifies a complete-input evidence blocker. See current next action below | Complete independently justified inputs remain unavailable. Specification identifies admission, ABI/state/call-order, bounds, isolation and execution-approval gates; it is not execution or equivalence proof |
 | 1. Portable metadata behavior | After separate approval, validate and reconstruct bounded parser/state/serialization behavior without kernel or video hardware dependencies | Independent vectors cover accepted inputs, errors, fresh/reset/reuse sequences and output lengths/bytes; tests distinguish intentional safe rejection from hazardous vendor behavior. Demonstrate the declared subset on distinct host architectures. Partial header recovery is not a complete metadata milestone |
 | 2. Same hardware, new kernel | Establish a separately authorized reference on an identified AM6+/AM6B+ first; then integrate the required path on one named new kernel | Resolve ABI/CFI/table bounds and lifetime hazards; compare metadata and reconstructed/output pictures against the reference for declared modes. Prove FEL contribution with discriminating vectors, not load success. Meet preset stability/timing budgets |
 | 3. Another demonstrably capable SoC | Use the capability inventory to select one target with equivalent accessible decode/composition/output operations | Show which functions remain hardware-backed and which are replaced; repeat correctness, FEL-contribution, output-mode and resource exams. State chip/driver/firmware dependencies rather than generalizing to its family |
@@ -122,8 +122,13 @@ scope and approval before action. Preserve vendor binaries under ignored
 an open-source license for reconstructed code. Licensing and lawful access
 remain constraints, not capabilities unlocked by successful reverse engineering.
 
-The next bounded Bead remains `dovi-ko-reverse-eng-juv`, **specification only**.
-Closing this roadmap does not start it or any new research. Pause for human
-selection; future implementation and platform experiments need their own
-bounded work items and authorization. No dates or universal compatibility
-claims are attached to these phases.
+Current Phase 0 pointer (2026-10-14): `juv`'s specification is complete; `qzh`
+added syntax-only projections. The [lda audit](../../docs/lda-complete-input-blocker.md)
+found no justified complete candidate in its selected patent BDA non-reuse domain.
+Next bounded action: obtain the applicable absent-sequence coefficient-type rule,
+then verify required sequence context and referenced CRC/HEVC definitions before
+completing a candidate. This updates the next-work pointer, not the historical
+static evidence baseline above. Research closure is not candidate admission.
+Pause for human selection; no harness step starts automatically. Future
+implementation and platform experiments need bounded work items and authorization.
+No dates or universal compatibility claims are attached to these phases.
