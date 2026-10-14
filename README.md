@@ -13,8 +13,9 @@ and downloaded; image identity, 17 CRC records and callback slots compared.
 [bitstream/header bounds](docs/r8x-header-bounds.md),
 [header/reference validation](docs/3sm-header-references.md),
 [oracle/harness specification](docs/juv-oracle-harness.md),
-[oracle source comparison](docs/52a-oracle-sources.md), and
-[ETSI applicability/private-use review](docs/dzh-etsi-applicability.md).
+[oracle source comparison](docs/52a-oracle-sources.md),
+[ETSI applicability/private-use review](docs/dzh-etsi-applicability.md), and
+[private syntax projections](docs/qzh-private-syntax-projections.md).
 
 ## Setup
 
@@ -46,16 +47,16 @@ and unsafe short/all-zero input paths. Static vectors are not runtime results.
 Bitstream/header readers lack logical exhaustion errors and can consume stale
 slot bytes or recycle tail bits. Header acceptance is not valid-RPU proof.
 Header/reference validation now maps narrowed fields, persistent bitmap state
-and a static accepted-header-to-NULL-reference error sequence. No admitted
-independent format corpus or runtime oracle exists. Source research identifies a
-published header description and related open-source comparators; FFmpeg explicitly
+and a static accepted-header-to-NULL-reference error sequence. Four private,
+independently checked patent-table syntax projections are now admitted for named
+header claims only—not full-RPU validity or runtime behavior. FFmpeg explicitly
 credits dovi_tool, so their agreement is not independent corroboration. ETSI CCM 001
 supplies CM semantics and HDR-DM transport syntax, not RPU wire-header grammar.
-Private EU use is recorded; consultation is supported, but national exceptions,
-patent applicability and rights for any copied expression remain unestablished.
-The oracle/harness contract remains specified only; corpus admission and execution
-remain blocked pending source/use-basis resolution, separately authorized vector
-work, harness validation and approval. Hardware tests remain separate.
+Private EU functional authoring is recorded; no public corpus is distributed.
+National exceptions, patent applicability and rights for other copied expression
+remain unestablished. The oracle/harness contract remains specified only;
+full-wrapper corpus admission and execution remain blocked pending separately
+scoped evidence, harness validation and approval. Hardware tests remain separate.
 Source pins and successful module loading would not alone establish functional
 compatibility.
 
@@ -67,8 +68,8 @@ output modes, chip capabilities and performance remain unknown. A small
 kernel/hardware adapter is a hypothesis, not an established architecture.
 Compiling or loading against one kernel does not prove correct video/FEL output;
 "any Linux kernel" is not a supportable compatibility promise. Next work needs
-human selection of a private syntax-authoring scope with resolved source/use basis,
-or a lawful supplied corpus. Document-review closure starts no implementation or execution.
+human selection of a bounded follow-up; syntax-only admission starts no harness
+implementation or execution.
 
 Keep binary inputs under ignored `artifacts/`. Public download availability does
 not establish redistribution rights or a license for reconstructed code.

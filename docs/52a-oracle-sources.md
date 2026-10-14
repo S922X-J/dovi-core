@@ -7,6 +7,9 @@ Follow-up: [dzh ETSI applicability and private-use review](dzh-etsi-applicabilit
 inspects the PDF and rights notices left unverified here. It distinguishes CM/DM
 coverage from RPU wire grammar and narrows the proposal for private EU use.
 The observations below retain their original 52a acquisition boundary.
+Subsequent [qzh private syntax report](qzh-private-syntax-projections.md)
+admits four locally authored, independently checked syntax-only records; no
+full-RPU corpus or execution is admitted.
 
 ## Result and boundary
 

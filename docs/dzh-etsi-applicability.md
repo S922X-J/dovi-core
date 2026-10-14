@@ -1,7 +1,12 @@
 # ETSI applicability and private-use rights review
 
 Bead: `dovi-ko-reverse-eng-dzh`. Research: 2026-10-14 UTC.
-**Status: document applicability bounded; no vectors admitted; execution blocked.**
+**Status at dzh closeout: document applicability bounded; no vectors admitted; execution blocked.**
+
+Follow-up: [qzh private syntax report](qzh-private-syntax-projections.md)
+now admits four independently checked private patent-table records for narrow
+header claims only. Full-RPU admission and execution remain blocked. This report
+preserves dzh's document-review boundary.
 
 ## Decision
 

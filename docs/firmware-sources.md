@@ -14,17 +14,19 @@ from arena bounds and records header errors, tail recycling and static vectors.
 [Header/reference validation](3sm-header-references.md) maps semantic tables,
 narrowing and retained bitmap state, including a static NULL-reference error
 sequence; no runtime or independent format oracle is claimed.
-[Oracle/harness specification](juv-oracle-harness.md) now defines independent
-corpus admission and an isolated offline contract. No independent corpus or
+[Oracle/harness specification](juv-oracle-harness.md) defines independent
+corpus admission and an isolated offline contract. No full-wrapper corpus or
 implemented harness is available; execution remains blocked pending separate
 sourcing, validation and approval. [Oracle source research](52a-oracle-sources.md)
-now compares published syntax, related open-source parsers and sample leads;
-shared FFmpeg/dovi_tool ancestry, rights and applicability gaps prevent treating
-those sources as an admitted independent corpus. Locally authored, independently
-checked syntax projections are recommended for separately authorized next work.
-[ETSI applicability and private EU use](dzh-etsi-applicability.md) now bounds CCM
+compares published syntax, related open-source parsers and sample leads;
+shared FFmpeg/dovi_tool ancestry prevents counting them as independent votes.
+[ETSI applicability and private EU use](dzh-etsi-applicability.md) bounds CCM
 semantics versus RPU grammar, denominator/profile domains and rights evidence.
-ETSI is not an RPU wire-header oracle; no vectors or execution are admitted.
+ETSI is not an RPU wire-header oracle.
+[Private syntax projection report](qzh-private-syntax-projections.md) now admits four
+locally authored, blind-checked patent-table records for narrow header claims.
+Bytes/expectations stay ignored and private; no full-RPU, conformance, reference
+state, vendor-return or FEL claim follows. No execution is authorized.
 HTML sources below returned HTTP 200 and were read with `agnt web-fetch` after
 `agnt web-search` discovery.
 
