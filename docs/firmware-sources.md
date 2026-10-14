@@ -17,7 +17,11 @@ sequence; no runtime or independent format oracle is claimed.
 [Oracle/harness specification](juv-oracle-harness.md) now defines independent
 corpus admission and an isolated offline contract. No independent corpus or
 implemented harness is available; execution remains blocked pending separate
-sourcing, validation and approval.
+sourcing, validation and approval. [Oracle source research](52a-oracle-sources.md)
+now compares published syntax, related open-source parsers and sample leads;
+shared FFmpeg/dovi_tool ancestry, rights and applicability gaps prevent treating
+those sources as an admitted independent corpus. Locally authored, independently
+checked syntax projections are recommended for separately authorized next work.
 HTML sources below returned HTTP 200 and were read with `agnt web-fetch` after
 `agnt web-search` discovery.
 
