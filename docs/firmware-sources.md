@@ -22,6 +22,9 @@ now compares published syntax, related open-source parsers and sample leads;
 shared FFmpeg/dovi_tool ancestry, rights and applicability gaps prevent treating
 those sources as an admitted independent corpus. Locally authored, independently
 checked syntax projections are recommended for separately authorized next work.
+[ETSI applicability and private EU use](dzh-etsi-applicability.md) now bounds CCM
+semantics versus RPU grammar, denominator/profile domains and rights evidence.
+ETSI is not an RPU wire-header oracle; no vectors or execution are admitted.
 HTML sources below returned HTTP 200 and were read with `agnt web-fetch` after
 `agnt web-search` discovery.
 

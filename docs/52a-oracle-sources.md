@@ -3,6 +3,11 @@
 Bead: `dovi-ko-reverse-eng-52a`. Research: 2026-10-14 UTC.
 **Status: source candidates verified; no corpus admitted; execution blocked.**
 
+Follow-up: [dzh ETSI applicability and private-use review](dzh-etsi-applicability.md)
+inspects the PDF and rights notices left unverified here. It distinguishes CM/DM
+coverage from RPU wire grammar and narrows the proposal for private EU use.
+The observations below retain their original 52a acquisition boundary.
+
 ## Result and boundary
 
 Recommend **locally authored, syntax-limited header records from a pinned

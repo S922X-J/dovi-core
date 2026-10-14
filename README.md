@@ -12,8 +12,9 @@ and downloaded; image identity, 17 CRC records and callback slots compared.
 [bounded process contract](docs/w0i-process-contract.md),
 [bitstream/header bounds](docs/r8x-header-bounds.md),
 [header/reference validation](docs/3sm-header-references.md),
-[oracle/harness specification](docs/juv-oracle-harness.md), and
-[oracle source comparison](docs/52a-oracle-sources.md).
+[oracle/harness specification](docs/juv-oracle-harness.md),
+[oracle source comparison](docs/52a-oracle-sources.md), and
+[ETSI applicability/private-use review](docs/dzh-etsi-applicability.md).
 
 ## Setup
 
@@ -48,9 +49,12 @@ Header/reference validation now maps narrowed fields, persistent bitmap state
 and a static accepted-header-to-NULL-reference error sequence. No admitted
 independent format corpus or runtime oracle exists. Source research identifies a
 published header description and related open-source comparators; FFmpeg explicitly
-credits dovi_tool, so their agreement is not independent corroboration. The bounded
-oracle/harness contract remains specified only; corpus admission and execution
-remain blocked pending rights/applicability checks, separately authorized vector
+credits dovi_tool, so their agreement is not independent corroboration. ETSI CCM 001
+supplies CM semantics and HDR-DM transport syntax, not RPU wire-header grammar.
+Private EU use is recorded; consultation is supported, but national exceptions,
+patent applicability and rights for any copied expression remain unestablished.
+The oracle/harness contract remains specified only; corpus admission and execution
+remain blocked pending source/use-basis resolution, separately authorized vector
 work, harness validation and approval. Hardware tests remain separate.
 Source pins and successful module loading would not alone establish functional
 compatibility.
@@ -63,8 +67,8 @@ output modes, chip capabilities and performance remain unknown. A small
 kernel/hardware adapter is a hypothesis, not an established architecture.
 Compiling or loading against one kernel does not prove correct video/FEL output;
 "any Linux kernel" is not a supportable compatibility promise. Next work needs
-human selection of document/rights validation and bounded vector authoring, or a
-lawful supplied corpus. Source-research closure starts no implementation or execution.
+human selection of a private syntax-authoring scope with resolved source/use basis,
+or a lawful supplied corpus. Document-review closure starts no implementation or execution.
 
 Keep binary inputs under ignored `artifacts/`. Public download availability does
 not establish redistribution rights or a license for reconstructed code.
