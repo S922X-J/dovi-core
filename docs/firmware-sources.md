@@ -31,9 +31,13 @@ state, vendor-return or FEL claim follows. No execution is authorized.
 non-reuse domain and identifies a missing absent-sequence coefficient-type rule.
 No complete RPU was generated or admitted. The [bounded BDA source follow-up](432-bda-source-gaps.md)
 verified exact HEVC descriptors/trailing syntax, but found no omitted-sequence
-rule in the July 2015 white paper; the referenced CRC model remains unverified.
-This route is stopped pending supplied lawful clauses or an explicitly selected
-alternative domain. Research closure does not open execution gates.
+rule in the July 2015 white paper. The [ved decision](ved-libdovi-domain.md) now
+selects an explicit alternative: pinned libdovi 3.4.0 format 18, sequence-present,
+non-reuse profile 7 with residuals enabled. Supplied ISO 2000 Annex A supports a
+provisional CRC model; equivalence to the referenced 2013 edition stays unchecked.
+This changes the research domain, not historical BDA evidence. No complete
+candidate exists; independent candidate authoring needs separate scope.
+Research closure does not open execution or hardware gates.
 HTML sources below returned HTTP 200 and were read with `agnt web-fetch` after
 `agnt web-search` discovery.
 

@@ -14,8 +14,13 @@ selects the patent's BDA non-reuse domain and records a precise missing
 absent-sequence coefficient-type rule; it generates no complete RPU.
 The [432 bounded source follow-up](432-bda-source-gaps.md) inspects the July 2015
 white paper and exact HEVC edition. HEVC descriptors/ending are established;
-BDA omitted-sequence and ISO CRC-model gaps persist. The route stops pending
-lawfully supplied clauses or deliberate selection of another documented domain.
+that BDA route remains blocked. The subsequent [ved domain decision](ved-libdovi-domain.md)
+explicitly adopts pinned libdovi 3.4.0 format 18, sequence-present profile 7,
+non-reuse and residual-enabled, plus the supplied ISO 2000 Annex A CRC model
+provisionally. ISO 2013 equivalence remains unchecked. This is a new
+implementation-based source contract, not a repair of the historical BDA claim;
+no complete candidate or execution is admitted. Next candidate work needs separate
+scope and independent derivation under that contract.
 
 ## Result and boundary
 

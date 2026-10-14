@@ -16,8 +16,9 @@ and downloaded; image identity, 17 CRC records and callback slots compared.
 [oracle source comparison](docs/52a-oracle-sources.md),
 [ETSI applicability/private-use review](docs/dzh-etsi-applicability.md),
 [private syntax projections](docs/qzh-private-syntax-projections.md),
-[complete-input evidence blocker](docs/lda-complete-input-blocker.md), and
-[BDA source follow-up](docs/432-bda-source-gaps.md).
+[complete-input evidence blocker](docs/lda-complete-input-blocker.md),
+[BDA source follow-up](docs/432-bda-source-gaps.md), and
+[selected libdovi domain/CRC basis](docs/ved-libdovi-domain.md).
 
 ## Setup
 
@@ -55,8 +56,11 @@ header claims only—not full-RPU validity or runtime behavior. A complete-input
 audit of the patent's BDA non-reuse domain stopped at an unestablished omitted
 coefficient-type rule; no complete RPU was generated or admitted. The bounded
 source follow-up verified exact HEVC descriptors/trailing syntax, but the July
-2015 white paper supplied no located omitted-sequence rule; CRC-model evidence
-remains missing. FFmpeg explicitly
+2015 white paper supplied no located omitted-sequence rule. A deliberate domain
+change now selects pinned libdovi 3.4.0 format 18, explicit sequence information,
+profile 7 and enabled residuals, with a provisionally accepted ISO 2000 CRC model.
+ISO 2013 equivalence remains unchecked; no complete candidate exists. This is
+implementation-based research, not BDA or rendered-FEL conformance. FFmpeg explicitly
 credits dovi_tool, so their agreement is not independent corroboration. ETSI CCM 001
 supplies CM semantics and HDR-DM transport syntax, not RPU wire-header grammar.
 Private EU functional authoring is recorded; no public corpus is distributed.
@@ -75,10 +79,11 @@ output modes, chip capabilities and performance remain unknown. A small
 kernel/hardware adapter is a hypothesis, not an established architecture.
 Compiling or loading against one kernel does not prove correct video/FEL output;
 "any Linux kernel" is not a supportable compatibility promise. Next work needs
-a lawfully supplied applicable BDA omitted-sequence clause and ISO/IEC
-13818-1:2013 Annex A, or explicit selection of another sufficiently documented
-domain. The bounded public-source pass is stopped pending that human decision.
-Research closure starts no harness implementation or execution.
+separate scope for one private, independently derived complete candidate in the
+[selected implementation-based subset](docs/ved-libdovi-domain.md#smallest-next-gate).
+The historical BDA route stays blocked; explicit sequence fields avoid its missing
+inferences rather than resolving them. Research closure starts no candidate
+authoring, harness implementation or execution automatically.
 
 Keep binary inputs under ignored `artifacts/`. Public download availability does
 not establish redistribution rights or a license for reconstructed code.
