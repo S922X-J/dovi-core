@@ -29,7 +29,10 @@ model limits are disclosed. No normative/rendered-FEL or execution claim follows
 from that authoring alone. The subsequent approved [3qp isolated comparison](3qp-libdovi-comparison.md)
 observes pinned libdovi accept the unchanged candidate with matching fields/CRC,
 profile 7/FEL and no remainder. Consumed position remains source-inferred; vendor
-execution, harness work and rendered-FEL proof remain separate gates.
+execution, harness work and rendered-FEL proof remain separate gates. The later
+[6m3 arithmetic exam](6m3-composition-case.md) matches two output-blind calculations
+of 36 post-sampling intermediate samples. It uses existing source captures only;
+spatial reconstruction, GPU precision and integer HDR output remain outside scope.
 
 ## Result and boundary
 

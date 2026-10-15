@@ -19,8 +19,9 @@ and downloaded; image identity, 17 CRC records and callback slots compared.
 [complete-input evidence blocker](docs/lda-complete-input-blocker.md),
 [BDA source follow-up](docs/432-bda-source-gaps.md),
 [selected libdovi domain/CRC basis](docs/ved-libdovi-domain.md),
-[provisional private candidate](docs/fmw-candidate-audit.md), and
-[isolated libdovi comparison](docs/3qp-libdovi-comparison.md).
+[provisional private candidate](docs/fmw-candidate-audit.md),
+[isolated libdovi comparison](docs/3qp-libdovi-comparison.md), and
+[bounded composition arithmetic](docs/6m3-composition-case.md).
 
 ## Setup
 
@@ -68,7 +69,10 @@ checks pass; upstream-test exposure and shared-source/model limits are disclosed
 An approved offline sandbox comparison now accepts that unchanged input: libdovi
 returns profile 7/FEL, matching fields and CRC, with no remainder. Reader-position
 consumption is source-inferred, not directly measured. The ETSI-to-modern maximum
-interpretation remains provisional, not a normative bridge.
+interpretation remains provisional, not a normative bridge. A subsequent
+[composition exam](docs/6m3-composition-case.md) independently matches 36 exact
+post-sampling intermediate samples using unchanged metadata. Spatial reconstruction,
+GPU behavior and final integer HDR output remain untested.
 This is implementation-based research, not BDA or rendered-FEL conformance. FFmpeg explicitly
 credits dovi_tool, so their agreement is not independent corroboration. ETSI CCM 001
 supplies CM semantics and HDR-DM transport syntax, not RPU wire-header grammar.

@@ -122,7 +122,7 @@ scope and approval before action. Preserve vendor binaries under ignored
 an open-source license for reconstructed code. Licensing and lawful access
 remain constraints, not capabilities unlocked by successful reverse engineering.
 
-Current Phase 0 pointer (2026-10-14): `juv`'s specification is complete; `qzh`
+Current Phase 0 pointer (2026-10-15): `juv`'s specification is complete; `qzh`
 added syntax-only projections. The [lda audit](../../docs/lda-complete-input-blocker.md)
 found no justified complete candidate in its selected patent BDA non-reuse domain.
 The [432 bounded pass](../../docs/432-bda-source-gaps.md) verified exact HEVC
@@ -140,9 +140,14 @@ maximum correspondence, upstream-test exposure and shared-source/model limits ar
 explicit. The approved [3qp isolated comparison](../../docs/3qp-libdovi-comparison.md)
 now observes pinned libdovi accept the unchanged input with matching fields/CRC,
 profile 7/FEL and no remainder. Exact consumed position is source-inferred, not
-an exposed API observation. Next: separately scope and authorize vendor-side
-ABI/state/framing comparison or harness work, preserving representation, logical/
-backing bounds and safety gates. Historical static findings remain unchanged;
-no harness step starts automatically.
+an exposed API observation. The subsequent [6m3 composition exam](../../docs/6m3-composition-case.md)
+checks one implementation-derived post-sampling substage: two output-blind
+calculations agree on 36 exact rational intermediate samples using unchanged
+metadata. Upstream spatial/chroma processing, GPU arithmetic, integer HDR output
+and rendered-FEL equivalence remain unproved. Next picture-level work must define
+those domains or another bounded stage before implementation. Vendor-side
+ABI/state/framing comparison or harness work still needs separate scope and
+approval, preserving representation, logical/backing bounds and safety gates.
+Historical static findings remain unchanged; no harness step starts automatically.
 Future implementation and platform experiments need bounded work items and authorization.
 No dates or universal compatibility claims are attached to these phases.

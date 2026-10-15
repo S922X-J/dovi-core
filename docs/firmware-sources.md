@@ -45,7 +45,10 @@ maximum correspondence remains provisional. The separately approved
 [3qp offline comparison](3qp-libdovi-comparison.md) now observes libdovi accept
 that unchanged candidate with matching fields/CRC, profile 7/FEL and no remainder.
 Reader consumption is source-inferred, not cursor telemetry. Vendor execution,
-harness and hardware gates remain closed.
+harness and hardware gates remain closed. The later [6m3 composition exam](6m3-composition-case.md)
+checks 36 exact post-sampling intermediate samples with unchanged metadata and no
+new acquisition. It excludes spatial reconstruction, final HDR quantization and
+GPU execution; it is not rendered-FEL proof.
 HTML sources below returned HTTP 200 and were read with `agnt web-fetch` after
 `agnt web-search` discovery.
 
