@@ -57,10 +57,13 @@ until evidence separates portable algorithms from chip-specific operations.
 
 ## Capability investigation required before platform claims
 
-The rendering split between `dovi.ko`, the open driver, firmware and video
-hardware is **unknown**. Output modes, other chips' capabilities and achievable
-performance are also **unknown**. Investigate these questions explicitly; do
-not infer capability from a chip family name or advertised Dolby Vision support.
+The [c4t source investigation](../../docs/c4t-picture-oracle.md) now separates
+module metadata/register/LUT generation from decoder surfaces and hardware video
+processing. Exact pixel arithmetic, internal tap placement, the installed working
+stack, other chips' capabilities and achievable performance remain unestablished.
+Core3 source names output modes; it does not prove the user's active mode or an
+accessible pre-display picture. Do not infer capability from a chip family name
+or advertised Dolby Vision support.
 
 For the baseline and each proposed target, build an evidence-backed inventory:
 
@@ -144,10 +147,28 @@ an exposed API observation. The subsequent [6m3 composition exam](../../docs/6m3
 checks one implementation-derived post-sampling substage: two output-blind
 calculations agree on 36 exact rational intermediate samples using unchanged
 metadata. Upstream spatial/chroma processing, GPU arithmetic, integer HDR output
-and rendered-FEL equivalence remain unproved. Next picture-level work must define
-those domains or another bounded stage before implementation. Vendor-side
-ABI/state/framing comparison or harness work still needs separate scope and
-approval, preserving representation, logical/backing bounds and safety gates.
+and rendered-FEL equivalence remain unproved. The [c4t picture-oracle investigation](../../docs/c4t-picture-oracle.md)
+now adopts the user's trusted-module premise: supported valid inputs on a matching
+stack receive correct module behavior. This is an assumption, not measured safety,
+portability or proof of a standalone compositor. Use reference equivalence at a
+named pixel boundary rather than demanding independent normative proof of every
+operation; retain prior unsafe-input and ABI findings.
+
+**Current next action:** qualify the available AM6B+'s installed stack and VDIN
+memory-loopback route under separate device approval. User reports a DV-capable
+TV and no capture gear; FEL contribution and software versions remain unverified.
+Prefer a demonstrated post-composer/pre-DM tap; none has been located. VDIN's tap
+ordering, live DT/interface, precision and buffer lifetime are unresolved, and its
+V4L2 path forces 8-bit. Fixed HDR10 loopback could provide a coarse output reference;
+qualified HDMI capture is fallback, not equivalent to raw reconstructed pixels.
+Module tables, decoder screenshots, CRCs and the TV indicator are supporting
+observations, not picture oracles. First inventory the stack; then admit a lawful
+paired BL/EL/RPU experiment with neutral repeats and an EL-only patch difference,
+fixed capture format/state and predeclared comparisons. No paired captured output
+exists yet. See c4t for exact source coordinates, equipment, blockers and go/no-go.
+
+Vendor-side ABI/state/framing comparison or harness work still needs separate scope
+and approval, preserving representation, logical/backing bounds and safety gates.
 Historical static findings remain unchanged; no harness step starts automatically.
 Future implementation and platform experiments need bounded work items and authorization.
 No dates or universal compatibility claims are attached to these phases.

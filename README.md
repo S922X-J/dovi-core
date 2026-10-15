@@ -20,8 +20,9 @@ and downloaded; image identity, 17 CRC records and callback slots compared.
 [BDA source follow-up](docs/432-bda-source-gaps.md),
 [selected libdovi domain/CRC basis](docs/ved-libdovi-domain.md),
 [provisional private candidate](docs/fmw-candidate-audit.md),
-[isolated libdovi comparison](docs/3qp-libdovi-comparison.md), and
-[bounded composition arithmetic](docs/6m3-composition-case.md).
+[isolated libdovi comparison](docs/3qp-libdovi-comparison.md),
+[bounded composition arithmetic](docs/6m3-composition-case.md), and
+[picture-oracle recommendation](docs/c4t-picture-oracle.md).
 
 ## Setup
 
@@ -87,9 +88,14 @@ compatibility.
 Ultimate research goal: complete Dolby Vision/FEL playback on unrelated chips,
 through portable metadata behavior, the same hardware on a new kernel, and
 another demonstrably capable SoC. The [phased roadmap](.pi/plans/ijp-platform-neutral-dv-fel-roadmap.md)
-sets evidence gates and hardware/driver capability questions. Rendering split,
-output modes, chip capabilities and performance remain unknown. A small
-kernel/hardware adapter is a hypothesis, not an established architecture.
+sets evidence gates and hardware/driver capability questions. The
+[picture-oracle investigation](docs/c4t-picture-oracle.md) separates module controls
+from hardware pixel processing and recommends qualifying VDIN loopback on the
+user's available AM6B+ before acquiring HDMI capture gear. Trusted module behavior
+on supported valid inputs is an explicit working assumption; installed-stack/FEL
+validation and paired reference pictures remain absent. Pre-display tap access,
+capture precision, target-chip capabilities and performance remain unresolved.
+A small kernel/hardware adapter is a hypothesis, not an established architecture.
 Compiling or loading against one kernel does not prove correct video/FEL output;
 "any Linux kernel" is not a supportable compatibility promise. The
 [isolated comparison](docs/3qp-libdovi-comparison.md) completes one libdovi check,

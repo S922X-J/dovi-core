@@ -48,7 +48,13 @@ Reader consumption is source-inferred, not cursor telemetry. Vendor execution,
 harness and hardware gates remain closed. The later [6m3 composition exam](6m3-composition-case.md)
 checks 36 exact post-sampling intermediate samples with unchanged metadata and no
 new acquisition. It excludes spatial reconstruction, final HDR quantization and
-GPU execution; it is not rendered-FEL proof.
+GPU execution; it is not rendered-FEL proof. The [c4t investigation](c4t-picture-oracle.md)
+now ranks picture-observation routes using existing pinned sources. First qualify
+VDIN loopback on the user's reported AM6B+; HDMI capture is fallback. Module
+controls are not pictures, and no pre-display tap or paired captured output is
+established. User has a DV-capable TV but no capture gear; installed versions and
+FEL contribution remain unverified. Trusted-module correctness is a bounded working
+premise, not new measurement or authority for runtime work.
 HTML sources below returned HTTP 200 and were read with `agnt web-fetch` after
 `agnt web-search` discovery.
 
