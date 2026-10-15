@@ -49,16 +49,18 @@ harness and hardware gates remain closed. The later [6m3 composition exam](6m3-c
 checks 36 exact post-sampling intermediate samples with unchanged metadata and no
 new acquisition. It excludes spatial reconstruction, final HDR quantization and
 GPU execution; it is not rendered-FEL proof. The [c4t investigation](c4t-picture-oracle.md)
-now ranks picture-observation routes using existing pinned sources. First qualify
-VDIN loopback on the user's reported AM6B+; HDMI capture is fallback. Module
+ranks picture-observation routes using the earlier 5.15 candidate. Module
 controls are not pictures, and no pre-display tap or paired captured output is
 established. User has a DV-capable TV but no capture gear. The approved
 [5dw inventory](5dw-device-inventory.md) now identifies the running CoreELEC 21.3
 nightly/Amlogic-ng/kernel 4.9.269 stack and hashes three on-disk files without
 acquiring binaries. VDIN DT nodes are disabled; no VDIN device/class was found.
-Match this release to its source before capture work; 5.15 candidate findings
-cannot establish the running driver's behavior. Loaded-file identity, full stack
-reproducibility and FEL contribution remain unverified. Trusted-module correctness
+The [09s source map](09s-ng-source-map.md) resolves this build's kernel/media
+recipe pins and inspects matching text sources under separate approval. Video10/23
+match frame-queue candidates; pinned config disables VIN and VDIN DMA-stop safety
+is unresolved. Prefer borrowed HDMI qualification over an unapproved VDIN rebuild.
+Recipe correspondence does not attest running bytes. Loaded-file identity, full
+stack reproducibility and FEL contribution remain unverified. Trusted-module correctness
 is a bounded working premise, not new measurement or authority for further runtime work.
 HTML sources below returned HTTP 200 and were read with `agnt web-fetch` after
 `agnt web-search` discovery.

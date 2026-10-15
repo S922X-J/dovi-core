@@ -90,11 +90,13 @@ through portable metadata behavior, the same hardware on a new kernel, and
 another demonstrably capable SoC. The [phased roadmap](.pi/plans/ijp-platform-neutral-dv-fel-roadmap.md)
 sets evidence gates and hardware/driver capability questions. The
 [picture-oracle investigation](docs/c4t-picture-oracle.md) separates module controls
-from hardware pixel processing and recommends qualifying VDIN loopback on the
-user's available AM6B+ before acquiring HDMI capture gear. The approved
+from hardware pixel processing. The approved
 [device inventory](docs/5dw-device-inventory.md) found CoreELEC 21.3 nightly on
 Amlogic-ng/kernel 4.9.269, disabled VDIN DT nodes and no exposed VDIN device/class.
-Next map this running release to matching source, not the earlier 5.15 candidate.
+The [matching source map](docs/09s-ng-source-map.md) resolves kernel/media recipe
+pins: video10/23 match frame-queue candidates, not proven composed-picture taps;
+VIN is disabled in the build config and VDIN DMA-stop safety remains unresolved.
+Prefer qualifying borrowed HDMI capture before a separately scoped VDIN rebuild.
 Trusted module behavior on supported valid inputs remains a working assumption;
 FEL contribution and paired reference pictures remain unverified. Pre-display tap
 access, capture precision, target-chip capabilities and performance remain unresolved.
