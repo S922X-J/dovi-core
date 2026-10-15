@@ -107,7 +107,13 @@ semantics. Pause VDIN progression pending that evidence; no rebuild or device tr
 Trusted module behavior on supported valid inputs remains a working assumption;
 FEL contribution and paired reference pictures remain unverified. Pre-display tap
 access, capture precision, target-chip capabilities and performance remain unresolved.
-A small kernel/hardware adapter is a hypothesis, not an established architecture.
+Current priority: [same-hardware mainline responsibility map](docs/mainline-adaptation-map.md).
+First integration milestone is S922X-J on one named mainline kernel, retaining the
+supported-vendor-stack premise and deferring pictures/VDIN. Direct module imports
+are distinct from decoder/firmware/buffer/display dependencies behind callbacks.
+Next gate is a pinned-target source-only feasibility dossier; no target baseline
+or compatible adapter is established. A small kernel/hardware adapter remains a
+hypothesis, not an established architecture.
 Compiling or loading against one kernel does not prove correct video/FEL output;
 "any Linux kernel" is not a supportable compatibility promise. The
 [isolated comparison](docs/3qp-libdovi-comparison.md) completes one libdovi check,

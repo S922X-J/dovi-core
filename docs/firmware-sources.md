@@ -66,6 +66,11 @@ retains a conditional contract and finite synthetic model, not vendor or hardwar
 validation. Next gate requires separately scoped authoritative G12B stop/access-
 completion semantics; pause VDIN progression pending evidence. Capture and VDIN
 rebuild remain no-go. Pre-DM placement and precision remain unknown.
+Current work priority is the [same-hardware mainline responsibility map](mainline-adaptation-map.md):
+S922X-J first, with reference pictures and VDIN deferred. It separates acquired
+5.15 imports/callbacks from installed 4.9 recipe evidence and transitive firmware,
+buffer and display responsibilities. Next gate selects an exact mainline baseline
+and checks providers source-only; no missing mainline capability is assumed.
 Recipe correspondence does not attest running bytes. Loaded-file identity, full
 stack reproducibility and FEL contribution remain unverified. Trusted-module correctness
 is a bounded working premise, not new measurement or authority for further runtime work.

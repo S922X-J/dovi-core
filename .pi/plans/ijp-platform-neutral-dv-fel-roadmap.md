@@ -94,7 +94,7 @@ Record exclusions and failures. A blocked exam is not a passed milestone.
 | --- | --- | --- |
 | 0. Independent evidence and oracle | `juv` specification complete; `qzh` admits narrow private header projections; `lda` identifies a complete-input evidence blocker; `432` stops the BDA source route; `ved` deliberately selects a pinned libdovi subset and provisional ISO 2000 CRC basis; `fmw` derives one provisional private candidate; `3qp` observes pinned libdovi accept it in an offline sandbox. See current next action below | One implementation-based input exists with disclosed independence/semantic limits, not a full-wrapper corpus. One libdovi execution matches declared fields/CRC/FEL classification; consumption is source-inferred. Vendor ABI/state/call-order, bounds and harness execution-approval gates remain; no equivalence/rendering proof |
 | 1. Portable metadata behavior | After separate approval, validate and reconstruct bounded parser/state/serialization behavior without kernel or video hardware dependencies | Independent vectors cover accepted inputs, errors, fresh/reset/reuse sequences and output lengths/bytes; tests distinguish intentional safe rejection from hazardous vendor behavior. Demonstrate the declared subset on distinct host architectures. Partial header recovery is not a complete metadata milestone |
-| 2. Same hardware, new kernel | Establish a separately authorized reference on an identified AM6+/AM6B+ first; then integrate the required path on one named new kernel | Resolve ABI/CFI/table bounds and lifetime hazards; compare metadata and reconstructed/output pictures against the reference for declared modes. Prove FEL contribution with discriminating vectors, not load success. Meet preset stability/timing budgets |
+| 2. Same hardware, new kernel | Current first integration milestone: map dependencies on S922X-J, select a named mainline baseline and resolve source/interface gates under the supported-stack premise; reference pictures/VDIN deferred during this investigation | Resolve ABI/CFI/table bounds and lifetime hazards; compare metadata and reconstructed/output pictures against the reference for declared modes. Prove FEL contribution with discriminating vectors, not load success. Meet preset stability/timing budgets |
 | 3. Another demonstrably capable SoC | Use the capability inventory to select one target with equivalent accessible decode/composition/output operations | Show which functions remain hardware-backed and which are replaced; repeat correctness, FEL-contribution, output-mode and resource exams. State chip/driver/firmware dependencies rather than generalizing to its family |
 | 4. Unrelated chips | Replace remaining special video-block dependencies with verified software or other available compute, as needed | Demonstrate end-to-end BL/EL/metadata synchronization, FEL reconstruction, rendering and requested DV output modes on a named unrelated target. Compare against independent/reference pictures and signaling with fixed tolerances; meet real-time budgets for the declared operating point |
 
@@ -154,8 +154,18 @@ portability or proof of a standalone compositor. Use reference equivalence at a
 named pixel boundary rather than demanding independent normative proof of every
 operation; retain prior unsafe-input and ABI findings.
 
-**Current next action:** pause VDIN progression pending separately scoped
-authoritative G12B producer-stop/access-completion semantics. The
+**Current next action (9px):** select one exact mainline commit/config/DT,
+reference module/driver contract and stream/output operating point for a bounded
+source-only integration feasibility dossier. The
+[same-hardware responsibility map](../../docs/mainline-adaptation-map.md)
+separates direct imports from callback-mediated decoder/firmware/buffer/display
+obligations. Same S922X-J hardware is the first integration milestone; supported
+vendor-stack correctness remains a premise. Reference pictures and VDIN are
+deferred, not solved or required before this source-only gate. No mainline
+capability absence, small adapter, build or runtime authority is assumed.
+
+**Deferred VDIN gate:** pause progression pending separately scoped authoritative
+G12B producer-stop/access-completion semantics. The
 [lifecycle readiness review](../../docs/vdin-lifecycle-readiness.md) closes the
 offline design/test/review batch with a conditional contract and finite synthetic
 checks, not implemented lifetime safety. No further work starts automatically.
