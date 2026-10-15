@@ -154,8 +154,12 @@ portability or proof of a standalone compositor. Use reference equivalence at a
 named pixel boundary rather than demanding independent normative proof of every
 operation; retain prior unsafe-input and ABI findings.
 
-**Current next action:** identify available borrowed HDMI capture equipment, then
-qualify its exact formats before requesting a trial. The [09s source map](../../docs/09s-ng-source-map.md)
+**Current next action:** with no capture gear, separately approve a bounded
+matching-source gap-fill identified by [fsn feasibility](../../docs/fsn-vdin-feasibility.md).
+Hardware-stop code exists beyond the V4L2 TODO, but queue/service ownership,
+idle-before-release and Dolby tap placement remain unresolved. No capture or
+kernel/config/DT enablement is qualified. HDMI qualification stays conditional on
+gear becoming available. The [09s source map](../../docs/09s-ng-source-map.md)
 resolves the installed build's kernel/media recipe pins and inspects matching 4.9
 text sources. Video10/23 match `amlvideo` frame-queue candidates, not proven
 composed-picture taps. The pinned ng config disables VIN; VDIN's stop callback
@@ -175,8 +179,8 @@ screenshots, CRCs and the TV indicator are supporting observations, not picture
 oracles. Once source/interface gates pass, separately admit a lawful paired
 BL/EL/RPU experiment with neutral repeats and an EL-only patch difference, fixed
 capture format/state and predeclared comparisons. No paired captured output exists
-yet. See c4t for experiment gates, 5dw for installed facts and 09s for the current
-source-backed route decision.
+yet. See c4t for experiment gates, 5dw for installed facts, 09s for source pins
+and fsn for the current no-gear feasibility and safe-stop decision.
 
 Vendor-side ABI/state/framing comparison or harness work still needs separate scope
 and approval, preserving representation, logical/backing bounds and safety gates.
