@@ -91,10 +91,13 @@ another demonstrably capable SoC. The [phased roadmap](.pi/plans/ijp-platform-ne
 sets evidence gates and hardware/driver capability questions. The
 [picture-oracle investigation](docs/c4t-picture-oracle.md) separates module controls
 from hardware pixel processing and recommends qualifying VDIN loopback on the
-user's available AM6B+ before acquiring HDMI capture gear. Trusted module behavior
-on supported valid inputs is an explicit working assumption; installed-stack/FEL
-validation and paired reference pictures remain absent. Pre-display tap access,
-capture precision, target-chip capabilities and performance remain unresolved.
+user's available AM6B+ before acquiring HDMI capture gear. The approved
+[device inventory](docs/5dw-device-inventory.md) found CoreELEC 21.3 nightly on
+Amlogic-ng/kernel 4.9.269, disabled VDIN DT nodes and no exposed VDIN device/class.
+Next map this running release to matching source, not the earlier 5.15 candidate.
+Trusted module behavior on supported valid inputs remains a working assumption;
+FEL contribution and paired reference pictures remain unverified. Pre-display tap
+access, capture precision, target-chip capabilities and performance remain unresolved.
 A small kernel/hardware adapter is a hypothesis, not an established architecture.
 Compiling or loading against one kernel does not prove correct video/FEL output;
 "any Linux kernel" is not a supportable compatibility promise. The

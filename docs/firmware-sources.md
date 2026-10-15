@@ -52,9 +52,14 @@ GPU execution; it is not rendered-FEL proof. The [c4t investigation](c4t-picture
 now ranks picture-observation routes using existing pinned sources. First qualify
 VDIN loopback on the user's reported AM6B+; HDMI capture is fallback. Module
 controls are not pictures, and no pre-display tap or paired captured output is
-established. User has a DV-capable TV but no capture gear; installed versions and
-FEL contribution remain unverified. Trusted-module correctness is a bounded working
-premise, not new measurement or authority for runtime work.
+established. User has a DV-capable TV but no capture gear. The approved
+[5dw inventory](5dw-device-inventory.md) now identifies the running CoreELEC 21.3
+nightly/Amlogic-ng/kernel 4.9.269 stack and hashes three on-disk files without
+acquiring binaries. VDIN DT nodes are disabled; no VDIN device/class was found.
+Match this release to its source before capture work; 5.15 candidate findings
+cannot establish the running driver's behavior. Loaded-file identity, full stack
+reproducibility and FEL contribution remain unverified. Trusted-module correctness
+is a bounded working premise, not new measurement or authority for further runtime work.
 HTML sources below returned HTTP 200 and were read with `agnt web-fetch` after
 `agnt web-search` discovery.
 

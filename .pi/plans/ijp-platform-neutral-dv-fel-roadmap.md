@@ -154,18 +154,25 @@ portability or proof of a standalone compositor. Use reference equivalence at a
 named pixel boundary rather than demanding independent normative proof of every
 operation; retain prior unsafe-input and ABI findings.
 
-**Current next action:** qualify the available AM6B+'s installed stack and VDIN
-memory-loopback route under separate device approval. User reports a DV-capable
-TV and no capture gear; FEL contribution and software versions remain unverified.
-Prefer a demonstrated post-composer/pre-DM tap; none has been located. VDIN's tap
-ordering, live DT/interface, precision and buffer lifetime are unresolved, and its
-V4L2 path forces 8-bit. Fixed HDR10 loopback could provide a coarse output reference;
-qualified HDMI capture is fallback, not equivalent to raw reconstructed pixels.
-Module tables, decoder screenshots, CRCs and the TV indicator are supporting
-observations, not picture oracles. First inventory the stack; then admit a lawful
-paired BL/EL/RPU experiment with neutral repeats and an EL-only patch difference,
-fixed capture format/state and predeclared comparisons. No paired captured output
-exists yet. See c4t for exact source coordinates, equipment, blockers and go/no-go.
+**Current next action:** map the installed 4.9/ng release to matching driver/config
+sources before proposing capture. The approved [5dw read-only inventory](../../docs/5dw-device-inventory.md)
+found CoreELEC `21.3-Omega_nightly_20251102`, kernel `4.9.269`, disabled live VDIN
+nodes and no `/dev/vdin*` or `/sys/class/vdin`. Two video nodes exist, with roles
+unverified. On-disk module/kernel/DT hashes are not running-image attestation.
+The three-session SSH approval is consumed; further access requires new approval.
+The report proposes a narrow node-identity follow-up after source correspondence.
+Do not apply the c4t 5.15 V4L2/precision/lifecycle findings to this older driver
+without checking its source, or enable VDIN by an unapproved DT/kernel change.
+
+User has a DV-capable TV and no capture gear; FEL contribution remains unverified.
+Prefer a demonstrated post-composer/pre-DM tap; none has been located. A safe fixed
+HDR10 loopback could provide a coarse output reference; qualified HDMI capture is
+fallback, not equivalent to raw reconstructed pixels. Module tables, decoder
+screenshots, CRCs and the TV indicator are supporting observations, not picture
+oracles. Once source/interface gates pass, separately admit a lawful paired
+BL/EL/RPU experiment with neutral repeats and an EL-only patch difference, fixed
+capture format/state and predeclared comparisons. No paired captured output exists
+yet. See c4t for source-only candidates and 5dw for installed facts and next gates.
 
 Vendor-side ABI/state/framing comparison or harness work still needs separate scope
 and approval, preserving representation, logical/backing bounds and safety gates.
