@@ -59,9 +59,10 @@ The [09s source map](09s-ng-source-map.md) resolves this build's kernel/media
 recipe pins and inspects matching text sources under separate approval. Video10/23
 match frame-queue candidates; pinned config disables VIN and VDIN DMA-stop safety
 is unresolved. The [fsn feasibility report](fsn-vdin-feasibility.md) traces a real
-hardware-stop path but no proven V4L2-to-service quiescence contract. With no gear,
-next action is separately approved matching-source gap-fill; capture and VDIN
-rebuild remain no-go. Pre-DM tap placement and precision remain unknown.
+hardware-stop path but no proven V4L2-to-service quiescence contract. The approved
+[ap9 gap-fill](ap9-vdin-ownership.md) verifies 31 pinned text files and establishes
+vb2 cleanup, not idle-before-release. Next: source-only lifecycle design review;
+capture and VDIN rebuild remain no-go. Pre-DM placement and precision remain unknown.
 Recipe correspondence does not attest running bytes. Loaded-file identity, full
 stack reproducibility and FEL contribution remain unverified. Trusted-module correctness
 is a bounded working premise, not new measurement or authority for further runtime work.

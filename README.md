@@ -98,8 +98,10 @@ pins: video10/23 match frame-queue candidates, not proven composed-picture taps;
 VIN is disabled in the build config and VDIN DMA-stop safety remains unresolved.
 With no capture gear available, [VDIN feasibility](docs/fsn-vdin-feasibility.md)
 keeps capture no-go: hardware-stop code exists, but queue/service ownership,
-DMA drain and Dolby tap placement remain unproved. Next: separately approve
-bounded matching-source gap-fill, not a VDIN rebuild or device trial.
+DMA drain and Dolby tap placement remain unproved. The approved
+[ownership gap-fill](docs/ap9-vdin-ownership.md) confirms vb2 cleanup, not a
+safe service/consumer lifetime. Next: source-only lifecycle design review,
+not a VDIN rebuild or device trial.
 Trusted module behavior on supported valid inputs remains a working assumption;
 FEL contribution and paired reference pictures remain unverified. Pre-display tap
 access, capture precision, target-chip capabilities and performance remain unresolved.

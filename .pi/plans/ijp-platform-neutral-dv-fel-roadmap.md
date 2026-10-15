@@ -154,8 +154,9 @@ portability or proof of a standalone compositor. Use reference equivalence at a
 named pixel boundary rather than demanding independent normative proof of every
 operation; retain prior unsafe-input and ABI findings.
 
-**Current next action:** with no capture gear, separately approve a bounded
-matching-source gap-fill identified by [fsn feasibility](../../docs/fsn-vdin-feasibility.md).
+**Current next action:** with no capture gear, separately scope a source-only
+lifecycle design review. The approved [ap9 gap-fill](../../docs/ap9-vdin-ownership.md)
+confirms queue cleanup but not a single service/consumer lifetime contract.
 Hardware-stop code exists beyond the V4L2 TODO, but queue/service ownership,
 idle-before-release and Dolby tap placement remain unresolved. No capture or
 kernel/config/DT enablement is qualified. HDMI qualification stays conditional on
@@ -180,7 +181,7 @@ oracles. Once source/interface gates pass, separately admit a lawful paired
 BL/EL/RPU experiment with neutral repeats and an EL-only patch difference, fixed
 capture format/state and predeclared comparisons. No paired captured output exists
 yet. See c4t for experiment gates, 5dw for installed facts, 09s for source pins
-and fsn for the current no-gear feasibility and safe-stop decision.
+and fsn/ap9 for the current no-gear feasibility and ownership/safe-stop decision.
 
 Vendor-side ABI/state/framing comparison or harness work still needs separate scope
 and approval, preserving representation, logical/backing bounds and safety gates.
