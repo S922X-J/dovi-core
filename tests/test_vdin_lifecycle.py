@@ -294,6 +294,27 @@ class LifecycleTests(unittest.TestCase):
             self.rejected(model, method, *args)
         self.assertIn(new, model.frames)
 
+    def test_inv4_stale_completion_preserves_live_callback(self):  # Tests INV-4
+        for next_epoch in (False, True):
+            with self.subTest(next_epoch=next_epoch):
+                model = self.running()
+                old = self.frame(model)
+                model.prove_frame(old)
+                model.return_frame(old)
+                if next_epoch:
+                    model.stop()
+                    model.prove("producer", model.epoch)
+                    model.prove("idle", model.epoch)
+                    model.release()
+                    model.prepare()
+                    model.start()
+                current = model.qbuf()
+                model.admit(current)
+                self.rejected(model, "finish", old)
+                self.assertIn(current, model.callbacks)
+                model.finish(current)
+                self.assertIn(current, model.frames)
+
     def test_inv5_admitted_completion_survives_list_removal(self):  # Tests INV-5
         model = self.running()
         token = model.qbuf()

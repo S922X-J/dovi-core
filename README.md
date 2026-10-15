@@ -100,8 +100,10 @@ With no capture gear available, [VDIN feasibility](docs/fsn-vdin-feasibility.md)
 keeps capture no-go: hardware-stop code exists, but queue/service ownership,
 DMA drain and Dolby tap placement remain unproved. The approved
 [ownership gap-fill](docs/ap9-vdin-ownership.md) confirms vb2 cleanup, not a
-safe service/consumer lifetime. Next: source-only lifecycle design review,
-not a VDIN rebuild or device trial.
+safe service/consumer lifetime. The [lifecycle readiness review](docs/vdin-lifecycle-readiness.md)
+now retains a conditional contract and finite test-only model; capture remains
+no-go. Next gate, separately scoped: authoritative G12B stop/access-completion
+semantics. Pause VDIN progression pending that evidence; no rebuild or device trial.
 Trusted module behavior on supported valid inputs remains a working assumption;
 FEL contribution and paired reference pictures remain unverified. Pre-display tap
 access, capture precision, target-chip capabilities and performance remain unresolved.

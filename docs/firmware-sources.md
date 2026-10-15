@@ -61,8 +61,11 @@ match frame-queue candidates; pinned config disables VIN and VDIN DMA-stop safet
 is unresolved. The [fsn feasibility report](fsn-vdin-feasibility.md) traces a real
 hardware-stop path but no proven V4L2-to-service quiescence contract. The approved
 [ap9 gap-fill](ap9-vdin-ownership.md) verifies 31 pinned text files and establishes
-vb2 cleanup, not idle-before-release. Next: source-only lifecycle design review;
-capture and VDIN rebuild remain no-go. Pre-DM placement and precision remain unknown.
+vb2 cleanup, not idle-before-release. The [lifecycle readiness review](vdin-lifecycle-readiness.md)
+retains a conditional contract and finite synthetic model, not vendor or hardware
+validation. Next gate requires separately scoped authoritative G12B stop/access-
+completion semantics; pause VDIN progression pending evidence. Capture and VDIN
+rebuild remain no-go. Pre-DM placement and precision remain unknown.
 Recipe correspondence does not attest running bytes. Loaded-file identity, full
 stack reproducibility and FEL contribution remain unverified. Trusted-module correctness
 is a bounded working premise, not new measurement or authority for further runtime work.

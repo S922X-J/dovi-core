@@ -154,8 +154,12 @@ portability or proof of a standalone compositor. Use reference equivalence at a
 named pixel boundary rather than demanding independent normative proof of every
 operation; retain prior unsafe-input and ABI findings.
 
-**Current next action:** with no capture gear, separately scope a source-only
-lifecycle design review. The approved [ap9 gap-fill](../../docs/ap9-vdin-ownership.md)
+**Current next action:** pause VDIN progression pending separately scoped
+authoritative G12B producer-stop/access-completion semantics. The
+[lifecycle readiness review](../../docs/vdin-lifecycle-readiness.md) closes the
+offline design/test/review batch with a conditional contract and finite synthetic
+checks, not implemented lifetime safety. No further work starts automatically.
+The approved [ap9 gap-fill](../../docs/ap9-vdin-ownership.md)
 confirms queue cleanup but not a single service/consumer lifetime contract.
 Hardware-stop code exists beyond the V4L2 TODO, but queue/service ownership,
 idle-before-release and Dolby tap placement remain unresolved. No capture or
