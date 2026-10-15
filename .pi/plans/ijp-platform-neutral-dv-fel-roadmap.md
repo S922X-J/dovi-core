@@ -163,6 +163,11 @@ obligations. Same S922X-J hardware is the first integration milestone; supported
 vendor-stack correctness remains a premise. Reference pictures and VDIN are
 deferred, not solved or required before this source-only gate. No mainline
 capability absence, small adapter, build or runtime authority is assumed.
+The [sequenced feasibility plan](2026-10-15-same-hardware-mainline-feasibility-plan.md)
+is tracked by epic `dovi-ko-reverse-eng-jd2`: target/scope decision, source inventory,
+parallel ABI/decode/display contract tracks, synthesis and independent review.
+Execution remains gated by `dovi-ko-reverse-eng-jd2.1`; implementation tasks wait
+for the reviewed feasibility result and separate scope.
 
 **Deferred VDIN gate:** pause progression pending separately scoped authoritative
 G12B producer-stop/access-completion semantics. The

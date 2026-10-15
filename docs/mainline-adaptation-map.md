@@ -134,6 +134,9 @@ explicit integration decision: the installed stack is the trusted premise, while
 only the latter module has local byte-level ABI evidence.
 
 **Next gate: one pinned-target, source-only integration feasibility dossier.**
+The [sequenced plan](../.pi/plans/2026-10-15-same-hardware-mainline-feasibility-plan.md)
+and epic `dovi-ko-reverse-eng-jd2` record seven dependency-linked tasks. The first
+is target/scope selection; backlog creation does not authorize execution.
 First select exact mainline commit, config and board DT, one reference module/
 driver contract and one stream/output operating point. Then map each row above
 to exact target source/provider or mark it missing/unknown, with particular focus
