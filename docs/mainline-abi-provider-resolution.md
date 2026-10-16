@@ -4,6 +4,13 @@ Bead: `dovi-ko-reverse-eng-c54.2`. Checked: 2026-10-16 UTC.
 
 ## Result and scope
 
+**Follow-up:** [Control settings access and bounds](control-settings-access-bounds.md),
+`c54.7`, now maps all declared settings fields and direct output spans, including
+reserved L11 inputs and unwritten VSIF tail. Fixed copies fit locally; unchecked
+serializer failure, signed TLV lengths and stale-output paths prevent a total
+bounds/ABI pass. The original `c54.2` findings and next-work table below retain
+their historical scope.
+
 **Several source-level gaps are resolved; unchanged-module compatibility is not.**
 The pinned target has concrete providers for most ordinary kernel operations,
 but its allocation entry point is `vmalloc_noprof`, not the blob's `vmalloc`

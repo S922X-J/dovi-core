@@ -124,7 +124,10 @@ Five Dolby/video/vframe anchors match nightly bytes; nine surrounding files diff
 [ABI/provider resolution](docs/mainline-abi-provider-resolution.md) now identifies
 rc1 CFI fallback stubs, target allocator/KCFI differences, embedded canary offset,
 conditional short-table/state hazards and matching partial nested-layout anchors.
-Full bounds, enforcing host ABI and serialization have concrete follow-ups.
+[Control settings access and bounds](docs/control-settings-access-bounds.md) maps
+all declared fields and fixed output spans. Unchecked serializer failures, signed
+TLV lengths and stale outputs still prevent an end-to-end bounds or ABI pass;
+enforcing host ABI and serialization retain concrete follow-ups.
 [Decode/provider resolution](docs/mainline-decode-provider-resolution.md) traces
 rc1 player/paired scheduling and firmware selection. Selected target Meson driver
 lacks HEVC codec/paired scheduling and exports 8-bit capture; DRM has a compressed

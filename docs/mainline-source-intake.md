@@ -16,7 +16,10 @@ unexecuted acquisition/attestation proposal; source-only closeout is not closure
 of those identity joins.
 [ABI/provider resolution](mainline-abi-provider-resolution.md) now supplies exact
 provider differences, conditional registration/lifetime hazards and partial nested
-byte-layout evidence; `c54.7`–`c54.10` resolve remaining ABI/safety slices.
+byte-layout evidence. [Control settings access and bounds](control-settings-access-bounds.md),
+`c54.7`, maps declared fields and direct output spans while retaining precise
+serializer/TLV/error-state gaps. Enforcing ABI, lifetime and parser work remains
+with `c54.8`–`c54.10`; field coverage is not a safety pass.
 [Decode/provider resolution](mainline-decode-provider-resolution.md) adds exact
 player, paired scheduler, firmware startup and target surface providers. Target
 Meson lacks registered HEVC/paired scheduling; compressed 10-bit DRM consumption

@@ -82,7 +82,10 @@ Five Dolby/video/vframe anchors match nightly bytes; nine surrounding files diff
 [ABI/provider resolution](mainline-abi-provider-resolution.md) identifies rc1 CFI
 fallback stubs, target allocator/KCFI differences, embedded canary offset and
 conditional registration/lifetime hazards, with partial nested byte-layout matches.
-`c54.7`–`c54.10` own bounded ABI/safety follow-ups.
+[Control settings access and bounds](control-settings-access-bounds.md), `c54.7`,
+now maps declared fields and fixed output spans; unchecked serializer errors,
+signed TLV lengths and stale output prevent a total safety pass. Enforcing ABI,
+lifetime and parser boundaries remain with `c54.8`–`c54.10`.
 [Decode/provider resolution](mainline-decode-provider-resolution.md) identifies
 rc1 paired scheduling and conditional local firmware startup, plus a tracked pack
 blob identity—not acquired payload, installed bytes or license permission.
