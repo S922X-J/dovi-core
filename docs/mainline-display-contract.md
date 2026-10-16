@@ -2,7 +2,18 @@
 
 Bead: `dovi-ko-reverse-eng-jd2.5`. Checked: 2026-10-16 UTC.
 
-## Result and selected case
+## Current provider evidence — 2026-10-16
+
+[Display/provider resolution](mainline-display-provider-resolution.md), `c54.4`,
+now binds byte-checked rc1 G12 programming, board/resource candidates, RDMA and
+hdmitx20 to concrete pinned-target DRM/power/HDMI providers. It supersedes this
+report's unavailable-source and historical per-file retrieval status, not its
+physical latch/retire/drain or precision limits. Target compressed 10-bit VD1 is
+real; paired Dolby settings/composition and verified TV-led transport are not
+provided by that fact. `c54.14`–`c54.16` own bounded resolving work. Source-only
+research remains distinct from implementation, build and device approval.
+
+## Historical result and selected case
 
 **Source-backed responsibility/gap report, not a target compatibility pass.**
 Retained nightly sources connect control settings to composer/DM/LUT writes,

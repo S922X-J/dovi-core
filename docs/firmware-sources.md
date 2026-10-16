@@ -88,9 +88,12 @@ rc1 paired scheduling and conditional local firmware startup, plus a tracked pac
 blob identity—not acquired payload, installed bytes or license permission.
 Target Meson codec/paired-scheduler and precision-preserving export gaps now have
 concrete evidence; its DRM compressed 10-bit consumer is not a full paired path.
-`c54.11`–`c54.13` resolve input, lawful firmware access and paired surfaces;
-`c54.4` continues display, `c54.6` release/generated identity. No implementation,
-build or runtime work follows from research completion.
+`c54.11`–`c54.13` resolve input, lawful firmware access and paired surfaces.
+[Display/provider resolution](mainline-display-provider-resolution.md) resolves
+rc1 G12/RDMA/hdmitx20 and target DRM/resource/HDMI providers, not physical latch,
+final read or tunnel integrity. `c54.14`–`c54.16` own those remaining display slices;
+`c54.6` retains release/generated identity. Only public source/API text acquired;
+no binary acquisition, implementation, build or runtime work follows.
 Recipe correspondence does not attest running bytes. Loaded-file identity, full
 stack reproducibility and FEL contribution remain unverified. Trusted-module correctness
 is a bounded working premise, not new measurement or authority for further runtime work.

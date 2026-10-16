@@ -18,6 +18,10 @@ player, paired scheduler, firmware startup and target surface providers. Target
 Meson lacks registered HEVC/paired scheduling; compressed 10-bit DRM consumption
 exists but does not close producer/pair/lifetime joins. `c54.11`–`c54.13` resolve
 exact libamcodec, lawful firmware access and paired precision/lifetime mechanisms.
+[Display/provider resolution](mainline-display-provider-resolution.md) identifies
+rc1 G12 resources, RDMA and hdmitx20, versus target DRM/power/HDMI providers.
+Submission/events do not prove physical latch or final read; tunnel signaling
+is not pixel preservation. `c54.14`–`c54.16` resolve remaining display mechanisms.
 Original intake below remains the seven-file identity result, not a claim of full
 provider closure.
 

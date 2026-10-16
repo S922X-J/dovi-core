@@ -129,8 +129,12 @@ Full bounds, enforcing host ABI and serialization have concrete follow-ups.
 rc1 player/paired scheduling and firmware selection. Selected target Meson driver
 lacks HEVC codec/paired scheduling and exports 8-bit capture; DRM has a compressed
 10-bit consumer, not a proved paired Dolby path. Exact libamcodec, lawful firmware
-access and precision/lifetime joins have bounded follow-ups. Display and release
-build/generated-artifact work continue. No implementation, build or runtime execution follows.
+access and precision/lifetime joins have bounded follow-ups.
+[Display/provider resolution](docs/mainline-display-provider-resolution.md) identifies
+rc1 G12/RDMA/hdmitx20 providers and target DRM/resource/HDMI mismatches. Physical
+latch, final-read retirement and TV-led tunnel integrity remain unproved;
+`c54.14`–`c54.16` own bounded resolving work. Release/generated-artifact work continues.
+No implementation, build or runtime execution follows.
 A small kernel/hardware adapter remains a hypothesis, not an established architecture.
 Compiling or loading against one kernel does not prove correct video/FEL output;
 "any Linux kernel" is not a supportable compatibility promise. The
