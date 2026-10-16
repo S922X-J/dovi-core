@@ -107,14 +107,19 @@ semantics. Pause VDIN progression pending that evidence; no rebuild or device tr
 Trusted module behavior on supported valid inputs remains a working assumption;
 FEL contribution and paired reference pictures remain unverified. Pre-display tap
 access, capture precision, target-chip capabilities and performance remain unresolved.
-Current decision: [reviewed mainline feasibility](docs/mainline-feasibility-readiness.md)
-is **NO-GO for port planning**; the bounded research dossier is complete, not a
-feasible or measured playback port. The [selected baseline](docs/mainline-target-baseline.md)
+Current decision: [reconciled contracts](docs/mainline-contract-reconciliation.md)
+and [readiness review](docs/mainline-feasibility-readiness.md) retain **NO-GO for
+port planning**. Seven responsibilities and six DB boundaries now name concrete
+providers, mismatches and remaining proof. Ten owned follow-ups (c54.20–c54.29)
+plus existing physical-display work c54.19 replace the generic next-gap list;
+research completion is not a feasible or measured playback port.
+The [selected baseline](docs/mainline-target-baseline.md)
 pins Linux v7.2.11 and the user-reported installed 5.15 Piers rc1 reference;
 acquired nightly sources and historical 4.9 evidence remain distinct. Same S922X-J
 is the first milestone, retaining the supported-stack premise and deferring
-pictures/VDIN. Exact target providers, rc1 correspondence, ABI safety and pipeline
-closure remain blockers. [Source-identity intake](docs/mainline-source-intake.md)
+pictures/VDIN. Enforcing ABI, producer/failure safety, paired decode/surface joins,
+physical completion, transport and remaining generated/resident identity block
+integration. [Source-identity intake](docs/mainline-source-intake.md)
 now verifies all seven files and corroborates the original target/rc1 pins.
 rc1 common_drivers differs from retained nightly; media_modules-aml shares its
 base pin, not proven build/runtime identity. Related retrieval is broadly approved.

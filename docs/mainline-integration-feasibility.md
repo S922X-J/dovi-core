@@ -2,16 +2,21 @@
 
 Bead: `dovi-ko-reverse-eng-jd2.6`. Checked: 2026-10-16 UTC.
 
-## Current identity evidence — 2026-10-16
+## Current reconciliation — c54.5, 2026-10-16
 
-[Source intake `ujf`](mainline-source-intake.md) supersedes this synthesis's
-historical unperformed/unapproved identity-intake status: seven files are now
-content-checked and target/rc1 pins corroborated. rc1 base recipes are resolved;
-common_drivers differs from the nightly used here. Related retrieval is broadly
-approved, but no provider/ABI/runtime closure follows. The original synthesis,
-source coordinates and NO-GO below remain; do not relabel nightly observations
-as rc1 findings. Next source-only work is effective rc1 source closure and target
-provider comparison, not another per-file approval gate.
+[Reconciled contracts and owned next work](mainline-contract-reconciliation.md)
+is the current seven-responsibility/six-boundary verdict. **NO-GO for port
+planning remains**, now grounded in concrete provider mismatches and missing
+joins rather than blanket provider ignorance. Source composition, partial ABI,
+parser/control, decode/display and measured rc1 identity evidence have advanced;
+none proves a complete compatible or safe route.
+
+**Everything below is the historical jd2.6 synthesis.** Its all-provider-unknown
+statements and seven-file intake/approval next gate are superseded, not current
+actions. Follow c54.20–c54.29 and existing physical-display owner c54.19 in the
+reconciliation. Retain original source coordinates and nightly/rc1 distinctions;
+explicit body-hash joins permit bounded reuse, not stack equality. No build,
+implementation, acquisition or runtime authority follows.
 
 ## Historical synthesis verdict
 

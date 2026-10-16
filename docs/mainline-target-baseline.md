@@ -10,8 +10,13 @@ and rc1 tag/commit pins, verifies full target seed files, and resolves rc1 base
 recipe revisions. No selected-pin contradiction was found. Related information
 retrieval is now broadly approved in `ujf`, superseding this report's historical
 per-file retrieval gate; implementation/build/device/runtime gates remain closed.
-Original decision and pins below are preserved. Source seeds are not effective
-build or runtime attestation; port planning remains NO-GO.
+Original decision and pins below are preserved. [Measured rc1 evidence](rc1-release-container-evidence.md)
+now joins package and on-disk hashes, not complete same-boot/config/resident identity;
+original release logs are unavailable by the agreed records route. Boot/live DT
+mismatch remains. [Current reconciliation](mainline-contract-reconciliation.md)
+assigns remaining work without changing these pins. Source seeds are not effective
+build or runtime attestation; port planning remains NO-GO. Historical retrieval
+and next-action statements below do not override the current scope or queue.
 
 ## Selected target
 

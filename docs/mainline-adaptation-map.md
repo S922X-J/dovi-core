@@ -10,15 +10,18 @@ feasible or measured playback port. [Approved baseline](mainline-target-baseline
 selects Linux v7.2.11 at `a2de78ee6ed8bf8cd99d177c74865a6e8c3cb6ea`, ARM64
 defconfig and AM6 DTS seeds, and the user-reported installed 5.15 Piers rc1
 reference. Acquired nightly sources and historical 4.9 evidence remain separate.
-[Integration synthesis](mainline-integration-feasibility.md) joins all seven rows;
-target providers, rc1 correspondence, ABI safety and pipeline closure remain gaps.
+[Current contract reconciliation](mainline-contract-reconciliation.md) joins all
+seven rows and six DB boundaries; concrete provider findings replace blanket
+unknowns. Enforcing ABI, producer/failure safety, paired surfaces, physical
+completion, transport and generated/resident identity still block integration.
 
 [Source-identity intake `ujf`](mainline-source-intake.md) now verifies all seven
 files and corroborates the original pins under broad related-retrieval approval.
 rc1 common_drivers differs from retained nightly; media_modules-aml shares its
-base pin, not proven build/runtime identity. Next source-only work: effective rc1
-source/patch/config/toolchain closure, then pinned-target provider comparison.
-No new per-file retrieval approval is needed. No implementation backlog, build
+base pin, not proven build/runtime identity. Source composition and provider
+comparison have since advanced; the reconciliation assigns exact residual slices
+to c54.20–c54.29 and existing c54.19. No new per-file source retrieval approval
+is needed; binary/device gates remain separate. No implementation backlog, build
 or runtime work follows. Pictures and VDIN remain deferred.
 
 Sections below preserve the 9px historical map and its then-unselected baseline

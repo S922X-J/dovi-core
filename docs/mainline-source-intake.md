@@ -4,6 +4,13 @@ Bead: `dovi-ko-reverse-eng-ujf`. Retrieved: 2026-10-16 UTC.
 
 ## Current source-stack evidence
 
+[Reconciliation c54.5](mainline-contract-reconciliation.md) is now the current
+seven-responsibility/six-boundary decision and owned research queue. Concrete
+provider findings below replace blanket uncertainty, not the **NO-GO for port
+planning**. New c54.20–c54.29 own remaining source/identity/safety/transport
+slices; c54.19 retains physical display completion. Historical owner IDs below
+identify evidence lineage, not still-open tasks or inherited execution authority.
+
 [Effective rc1 source stack](rc1-effective-source-stack.md), `c54.1`, resolves
 tracked-default package/config/patch selection and compiler metadata. Five core
 Dolby/video/vframe bodies are now byte-checked at rc1 and equal nightly; nine
@@ -24,7 +31,10 @@ config-to-KERNEL and loaded-byte correspondence remain unresolved.
 provider differences, conditional registration/lifetime hazards and partial nested
 byte-layout evidence. [Control settings access and bounds](control-settings-access-bounds.md),
 `c54.7`, maps declared fields and direct output spans while retaining precise
-serializer/TLV/error-state gaps. [Enforcing host ABI](enforcing-module-host-abi.md),
+serializer/TLV/error-state gaps. [Producer invariants](control-producer-invariants.md),
+`c54.18`, adds conditional configured-count/scratch-width proofs, partial-publication
+and reverse/pack mismatch evidence; U1–U5 remain assigned in the reconciliation,
+not universally safe. [Enforcing host ABI](enforcing-module-host-abi.md),
 `c54.8`, adds complete CFI-site inventory and pinned compiler-protocol comparison,
 not exact generated/compiler identity or an as-is enforcing route. Lifetime and
 parser work is refined by [Parser/control lifetime](parser-control-lifetime.md),

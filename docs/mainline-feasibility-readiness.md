@@ -2,17 +2,34 @@
 
 Bead: `dovi-ko-reverse-eng-jd2.7`. Reviewed: 2026-10-16 UTC.
 
-## Current intake status — 2026-10-16
+## Current readiness — c54.5, 2026-10-16
 
-[Source intake `ujf`](mainline-source-intake.md) now resolves all seven identity
-files and corroborates target/rc1 pins under broad related-information retrieval
-approval. rc1 common_drivers differs from the retained nightly; media_modules-aml
-shares its base pin, not proven effective-build/runtime identity. NO-GO remains:
-provider, ABI, effective-build and whole-pipeline closure are still missing.
-Next source-only work is rc1 effective-source closure and pinned-target provider
-comparison, not another per-file retrieval approval. Original review and its
-then-unapproved intake gate below are historical; no implementation/runtime gate
-is opened by this update.
+[Contract reconciliation](mainline-contract-reconciliation.md) now governs all
+seven responsibilities and DB-FRAME/SURFACE/READY/LATCH/RETIRE/DRAIN. Concrete
+source providers and conditional closures replace blanket unknowns. **NO-GO for
+port planning; playback unverified.** Missing enforcing-host, producer/failure,
+paired decode/surface, physical completion and transport contracts remain real
+blockers, not work deferred behind a capability pass.
+
+| Gate | Current disposition |
+| --- | --- |
+| c54.5 reconciliation | Evidence and contradictions reviewed; exact remaining slices assigned to Steve Hay in c54.20–c54.29, with c54.19 retained for physical display work |
+| Source/identity | Recipe/source and package/on-disk evidence advanced; generated/runtime joins incomplete. Original build logs unavailable by agreed route; no repeat intake or automatic device retry |
+| Port planning | **NO-GO**; exact candidate seams identified, complete route and implementation size not established |
+| Build/device/playback | Not authorized or performed here. Prior partial device collections do not authorize more access or establish resident bytes |
+| Pictures/VDIN | Deferred, not waived; no precision/FEL-equivalence or hardware-completion result |
+
+Two read-only evidence peers and an independent final boundary review checked the
+new synthesis. Parent adjudication, retained-input/source checks, owned-gate
+coverage, local links and final offline results are in
+`artifacts/dovi-ko-reverse-eng-c54.5/oracle/verification.md`. Native synthetic tests
+and offline no-build checks do not substitute for the excluded pinned build/runtime
+matrix. Current pointers link the new report; historical reports retain provenance.
+
+**Sections below preserve the jd2.7 review.** Its then-unapproved seven-file
+intake and next-provider-search gate are superseded. Use the reconciliation's
+owned research queue, not those historical next actions. No safety bypass,
+implementation or unattended execution follows from research closeout.
 
 ## Reviewed decision at jd2.7
 

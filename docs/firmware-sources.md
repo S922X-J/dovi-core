@@ -66,12 +66,16 @@ retains a conditional contract and finite synthetic model, not vendor or hardwar
 validation. Next gate requires separately scoped authoritative G12B stop/access-
 completion semantics; pause VDIN progression pending evidence. Capture and VDIN
 rebuild remain no-go. Pre-DM placement and precision remain unknown.
-Current decision: [mainline feasibility readiness](mainline-feasibility-readiness.md)
-records completed bounded research and **NO-GO for port planning**, not a finding
-of absent mainline capability. The [approved baseline](mainline-target-baseline.md)
+Current decision: [reconciled contracts](mainline-contract-reconciliation.md)
+and [readiness](mainline-feasibility-readiness.md) retain **NO-GO for port planning**.
+Seven responsibilities/six DB boundaries now identify concrete providers and
+mismatches, not blanket capability absence. Remaining research is owned by
+c54.20–c54.29 plus existing physical-display task c54.19.
+The [approved baseline](mainline-target-baseline.md)
 selects Linux v7.2.11 and user-reported installed 5.15 Piers rc1; acquired nightly
-comparison sources and historical 4.9 observations remain separate. Exact target
-providers, rc1 correspondence, ABI safety and pipeline closure remain blockers.
+comparison sources and historical 4.9 observations remain separate. Enforcing
+ABI, producer/failure safety, paired decode/surface joins, physical completion,
+transport and generated/resident identity remain blockers.
 S922X-J stays first; pictures/VDIN remain deferred. [Source-identity intake](mainline-source-intake.md)
 now verifies all seven files and corroborates target/rc1 pins under broad related
 retrieval approval. rc1 common_drivers differs from retained nightly;

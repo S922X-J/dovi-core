@@ -154,26 +154,31 @@ portability or proof of a standalone compositor. Use reference equivalence at a
 named pixel boundary rather than demanding independent normative proof of every
 operation; retain prior unsafe-input and ABI findings.
 
-**Current decision (jd2.7, 2026-10-16):** [independent readiness review](../../docs/mainline-feasibility-readiness.md)
+**Current decision (c54.5, 2026-10-16):** [independent readiness review](../../docs/mainline-feasibility-readiness.md)
 upholds **NO-GO for port planning**. The bounded source-only dossier from the
 [sequenced feasibility plan](2026-10-15-same-hardware-mainline-feasibility-plan.md)
 is complete; feasibility and measured playback are not established. The
 [approved baseline](../../docs/mainline-target-baseline.md) pins Linux v7.2.11,
 ARM64 defconfig/AM6 DTS seeds and user-reported installed 5.15 Piers rc1. Acquired
 nightly source evidence and historical 4.9 evidence remain distinct.
-The [synthesis](../../docs/mainline-integration-feasibility.md) joins all seven
-responsibilities, but target providers, rc1 correspondence, ABI safety and pipeline
-closure remain mandatory blockers. No target capability absence is inferred.
+The [current reconciliation](../../docs/mainline-contract-reconciliation.md) joins
+all seven responsibilities and six DB boundaries. Concrete provider findings,
+conditional safety proofs and package/on-disk joins replace blanket unknowns;
+enforcing ABI, producer/failure, paired-surface, physical completion, transport
+and generated/resident identity remain blockers. No universal target capability
+absence is inferred.
 
 **Identity update (`ujf`, 2026-10-16):** [source intake](../../docs/mainline-source-intake.md)
 verifies T1/T2/R1–R5 and corroborates the original pins. R5 exceeded the old
 per-file cap and was acquired under broad related-retrieval approval.
 rc1 common_drivers differs from retained nightly; media_modules-aml shares its
-base pin, not proven build/runtime identity. **Next source-only work:** effective
-rc1 source/patch/config/toolchain closure, then pinned-target provider comparison.
-Related retrieval needs no new per-file approval; identity seeds alone cannot
-close provider gaps. Same S922X-J remains first, supported-stack correctness
-remains a premise, and pictures/VDIN remain deferred.
+base pin, not proven build/runtime identity. Source composition and pinned-provider
+comparison have advanced. **Next source-only work:** exact residual scopes assigned
+to c54.20–c54.29; existing c54.19 owns physical latch/final-read/drain. Related source
+retrieval needs no new per-file approval; binary/device work retains separate gates.
+Original release logs are unavailable by the agreed route; do not restart intake.
+Same S922X-J remains first, supported-stack correctness remains a premise, and
+pictures/VDIN remain deferred.
 Only source-supported closure can enable GO FOR PORT PLANNING; creating or executing
 a later implementation epic needs separate user scope. Subsequent build/artifact,
 named-device/rollback and picture/output/performance gates remain separate.
