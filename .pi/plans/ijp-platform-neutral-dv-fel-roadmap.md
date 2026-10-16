@@ -165,11 +165,15 @@ The [synthesis](../../docs/mainline-integration-feasibility.md) joins all seven
 responsibilities, but target providers, rc1 correspondence, ABI safety and pipeline
 closure remain mandatory blockers. No target capability absence is inferred.
 
-**One next resolving gate:** separately approve the
-[source inventory's](../../docs/mainline-source-inventory.md) T1/T2/R1–R5 identity
-intake: seven text files, 128 KiB each / 896 KiB maximum. Unapproved and unperformed;
-identity seeds alone cannot close provider gaps. Same S922X-J remains first,
-supported-stack correctness remains a premise, and pictures/VDIN remain deferred.
+**Identity update (`ujf`, 2026-10-16):** [source intake](../../docs/mainline-source-intake.md)
+verifies T1/T2/R1–R5 and corroborates the original pins. R5 exceeded the old
+per-file cap and was acquired under broad related-retrieval approval.
+rc1 common_drivers differs from retained nightly; media_modules-aml shares its
+base pin, not proven build/runtime identity. **Next source-only work:** effective
+rc1 source/patch/config/toolchain closure, then pinned-target provider comparison.
+Related retrieval needs no new per-file approval; identity seeds alone cannot
+close provider gaps. Same S922X-J remains first, supported-stack correctness
+remains a premise, and pictures/VDIN remain deferred.
 Only source-supported closure can enable GO FOR PORT PLANNING; creating or executing
 a later implementation epic needs separate user scope. Subsequent build/artifact,
 named-device/rollback and picture/output/performance gates remain separate.

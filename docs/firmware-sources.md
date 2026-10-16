@@ -72,10 +72,13 @@ of absent mainline capability. The [approved baseline](mainline-target-baseline.
 selects Linux v7.2.11 and user-reported installed 5.15 Piers rc1; acquired nightly
 comparison sources and historical 4.9 observations remain separate. Exact target
 providers, rc1 correspondence, ABI safety and pipeline closure remain blockers.
-S922X-J stays first; pictures/VDIN remain deferred. Next gate is separately approved
-[source-identity intake](mainline-source-inventory.md), seven text files / 896 KiB
-maximum, still unapproved and unperformed. No implementation backlog, build or
-runtime work follows from research completion.
+S922X-J stays first; pictures/VDIN remain deferred. [Source-identity intake](mainline-source-intake.md)
+now verifies all seven files and corroborates target/rc1 pins under broad related
+retrieval approval. rc1 common_drivers differs from retained nightly;
+media_modules-aml shares its base pin, not proven build/runtime identity.
+Next source-only work: effective rc1 source/patch/config/toolchain closure, then
+pinned-target provider comparison. No implementation backlog, build or runtime
+work follows from research completion.
 Recipe correspondence does not attest running bytes. Loaded-file identity, full
 stack reproducibility and FEL contribution remain unverified. Trusted-module correctness
 is a bounded working premise, not new measurement or authority for further runtime work.

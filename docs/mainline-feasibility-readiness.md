@@ -2,7 +2,19 @@
 
 Bead: `dovi-ko-reverse-eng-jd2.7`. Reviewed: 2026-10-16 UTC.
 
-## Decision
+## Current intake status — 2026-10-16
+
+[Source intake `ujf`](mainline-source-intake.md) now resolves all seven identity
+files and corroborates target/rc1 pins under broad related-information retrieval
+approval. rc1 common_drivers differs from the retained nightly; media_modules-aml
+shares its base pin, not proven effective-build/runtime identity. NO-GO remains:
+provider, ABI, effective-build and whole-pipeline closure are still missing.
+Next source-only work is rc1 effective-source closure and pinned-target provider
+comparison, not another per-file retrieval approval. Original review and its
+then-unapproved intake gate below are historical; no implementation/runtime gate
+is opened by this update.
+
+## Reviewed decision at jd2.7
 
 **Research dossier complete; NO-GO for port planning. Playback unverified.**
 Independent read-only review and parent adjudication uphold the

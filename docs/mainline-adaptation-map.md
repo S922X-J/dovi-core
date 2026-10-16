@@ -13,10 +13,13 @@ reference. Acquired nightly sources and historical 4.9 evidence remain separate.
 [Integration synthesis](mainline-integration-feasibility.md) joins all seven rows;
 target providers, rc1 correspondence, ABI safety and pipeline closure remain gaps.
 
-One next resolving gate: separately approved [source-identity intake](mainline-source-inventory.md)
-T1/T2/R1–R5, seven text files / 896 KiB maximum; unapproved and unperformed.
-It cannot alone close provider gaps. No implementation backlog, build or runtime
-work follows. Pictures and VDIN remain deferred.
+[Source-identity intake `ujf`](mainline-source-intake.md) now verifies all seven
+files and corroborates the original pins under broad related-retrieval approval.
+rc1 common_drivers differs from retained nightly; media_modules-aml shares its
+base pin, not proven build/runtime identity. Next source-only work: effective rc1
+source/patch/config/toolchain closure, then pinned-target provider comparison.
+No new per-file retrieval approval is needed. No implementation backlog, build
+or runtime work follows. Pictures and VDIN remain deferred.
 
 Sections below preserve the 9px historical map and its then-unselected baseline
 and proposed next gate; current selection and readiness above supersede those

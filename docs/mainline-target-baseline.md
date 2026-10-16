@@ -3,6 +3,16 @@
 Decision: `dovi-ko-reverse-eng-jd2.1`. Approval: `dovi-ko-reverse-eng-adp`
 (approved 2026-10-16 UTC). Release lookup and final approval: 2026-10-16 UTC.
 
+## Current identity status — 2026-10-16
+
+[Source intake `ujf`](mainline-source-intake.md) corroborates the original target
+and rc1 tag/commit pins, verifies full target seed files, and resolves rc1 base
+recipe revisions. No selected-pin contradiction was found. Related information
+retrieval is now broadly approved in `ujf`, superseding this report's historical
+per-file retrieval gate; implementation/build/device/runtime gates remain closed.
+Original decision and pins below are preserved. Source seeds are not effective
+build or runtime attestation; port planning remains NO-GO.
+
 ## Selected target
 
 The user selected the latest final upstream Linux release, without an LTS-only

@@ -114,9 +114,12 @@ pins Linux v7.2.11 and the user-reported installed 5.15 Piers rc1 reference;
 acquired nightly sources and historical 4.9 evidence remain distinct. Same S922X-J
 is the first milestone, retaining the supported-stack premise and deferring
 pictures/VDIN. Exact target providers, rc1 correspondence, ABI safety and pipeline
-closure remain blockers. Next gate: separately approved seven-file source-identity
-intake, maximum 896 KiB, in [source inventory](docs/mainline-source-inventory.md);
-unapproved and unperformed. No implementation backlog or execution follows.
+closure remain blockers. [Source-identity intake](docs/mainline-source-intake.md)
+now verifies all seven files and corroborates the original target/rc1 pins.
+rc1 common_drivers differs from retained nightly; media_modules-aml shares its
+base pin, not proven build/runtime identity. Related retrieval is broadly approved.
+Next source-only work: effective rc1 source/patch/config/toolchain closure, then
+pinned-target provider comparison. No implementation backlog or execution follows.
 A small kernel/hardware adapter remains a hypothesis, not an established architecture.
 Compiling or loading against one kernel does not prove correct video/FEL output;
 "any Linux kernel" is not a supportable compatibility promise. The

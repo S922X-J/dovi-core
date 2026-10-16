@@ -2,7 +2,18 @@
 
 Bead: `dovi-ko-reverse-eng-jd2.6`. Checked: 2026-10-16 UTC.
 
-## Verdict
+## Current identity evidence — 2026-10-16
+
+[Source intake `ujf`](mainline-source-intake.md) supersedes this synthesis's
+historical unperformed/unapproved identity-intake status: seven files are now
+content-checked and target/rc1 pins corroborated. rc1 base recipes are resolved;
+common_drivers differs from the nightly used here. Related retrieval is broadly
+approved, but no provider/ABI/runtime closure follows. The original synthesis,
+source coordinates and NO-GO below remain; do not relabel nightly observations
+as rc1 findings. Next source-only work is effective rc1 source closure and target
+provider comparison, not another per-file approval gate.
+
+## Historical synthesis verdict
 
 **NO-GO for port planning on the selected baseline.** Required target providers,
 installed rc1 source correspondence, module ABI safety and whole-pipeline ownership

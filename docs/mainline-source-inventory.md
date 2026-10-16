@@ -2,7 +2,19 @@
 
 Bead: `dovi-ko-reverse-eng-jd2.2`. Verified: 2026-10-16 UTC.
 
-## Result and authority
+## Current intake status — 2026-10-16
+
+[Source intake `ujf`](mainline-source-intake.md) acquired and content-checked
+T1/T2/R1–R5. Original target/rc1 pins are corroborated; rc1 base recipe revisions
+are resolved. R5 exceeded the proposed 128 KiB cap, then succeeded at 218278 bytes
+under a separate 1 MiB-capped follow-up covered by broad related-retrieval approval.
+`ujf` supersedes the historical per-file approval requirements and zero-acquisition
+bounds below. Provider, effective-build and runtime closure remain open; NO-GO
+for port planning persists. The rest of this inventory preserves `jd2.2`'s
+then-available evidence, exact paths and proposed intake, not current acquisition
+status or authority.
+
+## Historical result and authority
 
 **Verified partial inventory; target/reference source comparison remains blocked.**
 The [approved baseline](mainline-target-baseline.md) selects Linux v7.2.11,
@@ -102,7 +114,7 @@ this is not an unrestricted filesystem search or upstream capability audit.
 | Dolby / display / HDMI | Nightly setting/write coordinates above | Exact target and rc1 register/resource/IRQ/VSYNC, clocks/power, output precision/colorimetry and HDMI transport providers unavailable |
 | Runtime attestation | User-supplied rc1 OS identity and module file hash | Loaded bytes, effective DT/config, sink/EDID and frame/latch behavior not attested; no device authority in this task |
 
-## Proposed bounded intake — not approved or performed
+## Historical proposed bounded intake — unapproved/unperformed at jd2.2
 
 Smallest next intake resolves source identity before chasing transitive providers.
 Each row specifies raw text at an immutable commit, **no archive member** (direct
