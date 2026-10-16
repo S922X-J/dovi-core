@@ -84,8 +84,11 @@ fallback stubs, target allocator/KCFI differences, embedded canary offset and
 conditional registration/lifetime hazards, with partial nested byte-layout matches.
 [Control settings access and bounds](control-settings-access-bounds.md), `c54.7`,
 now maps declared fields and fixed output spans; unchecked serializer errors,
-signed TLV lengths and stale output prevent a total safety pass. Enforcing ABI,
-lifetime and parser boundaries remain with `c54.8`–`c54.10`.
+signed TLV lengths and stale output prevent a total safety pass.
+[Enforcing host ABI](enforcing-module-host-abi.md), `c54.8`, maps CFI IDs/calls,
+compiler-protocol differences and allocation/CPU/string requirements. No as-is
+enforcing route is established; generated/compiler identities, lifetime and
+parser boundaries remain explicit follow-ups.
 [Decode/provider resolution](mainline-decode-provider-resolution.md) identifies
 rc1 paired scheduling and conditional local firmware startup, plus a tracked pack
 blob identity—not acquired payload, installed bytes or license permission.

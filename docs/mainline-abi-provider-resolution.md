@@ -11,6 +11,13 @@ serializer failure, signed TLV lengths and stale-output paths prevent a total
 bounds/ABI pass. The original `c54.2` findings and next-work table below retain
 their historical scope.
 
+**Host follow-up:** [Enforcing module host ABI](enforcing-module-host-abi.md),
+`c54.8`, recovers all ten accepted CFI slots and 152 slowpaths/147 BLRs, compares
+pinned compiler-source protocols, and audits allocation/CPU/string requirements.
+It corrects I10 below: rc1 stack failure warns/returns, target panics. No as-is
+enforcing integration route is established; exact generated/compiler identities
+remain with `c54.6`/`c54.17`.
+
 **Several source-level gaps are resolved; unchanged-module compatibility is not.**
 The pinned target has concrete providers for most ordinary kernel operations,
 but its allocation entry point is `vmalloc_noprof`, not the blob's `vmalloc`
@@ -91,7 +98,7 @@ bounds in `c54.7`/`c54.10`.
 | I07 `vfree` | K `mm/vmalloc.c:2708–2749` | T `mm/vmalloc.c:3467–3514` exports `vfree`; NULL no-op, owned allocation base required, may sleep outside interrupt context, NMI forbidden. Does not drain blob users |
 | I08 `_printk` | K `kernel/printk/printk.c:2317–2327` | T same path:2495–2509. Variadic logging provider exists; malformed source-byte reads before formatting remain caller defects |
 | I09 `dump_stack` | K `lib/dump_stack.c:111–115` | T same path:127–131. Diagnostic provider exists, not an error-recovery or synchronization primitive |
-| I10 `__stack_chk_fail` | K `kernel/panic.c:755–765` | T `kernel/panic.c:1198–1212`. Failure panics; matching name does not reconcile embedded `SP_EL0+0x648` canary access |
+| I10 `__stack_chk_fail` | K `kernel/panic.c:755–765` **warns and returns** | T `kernel/panic.c:1198–1212` **panics**. Failure semantics differ; matching name does not reconcile embedded `SP_EL0+0x648` canary access |
 | I11 `__cfi_slowpath_diag` | K `kernel/module.c:108–117` when !CFI_CLANG; K `kernel/cfi.c:333–355` otherwise | T `kernel/cfi.c:12–28,64–115` implements KCFI failure/traps, not this legacy slowpath export. No enforcing equivalent established |
 | I12 `__ubsan_handle_cfi_check_fail_abort` | K same fallback block; K `kernel/cfi.c:24–43,359–363` CFI branches | No legacy abort-handler export in inspected T CFI/provider files. KCFI failure handling is not the same compiler protocol |
 | I13 `get_meson_cpu_version` | **C `drivers/cpu_info/cpu_info.c:50–62`**, unsigned-char result, level selector | T `drivers/soc/amlogic/meson-gx-socinfo.c:98–223` is a concrete related identity provider, but publishes SoC attributes, not this export or secure-monitor byte-array API |

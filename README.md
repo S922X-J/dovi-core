@@ -127,7 +127,11 @@ conditional short-table/state hazards and matching partial nested-layout anchors
 [Control settings access and bounds](docs/control-settings-access-bounds.md) maps
 all declared fields and fixed output spans. Unchecked serializer failures, signed
 TLV lengths and stale outputs still prevent an end-to-end bounds or ABI pass;
-enforcing host ABI and serialization retain concrete follow-ups.
+serialization retains concrete follow-ups.
+[Enforcing host ABI](docs/enforcing-module-host-abi.md) maps all ten CFI slots and
+152 slowpaths/147 indirect calls, compiler-protocol differences and import
+preconditions. No as-is enforcing route is established; generated/compiler
+identity evidence remains required.
 [Decode/provider resolution](docs/mainline-decode-provider-resolution.md) traces
 rc1 player/paired scheduling and firmware selection. Selected target Meson driver
 lacks HEVC codec/paired scheduling and exports 8-bit capture; DRM has a compressed
