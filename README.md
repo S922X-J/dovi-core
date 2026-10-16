@@ -132,6 +132,10 @@ serialization retains concrete follow-ups.
 152 slowpaths/147 indirect calls, compiler-protocol differences and import
 preconditions. No as-is enforcing route is established; generated/compiler
 identity evidence remains required.
+[Parser/control lifetime](docs/parser-control-lifetime.md) closes selected source
+caller paths and distinguishes VSYNC serialization/implicit IRQ RCU from late
+remapping and preemptible-control teardown gaps. Built-in seed excludes modular
+remove witnesses; synthetic event checks are not runtime or safe-unload proof.
 [Decode/provider resolution](docs/mainline-decode-provider-resolution.md) traces
 rc1 player/paired scheduling and firmware selection. Selected target Meson driver
 lacks HEVC codec/paired scheduling and exports 8-bit capture; DRM has a compressed

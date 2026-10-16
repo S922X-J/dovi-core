@@ -89,6 +89,10 @@ signed TLV lengths and stale output prevent a total safety pass.
 compiler-protocol differences and allocation/CPU/string requirements. No as-is
 enforcing route is established; generated/compiler identities, lifetime and
 parser boundaries remain explicit follow-ups.
+[Parser/control lifetime](parser-control-lifetime.md), `c54.9`, maps selected
+scheduler and teardown callers. Late mapping and task-context control defeat
+whole-consumer drain; IRQ RCU and built-in `__exit_p` exclude narrower witnesses.
+Source histories and synthetic checks do not attest installed behavior.
 [Decode/provider resolution](mainline-decode-provider-resolution.md) identifies
 rc1 paired scheduling and conditional local firmware startup, plus a tracked pack
 blob identity—not acquired payload, installed bytes or license permission.

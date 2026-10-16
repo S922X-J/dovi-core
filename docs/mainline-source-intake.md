@@ -21,7 +21,10 @@ byte-layout evidence. [Control settings access and bounds](control-settings-acce
 serializer/TLV/error-state gaps. [Enforcing host ABI](enforcing-module-host-abi.md),
 `c54.8`, adds complete CFI-site inventory and pinned compiler-protocol comparison,
 not exact generated/compiler identity or an as-is enforcing route. Lifetime and
-parser work remains with `c54.9`/`c54.10`; field coverage is not a safety pass.
+parser work is refined by [Parser/control lifetime](parser-control-lifetime.md),
+`c54.9`: selected caller closure, late-map/task-control counterexamples, IRQ RCU
+and built-in-host exclusions, plus finite synthetic checks. Parser reset/framing
+remains `c54.10`; field coverage and source ordering are not a safety pass.
 [Decode/provider resolution](mainline-decode-provider-resolution.md) adds exact
 player, paired scheduler, firmware startup and target surface providers. Target
 Meson lacks registered HEVC/paired scheduling; compressed 10-bit DRM consumption

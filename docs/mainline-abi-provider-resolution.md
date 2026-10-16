@@ -18,6 +18,13 @@ It corrects I10 below: rc1 stack failure warns/returns, target panics. No as-is
 enforcing integration route is established; exact generated/compiler identities
 remain with `c54.6`/`c54.17`.
 
+**Lifetime follow-up:** [Parser/control ordering](parser-control-lifetime.md),
+`c54.9`, now closes selected VSYNC/composer/V4L/VFM/loader/device-core paths.
+Late map and preemptible control remain source-admitted teardown counterexamples.
+Ordinary video lanes serialize control, hard-IRQ regions have implicit RCU
+protection, and seed-built-in `__exit_p` excludes the modular remove witness.
+These qualify the historical local hazards below; no safe-unload claim follows.
+
 **Several source-level gaps are resolved; unchanged-module compatibility is not.**
 The pinned target has concrete providers for most ordinary kernel operations,
 but its allocation entry point is `vmalloc_noprof`, not the blob's `vmalloc`
@@ -310,8 +317,10 @@ mutates shared settings and calls control without local parser RCU or
 Unregister's unlocked tail also needs exclusion from remapping. Platform remove
 S:18247–18266 snapshots parser pointers with raw dereference and no matching local
 mutex. C `drivers/media/media_main.c:126–134` exits only videotunnel/vdetect/msync,
-not Dolby. Actual caller contexts, built-in/module selection and external shutdown
-exclusion must be recovered before claiming a reachable race or safe unload.
+not Dolby. The [c54.9 follow-up](parser-control-lifetime.md) now resolves selected callers
+and seed built-in selection, rejects simplistic IRQ-after-grace/remove witnesses,
+and demonstrates conditional late-map/task-control histories. Effective runtime
+identity and whole-consumer safety remain separate gates.
 
 **Minimum safety requirements, not implemented architecture:** validated short-table
 admission; rejection without mode mutation; initialize/reset before publication;

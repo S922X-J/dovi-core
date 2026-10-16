@@ -29,8 +29,10 @@ git diff --check
 git diff --cached --check
 ```
 
-These check scaffolding and the offline CRC reader's synthetic fixtures, not
-firmware behavior. Add focused tests when adding analysis code. The CRC reader
+These check scaffolding, the offline CRC reader's synthetic fixtures, and
+finite test-only lifecycle/order models—not firmware behavior or kernel scheduling.
+The [parser/control model](docs/parser-control-lifetime.md) states its source gates,
+SC interleaving assumptions and hardware limits. Add focused tests when adding analysis code. The CRC reader
 requires independently established table offsets and format; see
 [image/ABI findings](docs/lrs-image-abi.md). A successful host shell does not
 prove Linux kernel compatibility.
