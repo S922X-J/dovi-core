@@ -49,7 +49,11 @@ and failure-aware retirement obligations; display/parser acknowledgments stay se
 [Display/provider resolution](mainline-display-provider-resolution.md) identifies
 rc1 G12 resources, RDMA and hdmitx20, versus target DRM/power/HDMI providers.
 Submission/events do not prove physical latch or final read; tunnel signaling
-is not pixel preservation. `c54.14`–`c54.16` resolve remaining display mechanisms.
+is not pixel preservation. [G12 transaction/resources](g12-display-transaction-resources.md),
+`c54.14`, bounds core/register streams, shared OSD/VPU ownership, conditional
+memory gating and target RDMA arithmetic. G1–G4 retain the missing transaction,
+submission, resource and physical-coupling contracts; `c54.15/.16` retain
+retirement and HDMI closure. No new sources or runtime evidence acquired.
 Original intake below remains the seven-file identity result, not a claim of full
 provider closure.
 

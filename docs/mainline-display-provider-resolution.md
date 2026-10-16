@@ -18,6 +18,10 @@ also exposes non-equivalent completion events and ordinary HDMI transforms that
 must not be applied blindly to tunneled data. `c54.14`–`c54.16` own the remaining
 programming/resource join, physical lifetime contract and TV-led transport work.
 All block reconciliation `c54.5`; creating them is not a feasibility pass.
+[G12 transaction/resource follow-up](g12-display-transaction-resources.md),
+`c54.14`, now resolves programming order, shared ownership, conditional power
+and concrete RDMA word/descriptor mismatch. G1–G4 remain required contracts,
+not implemented providers or physical latch/retirement proof.
 
 Recovery used only `bd show dovi-ko-reverse-eng-c54.3`, `bd show
 dovi-ko-reverse-eng-c54.4` and referenced artifacts, then related public source
