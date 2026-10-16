@@ -97,6 +97,10 @@ end-to-end safety pass is established; exact transitive gates remain.
 compiler-protocol differences and allocation/CPU/string requirements. No as-is
 enforcing route is established; generated/compiler identities, lifetime and
 parser boundaries remain explicit follow-ups.
+[Compatibility/identity ledger](enforcing-host-compatibility-ledger.md), `c54.20`,
+reproduces nine accepted type-ID candidates, selects multi-parser declarations,
+and distinguishes packaged protection settings and retained target-build records
+from generated/runtime proof. Requests G1–G5 grant no acquisition/device authority.
 [Parser/control lifetime](parser-control-lifetime.md), `c54.9`, maps selected
 scheduler and teardown callers. Late mapping and task-context control defeat
 whole-consumer drain; IRQ RCU and built-in `__exit_p` exclude narrower witnesses.

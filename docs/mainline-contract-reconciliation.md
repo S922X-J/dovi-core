@@ -86,6 +86,11 @@ Across all rows, [enforcing host ABI](enforcing-module-host-abi.md) identifies
 caller enforcement or compiled layout proof. **c54.20** owns remaining generated,
 compiler, export/CRC, real CPU, PAC/BTI and reference identity prerequisites.
 No as-is enforcing route is established; no universal impossibility is claimed.
+The [c54.20 compatibility/identity ledger](enforcing-host-compatibility-ledger.md)
+now reproduces nine accepted type-ID candidates and resolves multi-parser
+signature selection and packaged-config source conditions. Generated/loaded
+prerequisites remain exact unexecuted requests G1–G5, not another original-log
+intake or inherited device/build approval.
 
 ## Six shared boundaries: one generation, distinct completion events
 

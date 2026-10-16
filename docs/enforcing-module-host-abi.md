@@ -2,6 +2,15 @@
 
 Bead: `dovi-ko-reverse-eng-c54.8`. Checked: 2026-10-16 UTC.
 
+## Current follow-up
+
+[Compatibility/identity ledger](enforcing-host-compatibility-ledger.md), `c54.20`,
+now reproduces nine accepted type-ID candidates, selects multi-parser signatures,
+and joins packaged protection switches to source conditions. It separates
+retained target-build evidence from missing generated ABI and resident identity,
+with exact unexecuted requests G1–G5. Historical ownership/next-action rows below
+remain provenance, not permission to repeat consumed acquisition/device passes.
+
 ## Result and scope
 
 **No as-is enforcing integration route is established for the selected object.**

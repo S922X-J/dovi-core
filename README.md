@@ -140,7 +140,9 @@ end-to-end failure closure remain unproved.
 [Enforcing host ABI](docs/enforcing-module-host-abi.md) maps all ten CFI slots and
 152 slowpaths/147 indirect calls, compiler-protocol differences and import
 preconditions. No as-is enforcing route is established; generated/compiler
-identity evidence remains required.
+identity evidence remains required. [Compatibility/identity ledger](docs/enforcing-host-compatibility-ledger.md)
+narrows nine type-ID candidates, packaged protection settings and exact remaining
+artifact/identity requests; no build or device access follows from this ledger.
 [Parser/control lifetime](docs/parser-control-lifetime.md) closes selected source
 caller paths and distinguishes VSYNC serialization/implicit IRQ RCU from late
 remapping and preemptible-control teardown gaps. Built-in seed excludes modular
