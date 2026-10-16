@@ -123,8 +123,12 @@ RDMA unit mismatch; no new acquisition or physical-latch proof in that task.
 [Latch/retirement/drain](display-latch-retirement-drain.md), `c54.15`, adds public
 keeper/provider and DRM teardown text plus a pinned Fuchsia RDMA comparison.
 Neither related-chip protocol nor timeout/reference release proves S922X-J final
-read. D1–D3 and G1–G4 remain; physical experiment unapproved, TV-led transport
-closure separate;
+read. D1–D3 and G1–G4 remain; physical experiment unapproved.
+[TV-led tunnel/transitions](tv-led-tunnel-transition-contract.md), `c54.16`, adds
+45 pinned public source texts for player/format, PQ/EDID and target bridge closure.
+Internal YUV4448 and RGB8 signaling differ intentionally; fractional PLL, partial
+packet writes and delayed work still need T1–T4 identity/physical evidence.
+Packet/pixel experiment is separately gated and unexecuted;
 [rc1 build provenance](rc1-build-provenance.md), `c54.6`, records release-container
 SHA-256 declarations, exact unavailable build records and an unexecuted bounded
 acquisition/attestation proposal. Container metadata is not member, installed or

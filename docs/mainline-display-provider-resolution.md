@@ -27,6 +27,13 @@ traces provider/keeper returns, actual DRM DMA/PRIME release and teardown/error
 paths. D1–D3 preserve unresolved physical acknowledgments; related Fuchsia protocol
 and software completion do not supply S922X-J final-read proof. Experiment remains
 separately gated and unexecuted.
+[TV-led tunnel/transition follow-up](tv-led-tunnel-transition-contract.md), `c54.16`,
+resolves internal YUV4448 versus RGB8 signaling, player/DRM format selection,
+fractional PLL differences, partial packet writes and generation-unbound workers.
+It corrects the G12 call site below: VD1 render invokes Dolby; the cited
+`support_multi_core1()` branch is not selected on G12. Target terminal negotiation
+and packet helpers are now resolved. T1–T4 retain identity and physical transport
+obligations; no bit-exact tunnel or FEL pass follows.
 
 Recovery used only `bd show dovi-ko-reverse-eng-c54.3`, `bd show
 dovi-ko-reverse-eng-c54.4` and referenced artifacts, then related public source

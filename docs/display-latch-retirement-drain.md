@@ -408,8 +408,11 @@ vblank flush/destroy wrappers and keeper delay/release; peer prose is not eviden
 of execution. Existing offline tests exercise repository tooling, not this kernel.
 
 `c54.5` receives D1–D3 alongside G1–G4 and P1–P4; closing this research Bead clears
-none of those integration gates. `c54.16` retains transport/packet transitions;
-`c54.17` identities/config/`DV_PWR`; `c54.18` producer/serializer failure; `c54.9`
+none of those integration gates. [TV-led tunnel/transitions](tv-led-tunnel-transition-contract.md),
+`c54.16`, now resolves transport source paths and corrects G12 processing order:
+VD1 render invokes Dolby after normal PQ latch, not the multi-core1-only call site.
+T1–T4 retain identity, bit-exact carrier, wire packets and generation cancellation;
+`c54.17` retains identities/config/`DV_PWR`; `c54.18` producer/serializer failure; `c54.9`
 callback admission/unload; `c54.13` decoder/allocator ownership. Remaining physical
 evidence is the bounded unapproved proposal above, not an invented delay.
 

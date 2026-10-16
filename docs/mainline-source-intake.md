@@ -57,8 +57,13 @@ sources or runtime evidence. [Latch/retirement/drain](display-latch-retirement-d
 `c54.15`, adds source-level provider/keeper and DRM release/cancellation closure,
 including timeout continuation and a related Fuchsia RDMA protocol. D1–D3 retain
 physical latch, final-read and failure-aware drain obligations; one bounded
-experiment remains unapproved. No runtime evidence acquired; HDMI closure stays
-with `c54.16`.
+experiment remains unapproved. No runtime evidence acquired.
+[TV-led tunnel/transitions](tv-led-tunnel-transition-contract.md), `c54.16`, resolves
+source selection through internal YUV4448, core3/VPP and RGB8 signaling, plus
+fractional clocks and packet/worker transitions. Target negotiation and packet
+helpers identify a concrete adaptation seam, not bit-exact output. T1–T4 retain
+actual identity, carrier/clock, wire-packet and generation-cancellation evidence;
+bounded transport experiment remains unapproved.
 Original intake below remains the seven-file identity result, not a claim of full
 provider closure.
 

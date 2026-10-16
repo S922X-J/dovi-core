@@ -165,8 +165,11 @@ latch, final-read retirement and TV-led tunnel integrity remain unproved;
 core programming and shared ownership, including RDMA word/descriptor mismatch
 and conditional memory gating. [Latch/retirement/drain](docs/display-latch-retirement-drain.md)
 traces provider/keeper returns, DRM backing release and teardown errors. D1–D3
-remain unproved physical contracts; bounded experiment is unapproved. G1–G4 and
-TV-led transport closure remain; software completion is not final-read proof.
+remain unproved physical contracts; bounded experiment is unapproved.
+[TV-led tunnel/transitions](docs/tv-led-tunnel-transition-contract.md) resolves
+internal YUV4448 versus RGB8 signaling, fractional-clock differences and packet/
+worker transition hazards. T1–T4 retain identity, bit-exact carrier, wire packets
+and cancellation evidence; G1–G4 remain. Software completion is not final-read proof.
 [rc1 build provenance](docs/rc1-build-provenance.md) resolves release-container digest
 declarations and exact missing build records. Seed, configured, packaged, on-disk
 and loaded identities remain distinct; bounded acquisition/attestation proposal
