@@ -154,6 +154,10 @@ blocked; true/queue-empty do not prove complete submission or drain.
 candidate pack blob to its change declaration and resolves local/TEE selectors,
 cache and fallback behavior. Exact member bytes, applicable rights and installed
 security state remain F1–F3 blockers; static acquisition is proposed, not approved.
+[Paired HEVC/surface route](docs/paired-hevc-surface-route.md) distinguishes reusable
+codec/DMA/FBC primitives from missing paired context, precision-preserving exports
+and failure-aware drain. Swap timeout can still publish valid context; public HEVC
+patch supplies no paired Dolby route. P1–P4 remain source/design obligations.
 [Display/provider resolution](docs/mainline-display-provider-resolution.md) identifies
 rc1 G12/RDMA/hdmitx20 providers and target DRM/resource/HDMI mismatches. Physical
 latch, final-read retirement and TV-led tunnel integrity remain unproved;

@@ -60,6 +60,17 @@ supplier terms/provisioning and installed branch/security evidence. A bounded
 static acquisition proposal is unapproved; earlier firmware references below
 are the c54.3 boundary, not authority to download or load firmware.
 
+## Subsequent paired surface/context resolution
+
+[`c54.13` paired HEVC/surface route](paired-hevc-surface-route.md) traces firmware
+statuses, RPM/POC/reference state, context timeout-to-valid behavior, both layers'
+compressed storage and target import constraints. Allocator owner drops, optional
+fences and local reset do not prove all-reader retirement. A versioned public
+HEVC patch offers single-stream codec source, not G12A registration or paired
+precision-preserving exports. P1–P4 retain missing codec/context, pair readiness,
+surface-domain and failure-aware drain obligations. Earlier references below
+are the original search boundary, not a completed compatibility/lifetime proof.
+
 ## Frozen identities and evidence coordinates
 
 [Baseline](mainline-target-baseline.md) unchanged: Linux v7.2.11

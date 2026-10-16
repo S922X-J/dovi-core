@@ -111,7 +111,10 @@ remains unapproved. [HEVC firmware identity/access](hevc-firmware-identity-acces
 parsed member bytes or installed SHA-256. Local/TEE ABI and cache/fallback rules
 are sourced; F1–F3 retain exact bytes, supplier rights and installed security state.
 The linux-firmware Amlogic grant is not shown to cover this pack. Static acquisition
-remains separately gated; `c54.13` retains paired-surface work.
+remains separately gated. [Paired HEVC/surface route](paired-hevc-surface-route.md),
+`c54.13`, adds pinned allocator/DMA text and a versioned public GPL HEVC patch
+comparison. Neither source availability nor compressed 10-bit consumption closes
+paired context, both exports, firmware rights or failure-aware drain; P1–P4 remain.
 [Display/provider resolution](mainline-display-provider-resolution.md) resolves
 rc1 G12/RDMA/hdmitx20 and target DRM/resource/HDMI providers, not physical latch,
 final read or tunnel integrity. `c54.14`–`c54.16` own those remaining display slices;

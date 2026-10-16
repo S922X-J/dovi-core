@@ -40,7 +40,12 @@ remain L1–L4 blockers, not node/ioctl or runtime-safety passes.
 pack change metadata and local/TEE selector/cache/fallback contracts. Declaration
 `0.4.222-ga808511` is not parsed or installed identity; F1–F3 retain exact members,
 applicable rights/provisioning and effective security state. Static acquisition
-is not approved. `c54.13` retains paired precision/lifetime mechanisms.
+is not approved.
+[Paired HEVC/surface route](paired-hevc-surface-route.md), `c54.13`, bounds firmware
+status/context, BL/EL storage/import and decode ownership. Timeout-to-valid and
+local drain are not safety guarantees; public single-stream HEVC source is not a
+paired replacement. P1–P4 retain codec/context, pair-ready, both surface exports
+and failure-aware retirement obligations; display/parser acknowledgments stay separate.
 [Display/provider resolution](mainline-display-provider-resolution.md) identifies
 rc1 G12 resources, RDMA and hdmitx20, versus target DRM/power/HDMI providers.
 Submission/events do not prove physical latch or final read; tunnel signaling
