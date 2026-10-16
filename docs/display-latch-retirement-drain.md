@@ -41,6 +41,12 @@ No binaries, builds/install, vendor execution, module loading, device access,
 register writes, mounts, security changes, deployment or push. Pictures/VDIN deferred.
 The experiment below is **unapproved and not executable with current evidence**.
 
+[Static protocol recovery](display-static-protocol.md), `c54.19.1` (A), now adds
+source-bound executable stop/rearm witnesses, lower accessor and OSD backup closure,
+CRC read side effects, retained binary-reference limits and per-domain observation
+requirements. A does not close parent `c54.19` D1–D3; B stock-runtime experiments
+and C intervention assessment remain separately gated, with no device action here.
+
 ## Frozen identities and evidence coordinates
 
 - **T:** Linux v7.2.11, gregkh/linux `a2de78ee6ed8bf8cd99d177c74865a6e8c3cb6ea`.

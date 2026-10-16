@@ -175,6 +175,10 @@ core programming and shared ownership, including RDMA word/descriptor mismatch
 and conditional memory gating. [Latch/retirement/drain](docs/display-latch-retirement-drain.md)
 traces provider/keeper returns, DRM backing release and teardown errors. D1–D3
 remain unproved physical contracts; bounded experiment is unapproved.
+[Static protocol recovery](docs/display-static-protocol.md) adds executable stop/rearm
+counterexamples, accessor/CRC side effects and per-domain observation limits.
+No device access performed; B stock-runtime experiments and C intervention
+assessment remain separately gated.
 [TV-led tunnel/transitions](docs/tv-led-tunnel-transition-contract.md) resolves
 internal YUV4448 versus RGB8 signaling, fractional-clock differences and packet/
 worker transition hazards. T1–T4 retain identity, bit-exact carrier, wire packets

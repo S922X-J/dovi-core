@@ -132,6 +132,10 @@ RDMA unit mismatch; no new acquisition or physical-latch proof in that task.
 keeper/provider and DRM teardown text plus a pinned Fuchsia RDMA comparison.
 Neither related-chip protocol nor timeout/reference release proves S922X-J final
 read. D1–D3 and G1–G4 remain; physical experiment unapproved.
+[Static protocol recovery](display-static-protocol.md), `c54.19.1`, adds five pinned
+public text sources, retained module-reference checks and finite test-only stop/rearm
+cases. Direct MMIO, cached values and mutating CRC reads are distinguished; no
+new binary acquisition, vendor execution or device access. B/C stay gated.
 [TV-led tunnel/transitions](tv-led-tunnel-transition-contract.md), `c54.16`, adds
 45 pinned public source texts for player/format, PQ/EDID and target bridge closure.
 Internal YUV4448 and RGB8 signaling differ intentionally; fractional PLL, partial

@@ -35,7 +35,10 @@ or kernel scheduling. The [parser/control model](docs/parser-control-lifetime.md
 states its source gates, SC interleaving assumptions and hardware limits.
 [Parser framing/history checks](docs/parser-framing-history-contract.md) use only
 synthetic bytes and arithmetic: no vendor execution, dangerous copies or independent
-decoder oracle. Add focused tests when adding analysis code. The CRC reader
+decoder oracle. [Display protocol checks](docs/display-static-protocol.md) model
+qualified stop/rearm, shadow readback and required all-owner retention; they do not
+execute extracted C or prove physical latch/drain. Add focused tests when adding
+analysis code. The CRC reader
 requires independently established table offsets and format; see
 [image/ABI findings](docs/lrs-image-abi.md). A successful host shell does not
 prove Linux kernel compatibility.
