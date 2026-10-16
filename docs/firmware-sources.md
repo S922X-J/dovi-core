@@ -76,9 +76,11 @@ S922X-J stays first; pictures/VDIN remain deferred. [Source-identity intake](mai
 now verifies all seven files and corroborates target/rc1 pins under broad related
 retrieval approval. rc1 common_drivers differs from retained nightly;
 media_modules-aml shares its base pin, not proven build/runtime identity.
-Next source-only work: effective rc1 source/patch/config/toolchain closure, then
-pinned-target provider comparison. No implementation backlog, build or runtime
-work follows from research completion.
+[Effective rc1 source stack](rc1-effective-source-stack.md) now resolves tracked-default
+selection, actual patch text, config transformations and pinned compiler metadata.
+Five Dolby/video/vframe anchors match nightly bytes; nine surrounding files differ.
+ABI/decode/display work continues; `c54.6` owns release build/generated-artifact
+identity. No implementation, build or runtime work follows from research completion.
 Recipe correspondence does not attest running bytes. Loaded-file identity, full
 stack reproducibility and FEL contribution remain unverified. Trusted-module correctness
 is a bounded working premise, not new measurement or authority for further runtime work.

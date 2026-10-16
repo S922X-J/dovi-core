@@ -2,6 +2,16 @@
 
 Bead: `dovi-ko-reverse-eng-ujf`. Retrieved: 2026-10-16 UTC.
 
+## Current source-stack evidence
+
+[Effective rc1 source stack](rc1-effective-source-stack.md), `c54.1`, resolves
+tracked-default package/config/patch selection and compiler metadata. Five core
+Dolby/video/vframe bodies are now byte-checked at rc1 and equal nightly; nine
+surrounding common_drivers files differ. This narrows the input-identity gap,
+not generated-build/runtime identity. ABI/decode/display tracks continue;
+`c54.6` owns release build/generated-artifact provenance. Original intake below
+remains the seven-file identity result, not a claim of full provider closure.
+
 ## Result and authority
 
 **All seven identity files acquired and content-checked; NO-GO for port planning
@@ -126,9 +136,9 @@ identity absence is narrowed, not converted into seven-row provider closure:
 - Loaded module bytes, effective DT/config, sink/stream identity and playback
   behavior remain unattested. No compatibility or FEL-equivalence claim follows.
 
-**Next source-only work:** resolve effective rc1 source/patch/config/toolchain
-closure against the three recipe pins, then compare target providers at the
-unchanged target pin. Related retrieval is already approved; this is an evidence
+**Follow-up:** `c54.1` now records the tracked-default effective-source selection;
+continue ABI/decode/display provider comparison at the unchanged target pin and
+resolve release build/generated-artifact provenance in `c54.6`. Related retrieval is already approved; this is an evidence
 obligation, not another per-file approval gate. Port planning/implementation and
 build/device/runtime work remain separate gates. No implementation backlog is
 created by this intake.

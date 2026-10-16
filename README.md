@@ -118,8 +118,11 @@ closure remain blockers. [Source-identity intake](docs/mainline-source-intake.md
 now verifies all seven files and corroborates the original target/rc1 pins.
 rc1 common_drivers differs from retained nightly; media_modules-aml shares its
 base pin, not proven build/runtime identity. Related retrieval is broadly approved.
-Next source-only work: effective rc1 source/patch/config/toolchain closure, then
-pinned-target provider comparison. No implementation backlog or execution follows.
+[Effective rc1 source stack](docs/rc1-effective-source-stack.md) resolves tracked-default
+selection, one kernel patch, config transformations and pinned compiler metadata.
+Five Dolby/video/vframe anchors match nightly bytes; nine surrounding files differ.
+ABI/decode/display provider work continues; release build/generated-artifact identity
+has its own follow-up. No implementation, build or runtime execution follows.
 A small kernel/hardware adapter remains a hypothesis, not an established architecture.
 Compiling or loading against one kernel does not prove correct video/FEL output;
 "any Linux kernel" is not a supportable compatibility promise. The
