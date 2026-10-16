@@ -35,6 +35,19 @@ config, exports, dependencies or public interfaces change. Private integrity
 checks reuse the prior acquisition/check pattern; existing offline tests do not
 exercise HEVC, firmware or hardware.
 
+## Subsequent submission/recovery resolution
+
+[`c54.11` submission/recovery](libamcodec-submission-recovery.md) closes the
+upstream retry path: false requeues the same message, despite XP's stale comment.
+FIFO/opposite-layer pairing still lacks AU identity. Inner errors can become
+outer true; EAGAIN repeats PTS check-in; completion on helper call100 still resets
+and returns false. Local reset/output-queue EOF do not prove whole-chain drain.
+Exact proprietary library/header acquisition remains L1; static-inspection scope
+is prepared, but separate approval is still required. L2–L4 retain pairing,
+transactional submission and generation recovery obligations. Earlier forward
+references below describe the original c54.3 boundary, not unresolved caller
+searches or a completed library/syscall join.
+
 ## Frozen identities and evidence coordinates
 
 [Baseline](mainline-target-baseline.md) unchanged: Linux v7.2.11

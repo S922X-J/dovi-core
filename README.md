@@ -146,6 +146,10 @@ rc1 player/paired scheduling and firmware selection. Selected target Meson drive
 lacks HEVC codec/paired scheduling and exports 8-bit capture; DRM has a compressed
 10-bit consumer, not a proved paired Dolby path. Exact libamcodec, lawful firmware
 access and precision/lifetime joins have bounded follow-ups.
+[Submission/recovery](docs/libamcodec-submission-recovery.md) closes Kodi caller
+retry and FIFO pairing semantics, with checked partial-write/error/drain witnesses.
+Exact libamcodec acquisition, AU identity and lossless generation recovery remain
+blocked; true/queue-empty do not prove complete submission or drain.
 [Display/provider resolution](docs/mainline-display-provider-resolution.md) identifies
 rc1 G12/RDMA/hdmitx20 providers and target DRM/resource/HDMI mismatches. Physical
 latch, final-read retirement and TV-led tunnel integrity remain unproved;

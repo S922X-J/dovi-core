@@ -31,8 +31,12 @@ coverage and source ordering are not a safety pass.
 [Decode/provider resolution](mainline-decode-provider-resolution.md) adds exact
 player, paired scheduler, firmware startup and target surface providers. Target
 Meson lacks registered HEVC/paired scheduling; compressed 10-bit DRM consumption
-exists but does not close producer/pair/lifetime joins. `c54.11`–`c54.13` resolve
-exact libamcodec, lawful firmware access and paired precision/lifetime mechanisms.
+exists but does not close producer/pair/lifetime joins.
+[Submission/recovery](libamcodec-submission-recovery.md), `c54.11`, adds ten
+pinned caller/header texts and verifies caller retry, FIFO pairing, partial-write
+and drain limits. Exact library acquisition, AU identity and coherent recovery
+remain L1–L4 blockers, not node/ioctl or runtime-safety passes. `c54.12/.13`
+retain lawful firmware access and paired precision/lifetime mechanisms.
 [Display/provider resolution](mainline-display-provider-resolution.md) identifies
 rc1 G12 resources, RDMA and hdmitx20, versus target DRM/power/HDMI providers.
 Submission/events do not prove physical latch or final read; tunnel signaling

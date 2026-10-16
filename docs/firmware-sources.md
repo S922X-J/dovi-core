@@ -102,7 +102,11 @@ rc1 paired scheduling and conditional local firmware startup, plus a tracked pac
 blob identity—not acquired payload, installed bytes or license permission.
 Target Meson codec/paired-scheduler and precision-preserving export gaps now have
 concrete evidence; its DRM compressed 10-bit consumer is not a full paired path.
-`c54.11`–`c54.13` resolve input, lawful firmware access and paired surfaces.
+[Submission/recovery](libamcodec-submission-recovery.md), `c54.11`, now traces
+caller retry, pairing and partial-write/error/drain contracts. Exact proprietary
+libamcodec remains an acquisition/access blocker; its recipe digest is not an
+acquired archive hash or permission. Static archive/header inspection proposal
+remains unapproved. `c54.12/.13` retain lawful firmware and paired-surface work.
 [Display/provider resolution](mainline-display-provider-resolution.md) resolves
 rc1 G12/RDMA/hdmitx20 and target DRM/resource/HDMI providers, not physical latch,
 final read or tunnel integrity. `c54.14`–`c54.16` own those remaining display slices;
