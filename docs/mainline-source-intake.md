@@ -9,8 +9,12 @@ tracked-default package/config/patch selection and compiler metadata. Five core
 Dolby/video/vframe bodies are now byte-checked at rc1 and equal nightly; nine
 surrounding common_drivers files differ. This narrows the input-identity gap,
 not generated-build/runtime identity. ABI/decode/display tracks continue;
-`c54.6` owns release build/generated-artifact provenance. Original intake below
-remains the seven-file identity result, not a claim of full provider closure.
+`c54.6` owns release build/generated-artifact provenance.
+[ABI/provider resolution](mainline-abi-provider-resolution.md) now supplies exact
+provider differences, conditional registration/lifetime hazards and partial nested
+byte-layout evidence; `c54.7`–`c54.10` resolve remaining ABI/safety slices.
+Original intake below remains the seven-file identity result, not a claim of full
+provider closure.
 
 ## Result and authority
 

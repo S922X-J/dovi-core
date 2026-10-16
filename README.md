@@ -121,8 +121,12 @@ base pin, not proven build/runtime identity. Related retrieval is broadly approv
 [Effective rc1 source stack](docs/rc1-effective-source-stack.md) resolves tracked-default
 selection, one kernel patch, config transformations and pinned compiler metadata.
 Five Dolby/video/vframe anchors match nightly bytes; nine surrounding files differ.
-ABI/decode/display provider work continues; release build/generated-artifact identity
-has its own follow-up. No implementation, build or runtime execution follows.
+[ABI/provider resolution](docs/mainline-abi-provider-resolution.md) now identifies
+rc1 CFI fallback stubs, target allocator/KCFI differences, embedded canary offset,
+conditional short-table/state hazards and matching partial nested-layout anchors.
+Full bounds, enforcing host ABI and serialization have concrete follow-ups;
+decode/display and release build/generated-artifact work continue.
+No implementation, build or runtime execution follows.
 A small kernel/hardware adapter remains a hypothesis, not an established architecture.
 Compiling or loading against one kernel does not prove correct video/FEL output;
 "any Linux kernel" is not a supportable compatibility promise. The

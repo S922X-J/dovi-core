@@ -79,8 +79,12 @@ media_modules-aml shares its base pin, not proven build/runtime identity.
 [Effective rc1 source stack](rc1-effective-source-stack.md) now resolves tracked-default
 selection, actual patch text, config transformations and pinned compiler metadata.
 Five Dolby/video/vframe anchors match nightly bytes; nine surrounding files differ.
-ABI/decode/display work continues; `c54.6` owns release build/generated-artifact
-identity. No implementation, build or runtime work follows from research completion.
+[ABI/provider resolution](mainline-abi-provider-resolution.md) identifies rc1 CFI
+fallback stubs, target allocator/KCFI differences, embedded canary offset and
+conditional registration/lifetime hazards, with partial nested byte-layout matches.
+`c54.7`–`c54.10` own bounded ABI/safety follow-ups; decode/display work continues;
+`c54.6` owns release build/generated-artifact identity. No implementation, build or
+runtime work follows from research completion.
 Recipe correspondence does not attest running bytes. Loaded-file identity, full
 stack reproducibility and FEL contribution remain unverified. Trusted-module correctness
 is a bounded working premise, not new measurement or authority for further runtime work.

@@ -2,7 +2,18 @@
 
 Bead: `dovi-ko-reverse-eng-jd2.3`. Checked: 2026-10-16 UTC.
 
-## Result and identity boundary
+## Current resolution — 2026-10-16
+
+[ABI/provider resolution `c54.2`](mainline-abi-provider-resolution.md) joins exact
+rc1 sources to target providers, resolves the disabled-CFI/import discrepancy as
+vendor fallback stubs, and records allocator/KCFI/canary differences. It adds
+registration-state witnesses and partial nested instruction/layout matches.
+`c54.7`–`c54.10` own full bounds, enforcing host ABI, serialization and parser
+safety closure. The original bounded gap inventory below is preserved; its
+historical missing-source/retrieval-gate statements are not current authority.
+No compatibility, build or runtime pass follows.
+
+## Historical result and identity boundary
 
 **Bounded contract/gap report, not a compatibility pass.** All 16 named direct
 imports, the separate `module_layout` record, callback extent, settings and
