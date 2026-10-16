@@ -35,8 +35,12 @@ exists but does not close producer/pair/lifetime joins.
 [Submission/recovery](libamcodec-submission-recovery.md), `c54.11`, adds ten
 pinned caller/header texts and verifies caller retry, FIFO pairing, partial-write
 and drain limits. Exact library acquisition, AU identity and coherent recovery
-remain L1–L4 blockers, not node/ioctl or runtime-safety passes. `c54.12/.13`
-retain lawful firmware access and paired precision/lifetime mechanisms.
+remain L1–L4 blockers, not node/ioctl or runtime-safety passes.
+[HEVC firmware identity/access](hevc-firmware-identity-access.md), `c54.12`, adds
+pack change metadata and local/TEE selector/cache/fallback contracts. Declaration
+`0.4.222-ga808511` is not parsed or installed identity; F1–F3 retain exact members,
+applicable rights/provisioning and effective security state. Static acquisition
+is not approved. `c54.13` retains paired precision/lifetime mechanisms.
 [Display/provider resolution](mainline-display-provider-resolution.md) identifies
 rc1 G12 resources, RDMA and hdmitx20, versus target DRM/power/HDMI providers.
 Submission/events do not prove physical latch or final read; tunnel signaling

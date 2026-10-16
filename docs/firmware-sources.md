@@ -106,7 +106,12 @@ concrete evidence; its DRM compressed 10-bit consumer is not a full paired path.
 caller retry, pairing and partial-write/error/drain contracts. Exact proprietary
 libamcodec remains an acquisition/access blocker; its recipe digest is not an
 acquired archive hash or permission. Static archive/header inspection proposal
-remains unapproved. `c54.12/.13` retain lawful firmware and paired-surface work.
+remains unapproved. [HEVC firmware identity/access](hevc-firmware-identity-access.md),
+`c54.12`, ties the candidate blob to a `0.4.222-ga808511` change declaration, not
+parsed member bytes or installed SHA-256. Local/TEE ABI and cache/fallback rules
+are sourced; F1–F3 retain exact bytes, supplier rights and installed security state.
+The linux-firmware Amlogic grant is not shown to cover this pack. Static acquisition
+remains separately gated; `c54.13` retains paired-surface work.
 [Display/provider resolution](mainline-display-provider-resolution.md) resolves
 rc1 G12/RDMA/hdmitx20 and target DRM/resource/HDMI providers, not physical latch,
 final read or tunnel integrity. `c54.14`–`c54.16` own those remaining display slices;

@@ -150,6 +150,10 @@ access and precision/lifetime joins have bounded follow-ups.
 retry and FIFO pairing semantics, with checked partial-write/error/drain witnesses.
 Exact libamcodec acquisition, AU identity and lossless generation recovery remain
 blocked; true/queue-empty do not prove complete submission or drain.
+[HEVC firmware identity/access](docs/hevc-firmware-identity-access.md) binds the
+candidate pack blob to its change declaration and resolves local/TEE selectors,
+cache and fallback behavior. Exact member bytes, applicable rights and installed
+security state remain F1–F3 blockers; static acquisition is proposed, not approved.
 [Display/provider resolution](docs/mainline-display-provider-resolution.md) identifies
 rc1 G12/RDMA/hdmitx20 providers and target DRM/resource/HDMI mismatches. Physical
 latch, final-read retirement and TV-led tunnel integrity remain unproved;

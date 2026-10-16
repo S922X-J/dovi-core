@@ -48,6 +48,18 @@ transactional submission and generation recovery obligations. Earlier forward
 references below describe the original c54.3 boundary, not unresolved caller
 searches or a completed library/syscall join.
 
+## Subsequent firmware/access resolution
+
+[`c54.12` firmware identity/access](hevc-firmware-identity-access.md) binds the
+selected pack blob to a change record declaring `0.4.222-ga808511`, not parsed
+package/member or installed identity. It resolves cache/CPU/format selection,
+initialization versus run-time fallback, numeric TEE selectors and independent
+stream-security dependencies. Applicable pack rights remain unproved despite a
+separate linux-firmware grant for named files. F1–F3 retain exact member bytes,
+supplier terms/provisioning and installed branch/security evidence. A bounded
+static acquisition proposal is unapproved; earlier firmware references below
+are the c54.3 boundary, not authority to download or load firmware.
+
 ## Frozen identities and evidence coordinates
 
 [Baseline](mainline-target-baseline.md) unchanged: Linux v7.2.11
