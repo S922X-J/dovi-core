@@ -13,6 +13,11 @@ not generated-build/runtime identity. ABI/decode/display tracks continue;
 [ABI/provider resolution](mainline-abi-provider-resolution.md) now supplies exact
 provider differences, conditional registration/lifetime hazards and partial nested
 byte-layout evidence; `c54.7`–`c54.10` resolve remaining ABI/safety slices.
+[Decode/provider resolution](mainline-decode-provider-resolution.md) adds exact
+player, paired scheduler, firmware startup and target surface providers. Target
+Meson lacks registered HEVC/paired scheduling; compressed 10-bit DRM consumption
+exists but does not close producer/pair/lifetime joins. `c54.11`–`c54.13` resolve
+exact libamcodec, lawful firmware access and paired precision/lifetime mechanisms.
 Original intake below remains the seven-file identity result, not a claim of full
 provider closure.
 

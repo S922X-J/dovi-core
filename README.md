@@ -124,9 +124,13 @@ Five Dolby/video/vframe anchors match nightly bytes; nine surrounding files diff
 [ABI/provider resolution](docs/mainline-abi-provider-resolution.md) now identifies
 rc1 CFI fallback stubs, target allocator/KCFI differences, embedded canary offset,
 conditional short-table/state hazards and matching partial nested-layout anchors.
-Full bounds, enforcing host ABI and serialization have concrete follow-ups;
-decode/display and release build/generated-artifact work continue.
-No implementation, build or runtime execution follows.
+Full bounds, enforcing host ABI and serialization have concrete follow-ups.
+[Decode/provider resolution](docs/mainline-decode-provider-resolution.md) traces
+rc1 player/paired scheduling and firmware selection. Selected target Meson driver
+lacks HEVC codec/paired scheduling and exports 8-bit capture; DRM has a compressed
+10-bit consumer, not a proved paired Dolby path. Exact libamcodec, lawful firmware
+access and precision/lifetime joins have bounded follow-ups. Display and release
+build/generated-artifact work continue. No implementation, build or runtime execution follows.
 A small kernel/hardware adapter remains a hypothesis, not an established architecture.
 Compiling or loading against one kernel does not prove correct video/FEL output;
 "any Linux kernel" is not a supportable compatibility promise. The

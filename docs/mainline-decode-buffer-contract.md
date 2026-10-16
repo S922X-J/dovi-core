@@ -2,6 +2,18 @@
 
 Bead: `dovi-ko-reverse-eng-jd2.4`. Checked: 2026-10-16 UTC.
 
+## Current provider evidence — 2026-10-16
+
+[Provider resolution `c54.3`](mainline-decode-provider-resolution.md) supersedes
+this report's historical unavailable-source/per-file-intake status. Rc1 source
+identity now joins H/A/V/D anchors; exact player, paired scheduler, startup and
+firmware loader sources are retained. The selected target binds G12A Meson vdec,
+which lacks registered HEVC and paired scheduling and exports 8-bit capture.
+Target DRM does accept Amlogic compressed 10-bit surfaces, but no paired Dolby
+producer/composer/lifetime join is proved. `c54.11`–`c54.13` resolve concrete input,
+firmware-access and paired-surface mechanisms. Original observations below remain
+historical; no build/runtime or compatibility pass follows.
+
 ## Result and scope
 
 **Bounded source contract/gap report, not a selected-target compatibility pass.**

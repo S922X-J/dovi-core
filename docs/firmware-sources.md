@@ -82,9 +82,15 @@ Five Dolby/video/vframe anchors match nightly bytes; nine surrounding files diff
 [ABI/provider resolution](mainline-abi-provider-resolution.md) identifies rc1 CFI
 fallback stubs, target allocator/KCFI differences, embedded canary offset and
 conditional registration/lifetime hazards, with partial nested byte-layout matches.
-`c54.7`–`c54.10` own bounded ABI/safety follow-ups; decode/display work continues;
-`c54.6` owns release build/generated-artifact identity. No implementation, build or
-runtime work follows from research completion.
+`c54.7`–`c54.10` own bounded ABI/safety follow-ups.
+[Decode/provider resolution](mainline-decode-provider-resolution.md) identifies
+rc1 paired scheduling and conditional local firmware startup, plus a tracked pack
+blob identity—not acquired payload, installed bytes or license permission.
+Target Meson codec/paired-scheduler and precision-preserving export gaps now have
+concrete evidence; its DRM compressed 10-bit consumer is not a full paired path.
+`c54.11`–`c54.13` resolve input, lawful firmware access and paired surfaces;
+`c54.4` continues display, `c54.6` release/generated identity. No implementation,
+build or runtime work follows from research completion.
 Recipe correspondence does not attest running bytes. Loaded-file identity, full
 stack reproducibility and FEL contribution remain unverified. Trusted-module correctness
 is a bounded working premise, not new measurement or authority for further runtime work.
