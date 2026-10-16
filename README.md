@@ -136,6 +136,11 @@ identity evidence remains required.
 caller paths and distinguishes VSYNC serialization/implicit IRQ RCU from late
 remapping and preemptible-control teardown gaps. Built-in seed excludes modular
 remove witnesses; synthetic event checks are not runtime or safe-unload proof.
+[Parser framing/history](docs/parser-framing-history-contract.md) gives sufficient
+local scan/copy preconditions and conditional serializer bounds, narrows ordinary
+single-slot event counts, and distinguishes reset from fresh state. Failed-record
+reuse and complete input validation remain open; synthetic checks are not safety
+or decoding proof.
 [Decode/provider resolution](docs/mainline-decode-provider-resolution.md) traces
 rc1 player/paired scheduling and firmware selection. Selected target Meson driver
 lacks HEVC codec/paired scheduling and exports 8-bit capture; DRM has a compressed

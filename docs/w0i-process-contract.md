@@ -7,6 +7,13 @@ Inputs: [acquisition](8wj-acquisition.md), [image/ABI](lrs-image-abi.md),
 
 ## Result and evidence boundary
 
+**Follow-up:** [rc1 framing/history contract](parser-framing-history-contract.md),
+`c54.10`, supplies sufficient local scan/copy preconditions, conditional serializer
+bounds and reset/history witnesses. Fresh ordinary-DOVI-only history has at most
+one decoder event per call: four/five-event and success-then-error examples below
+are generic arithmetic/mixed-history probes, not reachable sequences proved for
+that restricted route. Complete input/producer-history safety remains open.
+
 The wrapper strips five framing bytes, trims trailing zeros, then pushes data
 into its decoder and drains events. Output-length pointers are **outputs, not
 capacities**. The callback uses fixed bounds: 8,192 composer bytes and 1,024

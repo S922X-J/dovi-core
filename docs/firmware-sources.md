@@ -93,6 +93,10 @@ parser boundaries remain explicit follow-ups.
 scheduler and teardown callers. Late mapping and task-context control defeat
 whole-consumer drain; IRQ RCU and built-in `__exit_p` exclude narrower witnesses.
 Source histories and synthetic checks do not attest installed behavior.
+[Parser framing/history](parser-framing-history-contract.md), `c54.10`, establishes
+local trim preconditions, conditional serializer bounds and reset/history limits.
+Failed-record reuse and full input validation remain open. Existing source/module
+bytes were rechecked; no acquisition or target execution occurred.
 [Decode/provider resolution](mainline-decode-provider-resolution.md) identifies
 rc1 paired scheduling and conditional local firmware startup, plus a tracked pack
 blob identity—not acquired payload, installed bytes or license permission.

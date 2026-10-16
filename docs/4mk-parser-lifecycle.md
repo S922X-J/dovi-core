@@ -5,6 +5,13 @@ Inputs: [acquisition record](8wj-acquisition.md); prior [image/ABI analysis](lrs
 
 ## Result and evidence boundary
 
+**Follow-up:** [rc1 framing/history contract](parser-framing-history-contract.md),
+`c54.10`, details preserved EOS/header cache/reference eligibility and pointer
+history despite cleared reference payloads. Reset is not fresh initialization;
+normal selected STB reset sites operate on newly initialized contexts, so callback
+reuse witnesses are not established rc1 seek schedules. Allocation/free obligations
+remain as bounded below.
+
 The module's multi-parser lifecycle owns **three allocations per context**:
 1,904-byte context, 66,626-byte serialization scratch, and 334,042-byte
 parser/decoder arena: **402,572 requested bytes**, excluding allocator overhead.

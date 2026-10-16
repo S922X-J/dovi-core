@@ -23,8 +23,11 @@ serializer/TLV/error-state gaps. [Enforcing host ABI](enforcing-module-host-abi.
 not exact generated/compiler identity or an as-is enforcing route. Lifetime and
 parser work is refined by [Parser/control lifetime](parser-control-lifetime.md),
 `c54.9`: selected caller closure, late-map/task-control counterexamples, IRQ RCU
-and built-in-host exclusions, plus finite synthetic checks. Parser reset/framing
-remains `c54.10`; field coverage and source ordering are not a safety pass.
+and built-in-host exclusions, plus finite synthetic checks.
+[Parser framing/history](parser-framing-history-contract.md), `c54.10`, now gives
+local scan/copy preconditions, conditional serializer bounds and non-fresh reset
+witnesses. Complete validation and failed-record reuse remain unresolved; field
+coverage and source ordering are not a safety pass.
 [Decode/provider resolution](mainline-decode-provider-resolution.md) adds exact
 player, paired scheduler, firmware startup and target surface providers. Target
 Meson lacks registered HEVC/paired scheduling; compressed 10-bit DRM consumption

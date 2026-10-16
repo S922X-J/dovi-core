@@ -25,6 +25,13 @@ Ordinary video lanes serialize control, hard-IRQ regions have implicit RCU
 protection, and seed-built-in `__exit_p` excludes the modular remove witness.
 These qualify the historical local hazards below; no safe-unload claim follows.
 
+**Parser follow-up:** [Framing, output and history preconditions](parser-framing-history-contract.md),
+`c54.10`, now proves a sufficient local trim predicate and conditional serializer
+scratch bound, narrows ordinary-only event cardinality, and distinguishes reset
+from fresh initialization. Failed-record reuse, full syntax validation and
+pre-validation converter safety retain exact resolving slices. Historical
+M01–M10 below remain partial contracts, not a safety pass.
+
 **Several source-level gaps are resolved; unchanged-module compatibility is not.**
 The pinned target has concrete providers for most ordinary kernel operations,
 but its allocation entry point is `vmalloc_noprof`, not the blob's `vmalloc`
