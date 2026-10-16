@@ -133,8 +133,11 @@ access and precision/lifetime joins have bounded follow-ups.
 [Display/provider resolution](docs/mainline-display-provider-resolution.md) identifies
 rc1 G12/RDMA/hdmitx20 providers and target DRM/resource/HDMI mismatches. Physical
 latch, final-read retirement and TV-led tunnel integrity remain unproved;
-`c54.14`–`c54.16` own bounded resolving work. Release/generated-artifact work continues.
-No implementation, build or runtime execution follows.
+`c54.14`–`c54.16` own bounded resolving work.
+[rc1 build provenance](docs/rc1-build-provenance.md) resolves release-container digest
+declarations and exact missing build records. Seed, configured, packaged, on-disk
+and loaded identities remain distinct; bounded acquisition/attestation proposal
+is unexecuted. No implementation, binary acquisition, build or runtime work follows.
 A small kernel/hardware adapter remains a hypothesis, not an established architecture.
 Compiling or loading against one kernel does not prove correct video/FEL output;
 "any Linux kernel" is not a supportable compatibility promise. The

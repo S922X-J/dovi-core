@@ -92,8 +92,11 @@ concrete evidence; its DRM compressed 10-bit consumer is not a full paired path.
 [Display/provider resolution](mainline-display-provider-resolution.md) resolves
 rc1 G12/RDMA/hdmitx20 and target DRM/resource/HDMI providers, not physical latch,
 final read or tunnel integrity. `c54.14`–`c54.16` own those remaining display slices;
-`c54.6` retains release/generated identity. Only public source/API text acquired;
-no binary acquisition, implementation, build or runtime work follows.
+[rc1 build provenance](rc1-build-provenance.md), `c54.6`, records release-container
+SHA-256 declarations, exact unavailable build records and an unexecuted bounded
+acquisition/attestation proposal. Container metadata is not member, installed or
+loaded identity. Only public source/API text acquired; no binary acquisition,
+implementation, build or runtime work follows.
 Recipe correspondence does not attest running bytes. Loaded-file identity, full
 stack reproducibility and FEL contribution remain unverified. Trusted-module correctness
 is a bounded working premise, not new measurement or authority for further runtime work.

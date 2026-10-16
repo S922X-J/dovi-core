@@ -16,7 +16,10 @@ This is an auditable input inventory, not a generated kernel tree, `.config`,
 compiler execution, installed-image attestation or compatibility result.
 [Port-planning NO-GO](mainline-integration-feasibility.md) remains; it does not
 stop the source investigations `c54.2` (ABI), `c54.3` (decode) and `c54.4` (display).
-New `c54.6` owns release build/generated-artifact provenance.
+[Build-provenance follow-up](rc1-build-provenance.md), `c54.6`, resolves public
+release-container digest declarations, records exact unavailable build records
+and provides an unexecuted bounded acquisition/attestation proposal. It does not
+promote seed/configuration logic to generated, installed or loaded identity.
 
 Recovery used only `bd show dovi-ko-reverse-eng-ujf`, `bd show
 dovi-ko-reverse-eng-c54.1` and referenced evidence. No prior transcripts or
