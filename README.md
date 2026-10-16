@@ -170,10 +170,12 @@ remain unproved physical contracts; bounded experiment is unapproved.
 internal YUV4448 versus RGB8 signaling, fractional-clock differences and packet/
 worker transition hazards. T1–T4 retain identity, bit-exact carrier, wire packets
 and cancellation evidence; G1–G4 remain. Software completion is not final-read proof.
-[rc1 build provenance](docs/rc1-build-provenance.md) resolves release-container digest
-declarations and exact missing build records. Seed, configured, packaged, on-disk
-and loaded identities remain distinct; bounded acquisition/attestation proposal
-is unexecuted. No implementation, binary acquisition, build or runtime work follows.
+[rc1 build provenance](docs/rc1-build-provenance.md) records declared release identities
+and missing build records. [Measured rc1 release evidence](docs/rc1-release-container-evidence.md)
+now adds one approved tar download, 91 member hashes and pinned GitHub build instructions.
+Seed, configured, packaged, on-disk and loaded identities remain distinct; SYSTEM
+internals, actual build records and device attestation remain unresolved. No
+implementation, build or runtime work follows from this offline acquisition.
 A small kernel/hardware adapter remains a hypothesis, not an established architecture.
 Compiling or loading against one kernel does not prove correct video/FEL output;
 "any Linux kernel" is not a supportable compatibility promise. The

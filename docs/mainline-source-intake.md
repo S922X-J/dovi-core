@@ -11,9 +11,10 @@ surrounding common_drivers files differ. This narrows the input-identity gap,
 not generated-build/runtime identity. ABI/decode/display tracks continue;
 [rc1 build provenance](rc1-build-provenance.md), `c54.6`, now resolves public
 release-container digest declarations and records missing build/CI evidence.
-Generated, installed and loaded identities still need the separately approved,
-unexecuted acquisition/attestation proposal; source-only closeout is not closure
-of those identity joins.
+[Measured rc1 release evidence](rc1-release-container-evidence.md), `c54.17`, now
+adds one separately approved update tar and 91 measured member hashes plus
+GitHub build instructions. Generated/build-record, SYSTEM-internal, installed
+and loaded identities remain unresolved; no device attestation was performed.
 [ABI/provider resolution](mainline-abi-provider-resolution.md) now supplies exact
 provider differences, conditional registration/lifetime hazards and partial nested
 byte-layout evidence. [Control settings access and bounds](control-settings-access-bounds.md),

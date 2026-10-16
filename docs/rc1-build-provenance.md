@@ -2,6 +2,12 @@
 
 Bead: `dovi-ko-reverse-eng-c54.6`. Checked: 2026-10-16 UTC.
 
+**Follow-up:** [Measured rc1 release evidence](rc1-release-container-evidence.md),
+`c54.17`, now records an explicitly approved tar download and 91 member hashes,
+plus GitHub build instructions. Actual build records, SYSTEM internals and device
+identity remain unresolved. The source-only result and unexecuted proposal below
+are the historical `c54.6` boundary, not a claim that no later download occurred.
+
 ## Result and scope
 
 **Release asset declarations resolved; actual build outputs and running bytes

@@ -130,10 +130,11 @@ Internal YUV4448 and RGB8 signaling differ intentionally; fractional PLL, partia
 packet writes and delayed work still need T1–T4 identity/physical evidence.
 Packet/pixel experiment is separately gated and unexecuted;
 [rc1 build provenance](rc1-build-provenance.md), `c54.6`, records release-container
-SHA-256 declarations, exact unavailable build records and an unexecuted bounded
-acquisition/attestation proposal. Container metadata is not member, installed or
-loaded identity. Only public source/API text acquired; no binary acquisition,
-implementation, build or runtime work follows.
+SHA-256 declarations and missing build records. [Measured rc1 release evidence](rc1-release-container-evidence.md),
+`c54.17`, adds an explicitly approved update-tar download, 91 measured member
+hashes and pinned GitHub build instructions. SYSTEM internals and firmware remain
+uninspected; no installed/loaded-byte identity follows. No implementation, build,
+payload execution or device work occurred in this acquisition.
 Recipe correspondence does not attest running bytes. Loaded-file identity, full
 stack reproducibility and FEL contribution remain unverified. Trusted-module correctness
 is a bounded working premise, not new measurement or authority for further runtime work.
