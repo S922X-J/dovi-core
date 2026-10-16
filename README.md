@@ -128,6 +128,10 @@ conditional short-table/state hazards and matching partial nested-layout anchors
 all declared fields and fixed output spans. Unchecked serializer failures, signed
 TLV lengths and stale outputs still prevent an end-to-end bounds or ABI pass;
 serialization retains concrete follow-ups.
+[Producer invariants and failure closure](docs/control-producer-invariants.md)
+narrows configured counts and level-2 scratch width, traces partial publication,
+and identifies source-rewrite packing mismatch. Supported-input reachability and
+end-to-end failure closure remain unproved.
 [Enforcing host ABI](docs/enforcing-module-host-abi.md) maps all ten CFI slots and
 152 slowpaths/147 indirect calls, compiler-protocol differences and import
 preconditions. No as-is enforcing route is established; generated/compiler

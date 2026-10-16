@@ -2,6 +2,11 @@
 
 Bead: `dovi-ko-reverse-eng-c54.7`. Checked: 2026-10-16 UTC.
 
+Follow-up [producer invariants and failure closure](control-producer-invariants.md)
+(`c54.18`) narrows U1–U5 below: configured clear-size containment, initialized
+level-2 width14, selected-entry progress, partial publication and source-rewrite
+packing. Remaining supported-path and transitive proof gates are preserved there.
+
 ## Result
 
 **Declared settings fields and direct output spans are mapped; total ABI and
@@ -408,9 +413,11 @@ with partially replaced bytes.
 
 Concrete unresolved variable branches:
 
-1. Level2 payload is `2*internal_count` (`8054–81c4`). Optional `MemCpyByte`
-   at8128 copies that into the14-byte-initialized scratch span SP+68..75;
-   destination cap check alone does not prove this count<=14 or source extent.
+1. Level2 payload is twice the internal word width (`8054–81c4`). Optional
+   `MemCpyByte` at8128 copies into the14-byte-initialized scratch SP+68..75.
+   [c54.18](control-producer-invariants.md) traces initialized width7, hence
+   14 bytes, separately from the eight-record cardinality bound. Intact record
+   provenance and filtered source-index validity remain necessary.
 2. Raw append reads signed count from context+16e8, source context+16ed
    (`9474–9534`). If its gates hold, remaining>=0 and count=-1, signed comparisons
    accept it. `MemCpyByte:136b8–136d0` sign-extends w2 and only tests zero:
@@ -439,7 +446,9 @@ No whole-array clear occurs.
 S:11157–11161 can subsequently invoke `source_meta_copy` **before final status
 handling**. Its reverse/copy/prepare path (S:10817–10855) is another variable-length
 serializer boundary; module md_reg3 is not necessarily the final hardware data.
-That path's source/destination bounds remain an explicit unresolved edge.
+[c54.18](control-producer-invariants.md) resolves its local capacities and
+finds a reverse/pack word-count mismatch; source-length, freshness and final
+hardware acceptance remain explicit unresolved edges.
 
 ### Both output TLV walks and every ext_md member
 
@@ -519,9 +528,9 @@ not rollback, successful HDMI transmission, physical latch, or picture proof.
 ## Remaining proof obligations and ownership
 
 This report completes the **declared-field/direct-access ledger**, not all
-transitive algorithms. Follow-up `dovi-ko-reverse-eng-c54.18` depends on this
-research and blocks `c54.5` reconciliation for U1–U5. These precise gaps survive
-research closeout:
+transitive algorithms. The following table records c54.7's outgoing obligations;
+[c54.18's producer report](control-producer-invariants.md) now supplies conditional
+closures and the narrower remaining U1–U5 gates for c54.5 reconciliation.
 
 | Edge | Missing proof / exact next evidence | Owner boundary |
 | --- | --- | --- |

@@ -85,6 +85,10 @@ conditional registration/lifetime hazards, with partial nested byte-layout match
 [Control settings access and bounds](control-settings-access-bounds.md), `c54.7`,
 now maps declared fields and fixed output spans; unchecked serializer errors,
 signed TLV lengths and stale output prevent a total safety pass.
+[Producer invariants and failure closure](control-producer-invariants.md), `c54.18`,
+narrows configured initialization and level-2 width bounds, traces parser/serializer
+partial publication and source-rewrite packing. No supported-input failure or
+end-to-end safety pass is established; exact transitive gates remain.
 [Enforcing host ABI](enforcing-module-host-abi.md), `c54.8`, maps CFI IDs/calls,
 compiler-protocol differences and allocation/CPU/string requirements. No as-is
 enforcing route is established; generated/compiler identities, lifetime and
