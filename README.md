@@ -107,13 +107,17 @@ semantics. Pause VDIN progression pending that evidence; no rebuild or device tr
 Trusted module behavior on supported valid inputs remains a working assumption;
 FEL contribution and paired reference pictures remain unverified. Pre-display tap
 access, capture precision, target-chip capabilities and performance remain unresolved.
-Current priority: [same-hardware mainline responsibility map](docs/mainline-adaptation-map.md).
-First integration milestone is S922X-J on one named mainline kernel, retaining the
-supported-vendor-stack premise and deferring pictures/VDIN. Direct module imports
-are distinct from decoder/firmware/buffer/display dependencies behind callbacks.
-Next gate is a pinned-target source-only feasibility dossier; no target baseline
-or compatible adapter is established. A small kernel/hardware adapter remains a
-hypothesis, not an established architecture.
+Current decision: [reviewed mainline feasibility](docs/mainline-feasibility-readiness.md)
+is **NO-GO for port planning**; the bounded research dossier is complete, not a
+feasible or measured playback port. The [selected baseline](docs/mainline-target-baseline.md)
+pins Linux v7.2.11 and the user-reported installed 5.15 Piers rc1 reference;
+acquired nightly sources and historical 4.9 evidence remain distinct. Same S922X-J
+is the first milestone, retaining the supported-stack premise and deferring
+pictures/VDIN. Exact target providers, rc1 correspondence, ABI safety and pipeline
+closure remain blockers. Next gate: separately approved seven-file source-identity
+intake, maximum 896 KiB, in [source inventory](docs/mainline-source-inventory.md);
+unapproved and unperformed. No implementation backlog or execution follows.
+A small kernel/hardware adapter remains a hypothesis, not an established architecture.
 Compiling or loading against one kernel does not prove correct video/FEL output;
 "any Linux kernel" is not a supportable compatibility promise. The
 [isolated comparison](docs/3qp-libdovi-comparison.md) completes one libdovi check,

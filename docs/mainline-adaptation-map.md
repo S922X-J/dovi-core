@@ -2,7 +2,27 @@
 
 Bead: `dovi-ko-reverse-eng-9px`. Date: 2026-10-15.
 
-## Decision and scope
+## Current decision — 2026-10-16
+
+[Independent readiness review](mainline-feasibility-readiness.md) upholds
+**NO-GO for port planning**. The bounded source-only dossier is complete, not a
+feasible or measured playback port. [Approved baseline](mainline-target-baseline.md)
+selects Linux v7.2.11 at `a2de78ee6ed8bf8cd99d177c74865a6e8c3cb6ea`, ARM64
+defconfig and AM6 DTS seeds, and the user-reported installed 5.15 Piers rc1
+reference. Acquired nightly sources and historical 4.9 evidence remain separate.
+[Integration synthesis](mainline-integration-feasibility.md) joins all seven rows;
+target providers, rc1 correspondence, ABI safety and pipeline closure remain gaps.
+
+One next resolving gate: separately approved [source-identity intake](mainline-source-inventory.md)
+T1/T2/R1–R5, seven text files / 896 KiB maximum; unapproved and unperformed.
+It cannot alone close provider gaps. No implementation backlog, build or runtime
+work follows. Pictures and VDIN remain deferred.
+
+Sections below preserve the 9px historical map and its then-unselected baseline
+and proposed next gate; current selection and readiness above supersede those
+status statements, not source observations.
+
+## Historical decision and scope
 
 **First integration milestone: the same S922X-J hardware on one named mainline
 kernel.** Retain the user's working premise that supported valid inputs on the
@@ -123,7 +143,7 @@ names do not establish licensing, provisioning semantics or a bypass entitlement
 Do not disable security checks, spoof identity or assume firmware redistribution
 rights. Failure to establish a lawful target path is a stop condition.
 
-## Smallest route and one next gate
+## Historical smallest route and proposed next gate
 
 Proposed route: preserve same-chip decoding/composition hardware, select one
 module/driver contract, and adapt only the required platform path after checking

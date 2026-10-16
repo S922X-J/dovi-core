@@ -154,20 +154,26 @@ portability or proof of a standalone compositor. Use reference equivalence at a
 named pixel boundary rather than demanding independent normative proof of every
 operation; retain prior unsafe-input and ABI findings.
 
-**Current next action (9px):** select one exact mainline commit/config/DT,
-reference module/driver contract and stream/output operating point for a bounded
-source-only integration feasibility dossier. The
-[same-hardware responsibility map](../../docs/mainline-adaptation-map.md)
-separates direct imports from callback-mediated decoder/firmware/buffer/display
-obligations. Same S922X-J hardware is the first integration milestone; supported
-vendor-stack correctness remains a premise. Reference pictures and VDIN are
-deferred, not solved or required before this source-only gate. No mainline
-capability absence, small adapter, build or runtime authority is assumed.
-The [sequenced feasibility plan](2026-10-15-same-hardware-mainline-feasibility-plan.md)
-is tracked by epic `dovi-ko-reverse-eng-jd2`: target/scope decision, source inventory,
-parallel ABI/decode/display contract tracks, synthesis and independent review.
-Execution remains gated by `dovi-ko-reverse-eng-jd2.1`; implementation tasks wait
-for the reviewed feasibility result and separate scope.
+**Current decision (jd2.7, 2026-10-16):** [independent readiness review](../../docs/mainline-feasibility-readiness.md)
+upholds **NO-GO for port planning**. The bounded source-only dossier from the
+[sequenced feasibility plan](2026-10-15-same-hardware-mainline-feasibility-plan.md)
+is complete; feasibility and measured playback are not established. The
+[approved baseline](../../docs/mainline-target-baseline.md) pins Linux v7.2.11,
+ARM64 defconfig/AM6 DTS seeds and user-reported installed 5.15 Piers rc1. Acquired
+nightly source evidence and historical 4.9 evidence remain distinct.
+The [synthesis](../../docs/mainline-integration-feasibility.md) joins all seven
+responsibilities, but target providers, rc1 correspondence, ABI safety and pipeline
+closure remain mandatory blockers. No target capability absence is inferred.
+
+**One next resolving gate:** separately approve the
+[source inventory's](../../docs/mainline-source-inventory.md) T1/T2/R1–R5 identity
+intake: seven text files, 128 KiB each / 896 KiB maximum. Unapproved and unperformed;
+identity seeds alone cannot close provider gaps. Same S922X-J remains first,
+supported-stack correctness remains a premise, and pictures/VDIN remain deferred.
+Only source-supported closure can enable GO FOR PORT PLANNING; creating or executing
+a later implementation epic needs separate user scope. Subsequent build/artifact,
+named-device/rollback and picture/output/performance gates remain separate.
+No implementation backlog or runtime authority follows from this research closeout.
 
 **Deferred VDIN gate:** pause progression pending separately scoped authoritative
 G12B producer-stop/access-completion semantics. The

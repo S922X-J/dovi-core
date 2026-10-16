@@ -52,7 +52,7 @@ GPU execution; it is not rendered-FEL proof. The [c4t investigation](c4t-picture
 ranks picture-observation routes using the earlier 5.15 candidate. Module
 controls are not pictures, and no pre-display tap or paired captured output is
 established. User has a DV-capable TV but no capture gear. The approved
-[5dw inventory](5dw-device-inventory.md) now identifies the running CoreELEC 21.3
+[5dw inventory](5dw-device-inventory.md) records the historical CoreELEC 21.3
 nightly/Amlogic-ng/kernel 4.9.269 stack and hashes three on-disk files without
 acquiring binaries. VDIN DT nodes are disabled; no VDIN device/class was found.
 The [09s source map](09s-ng-source-map.md) resolves this build's kernel/media
@@ -66,11 +66,16 @@ retains a conditional contract and finite synthetic model, not vendor or hardwar
 validation. Next gate requires separately scoped authoritative G12B stop/access-
 completion semantics; pause VDIN progression pending evidence. Capture and VDIN
 rebuild remain no-go. Pre-DM placement and precision remain unknown.
-Current work priority is the [same-hardware mainline responsibility map](mainline-adaptation-map.md):
-S922X-J first, with reference pictures and VDIN deferred. It separates acquired
-5.15 imports/callbacks from installed 4.9 recipe evidence and transitive firmware,
-buffer and display responsibilities. Next gate selects an exact mainline baseline
-and checks providers source-only; no missing mainline capability is assumed.
+Current decision: [mainline feasibility readiness](mainline-feasibility-readiness.md)
+records completed bounded research and **NO-GO for port planning**, not a finding
+of absent mainline capability. The [approved baseline](mainline-target-baseline.md)
+selects Linux v7.2.11 and user-reported installed 5.15 Piers rc1; acquired nightly
+comparison sources and historical 4.9 observations remain separate. Exact target
+providers, rc1 correspondence, ABI safety and pipeline closure remain blockers.
+S922X-J stays first; pictures/VDIN remain deferred. Next gate is separately approved
+[source-identity intake](mainline-source-inventory.md), seven text files / 896 KiB
+maximum, still unapproved and unperformed. No implementation backlog, build or
+runtime work follows from research completion.
 Recipe correspondence does not attest running bytes. Loaded-file identity, full
 stack reproducibility and FEL contribution remain unverified. Trusted-module correctness
 is a bounded working premise, not new measurement or authority for further runtime work.
