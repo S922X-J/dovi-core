@@ -12,9 +12,14 @@ not generated-build/runtime identity. ABI/decode/display tracks continue;
 [rc1 build provenance](rc1-build-provenance.md), `c54.6`, now resolves public
 release-container digest declarations and records missing build/CI evidence.
 [Measured rc1 release evidence](rc1-release-container-evidence.md), `c54.17`, now
-adds one separately approved update tar and 91 measured member hashes plus
-GitHub build instructions. Generated/build-record, SYSTEM-internal, installed
-and loaded identities remain unresolved; no device attestation was performed.
+adds one approved tar, 91 member hashes, GitHub build instructions and isolated
+container recovery of packaged `configs.ko` embedded configuration. Its 14
+seed-state differences narrow configured evidence. Approved device reads now
+confirm kernel/SYSTEM/configs package joins and selected dovi.ko file identity;
+user reports `dovi_gen_5_15_2026` loaded, a name wrongly omitted by collector.
+Snapshot stopped before final boot/config checks; boot/live DT hashes differ from
+release DTBs. Original build logs unavailable from user/rechecked public CI;
+config-to-KERNEL and loaded-byte correspondence remain unresolved.
 [ABI/provider resolution](mainline-abi-provider-resolution.md) now supplies exact
 provider differences, conditional registration/lifetime hazards and partial nested
 byte-layout evidence. [Control settings access and bounds](control-settings-access-bounds.md),

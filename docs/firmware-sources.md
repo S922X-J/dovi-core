@@ -131,10 +131,17 @@ packet writes and delayed work still need T1–T4 identity/physical evidence.
 Packet/pixel experiment is separately gated and unexecuted;
 [rc1 build provenance](rc1-build-provenance.md), `c54.6`, records release-container
 SHA-256 declarations and missing build records. [Measured rc1 release evidence](rc1-release-container-evidence.md),
-`c54.17`, adds an explicitly approved update-tar download, 91 measured member
-hashes and pinned GitHub build instructions. SYSTEM internals and firmware remain
-uninspected; no installed/loaded-byte identity follows. No implementation, build,
-payload execution or device work occurred in this acquisition.
+`c54.17`, adds an approved update tar, 91 member hashes, GitHub build instructions,
+SYSTEM inventory and packaged `configs.ko` embedded configuration (14 seed-state
+differences). Trusted Linux-container parsers were installed under additional
+approval; no vendor build/payload execution or firmware decoding occurred.
+Later approved device reads confirm kernel/SYSTEM/configs and selected dovi.ko
+file identities. User reports `dovi_gen_5_15_2026` loaded; collector wrongly omitted
+that known module name. Snapshot stopped at firmware symlink before config/final
+boot checks. Reused `../linux-ugoos-am6b` firmware-pack hash remains historical,
+not a selected-member/loaded identity.
+Boot/live DT hashes differ from release DTBs; original build logs unavailable
+from user/rechecked public CI. Loaded-byte identity remains unproved.
 Recipe correspondence does not attest running bytes. Loaded-file identity, full
 stack reproducibility and FEL contribution remain unverified. Trusted-module correctness
 is a bounded working premise, not new measurement or authority for further runtime work.

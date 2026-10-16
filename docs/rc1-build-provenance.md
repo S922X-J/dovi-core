@@ -3,10 +3,15 @@
 Bead: `dovi-ko-reverse-eng-c54.6`. Checked: 2026-10-16 UTC.
 
 **Follow-up:** [Measured rc1 release evidence](rc1-release-container-evidence.md),
-`c54.17`, now records an explicitly approved tar download and 91 member hashes,
-plus GitHub build instructions. Actual build records, SYSTEM internals and device
-identity remain unresolved. The source-only result and unexecuted proposal below
-are the historical `c54.6` boundary, not a claim that no later download occurred.
+`c54.17`, records an approved tar, 91 member hashes, GitHub build instructions,
+SYSTEM inventory and configuration recovered from packaged `configs.ko` using
+isolated container tools. Approved device reads now confirm kernel/SYSTEM/configs
+package joins and selected dovi.ko file identity; snapshot stopped before final
+boot/config checks. Boot/live DT hashes differ from release DTBs. User lacks
+original logs and fresh public CI queries return zero; config-to-KERNEL and
+loaded-byte correspondence remain unresolved. The source-only result and
+unexecuted proposal below are the historical `c54.6` boundary, not a claim that
+no later acquisition occurred.
 
 ## Result and scope
 

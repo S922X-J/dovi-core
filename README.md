@@ -172,10 +172,15 @@ worker transition hazards. T1–T4 retain identity, bit-exact carrier, wire pack
 and cancellation evidence; G1–G4 remain. Software completion is not final-read proof.
 [rc1 build provenance](docs/rc1-build-provenance.md) records declared release identities
 and missing build records. [Measured rc1 release evidence](docs/rc1-release-container-evidence.md)
-now adds one approved tar download, 91 member hashes and pinned GitHub build instructions.
-Seed, configured, packaged, on-disk and loaded identities remain distinct; SYSTEM
-internals, actual build records and device attestation remain unresolved. No
-implementation, build or runtime work follows from this offline acquisition.
+now adds one approved tar, 91 member hashes, GitHub build instructions and embedded
+configuration recovered from packaged `configs.ko` in an isolated Linux container.
+That configuration differs from the seed at 14 settings. Approved device reads
+now match kernel/SYSTEM/configs module hashes to package bytes and confirm selected
+`dovi.ko` file hash. User reports `dovi_gen_5_15_2026` loaded; collector wrongly
+filtered a different name. Collection stopped before final boot/config checks.
+Boot/live DT hashes still differ from release DTBs. Original logs are unavailable
+from user/rechecked public CI;
+config-to-KERNEL and loaded-byte correspondence remain unproved.
 A small kernel/hardware adapter remains a hypothesis, not an established architecture.
 Compiling or loading against one kernel does not prove correct video/FEL output;
 "any Linux kernel" is not a supportable compatibility promise. The
