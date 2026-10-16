@@ -119,8 +119,12 @@ paired context, both exports, firmware rights or failure-aware drain; P1–P4 re
 rc1 G12/RDMA/hdmitx20 and target DRM/resource/HDMI providers, not physical latch,
 final read or tunnel integrity. [G12 transaction/resources](g12-display-transaction-resources.md),
 `c54.14`, reuses retained text to resolve programming/ownership boundaries and
-RDMA unit mismatch; no new acquisition or physical-latch proof. G1–G4 remain,
-with `c54.15/.16` owning retirement and TV-led transport closure;
+RDMA unit mismatch; no new acquisition or physical-latch proof in that task.
+[Latch/retirement/drain](display-latch-retirement-drain.md), `c54.15`, adds public
+keeper/provider and DRM teardown text plus a pinned Fuchsia RDMA comparison.
+Neither related-chip protocol nor timeout/reference release proves S922X-J final
+read. D1–D3 and G1–G4 remain; physical experiment unapproved, TV-led transport
+closure separate;
 [rc1 build provenance](rc1-build-provenance.md), `c54.6`, records release-container
 SHA-256 declarations, exact unavailable build records and an unexecuted bounded
 acquisition/attestation proposal. Container metadata is not member, installed or

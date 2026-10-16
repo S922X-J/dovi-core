@@ -28,6 +28,11 @@ changes. Private checks are evidence checks, not a new product tool.
 No binary acquisition, vendor execution, build/install, module loading, device
 access, mounts, security bypass, deployment or push. Pictures and VDIN deferred.
 **Integration stays NO-GO.** Research closure does not clear G1–G4 below.
+[Latch/retirement/drain follow-up](display-latch-retirement-drain.md), `c54.15`,
+now closes selected software paths through keeper/provider and DRM backing-release
+boundaries. D1–D3 retain physical latch, last-read and failure-aware drain; no
+fixed frame/work delay or related-chip RDMA protocol clears G4. Its bounded
+experiment remains unapproved.
 
 ## Frozen identities and coordinates
 

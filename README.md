@@ -163,8 +163,10 @@ rc1 G12/RDMA/hdmitx20 providers and target DRM/resource/HDMI mismatches. Physica
 latch, final-read retirement and TV-led tunnel integrity remain unproved;
 [G12 transaction/resources](docs/g12-display-transaction-resources.md) now maps
 core programming and shared ownership, including RDMA word/descriptor mismatch
-and conditional memory gating. G1–G4 remain obligations; `c54.15/.16` retain
-physical retirement and TV-led transport closure.
+and conditional memory gating. [Latch/retirement/drain](docs/display-latch-retirement-drain.md)
+traces provider/keeper returns, DRM backing release and teardown errors. D1–D3
+remain unproved physical contracts; bounded experiment is unapproved. G1–G4 and
+TV-led transport closure remain; software completion is not final-read proof.
 [rc1 build provenance](docs/rc1-build-provenance.md) resolves release-container digest
 declarations and exact missing build records. Seed, configured, packaged, on-disk
 and loaded identities remain distinct; bounded acquisition/attestation proposal

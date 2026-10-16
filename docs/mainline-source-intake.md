@@ -52,8 +52,13 @@ Submission/events do not prove physical latch or final read; tunnel signaling
 is not pixel preservation. [G12 transaction/resources](g12-display-transaction-resources.md),
 `c54.14`, bounds core/register streams, shared OSD/VPU ownership, conditional
 memory gating and target RDMA arithmetic. G1–G4 retain the missing transaction,
-submission, resource and physical-coupling contracts; `c54.15/.16` retain
-retirement and HDMI closure. No new sources or runtime evidence acquired.
+submission, resource and physical-coupling contracts; that task acquired no new
+sources or runtime evidence. [Latch/retirement/drain](display-latch-retirement-drain.md),
+`c54.15`, adds source-level provider/keeper and DRM release/cancellation closure,
+including timeout continuation and a related Fuchsia RDMA protocol. D1–D3 retain
+physical latch, final-read and failure-aware drain obligations; one bounded
+experiment remains unapproved. No runtime evidence acquired; HDMI closure stays
+with `c54.16`.
 Original intake below remains the seven-file identity result, not a claim of full
 provider closure.
 

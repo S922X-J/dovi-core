@@ -22,6 +22,11 @@ All block reconciliation `c54.5`; creating them is not a feasibility pass.
 `c54.14`, now resolves programming order, shared ownership, conditional power
 and concrete RDMA word/descriptor mismatch. G1–G4 remain required contracts,
 not implemented providers or physical latch/retirement proof.
+[Latch/retirement/drain follow-up](display-latch-retirement-drain.md), `c54.15`,
+traces provider/keeper returns, actual DRM DMA/PRIME release and teardown/error
+paths. D1–D3 preserve unresolved physical acknowledgments; related Fuchsia protocol
+and software completion do not supply S922X-J final-read proof. Experiment remains
+separately gated and unexecuted.
 
 Recovery used only `bd show dovi-ko-reverse-eng-c54.3`, `bd show
 dovi-ko-reverse-eng-c54.4` and referenced artifacts, then related public source
