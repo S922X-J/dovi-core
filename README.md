@@ -185,7 +185,10 @@ remain unproved physical contracts; bounded experiments require concrete preflig
 counterexamples, accessor/CRC side effects and per-domain observation limits.
 A performed no device access. B now opens for safe discovery/partial experiments;
 C opens for assessment only, not intervention. Missing final-read visibility limits
-claims, not every narrower investigation.
+claims, not every narrower investigation. [Stock discovery](docs/display-stock-observability.md)
+now confirms bracketed rc1 identity and actual Dolby module state; config is not
+exposed, and interface names alone prove no physical visibility. Source review
+excludes two unsafe RDMA counter-show candidates. B remains open.
 [TV-led tunnel/transitions](docs/tv-led-tunnel-transition-contract.md) resolves
 internal YUV4448 versus RGB8 signaling, fractional-clock differences and packet/
 worker transition hazards. T1–T4 retain identity, bit-exact carrier, wire packets
@@ -196,8 +199,9 @@ now adds one approved tar, 91 member hashes, GitHub build instructions and embed
 configuration recovered from packaged `configs.ko` in an isolated Linux container.
 That configuration differs from the seed at 14 settings. Approved device reads
 now match kernel/SYSTEM/configs module hashes to package bytes and confirm selected
-`dovi.ko` file hash. User reports `dovi_gen_5_15_2026` loaded; collector wrongly
-filtered a different name. Collection stopped before final boot/config checks.
+`dovi.ko` file hash. Those earlier passes filtered the wrong module name and
+stopped before final boot/config checks. B's later metadata-only pass observes
+`dovi_gen_5_15_2026` Live with matching start/end boot IDs; `/proc/config.gz` is absent.
 Boot/live DT hashes still differ from release DTBs. Original logs are unavailable
 from user/rechecked public CI;
 config-to-KERNEL and loaded-byte correspondence remain unproved.

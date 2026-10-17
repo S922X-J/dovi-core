@@ -105,6 +105,8 @@ rather than making one missing file invalidate unrelated measurements. Review ex
 collector before use; do not activate tracing, read registers, load configs.ko,
 change playback or follow unknown symlinks to manufacture visibility.
 
-This reassessment performs no device access, build, installation or perturbation.
-Next collector execution is within clarified authority only after its concrete
-preflight passes; missing physical proof does not block preparation.
+This reassessment performed no device access, build, installation or perturbation.
+B subsequently completed [one preflighted metadata-only discovery pass](display-stock-observability.md),
+with matching start/end identity and no tracing/playback change. Its next candidate
+is safe trace-descriptor discovery after handler review and a new concrete preflight;
+physical proof remains unresolved. Existing clarified authority still applies.

@@ -145,7 +145,11 @@ public text sources, retained module-reference checks and finite test-only stop/
 cases. Direct MMIO, cached values and mutating CRC reads are distinguished; no
 new binary acquisition, vendor execution or device access occurred in A.
 B now opens for preflighted safe discovery/partial experiments; C for assessment
-only. Neither readiness nor narrower results clear physical proof gates.
+only. [B stock discovery](display-stock-observability.md) now records one bounded
+metadata-only pass: matching start/end boot identity, actual Dolby module Live,
+absent exposed config and stock interface names. No binaries acquired or tracing
+activated. Two RDMA counter-show candidates are excluded after source safety review.
+Neither discovery nor narrower results clear physical proof gates.
 [TV-led tunnel/transitions](tv-led-tunnel-transition-contract.md), `c54.16`, adds
 45 pinned public source texts for player/format, PQ/EDID and target bridge closure.
 Internal YUV4448 and RGB8 signaling differ intentionally; fractional PLL, partial
@@ -160,7 +164,8 @@ approval; no vendor build/payload execution or firmware decoding occurred.
 Later approved device reads confirm kernel/SYSTEM/configs and selected dovi.ko
 file identities. User reports `dovi_gen_5_15_2026` loaded; collector wrongly omitted
 that known module name. Snapshot stopped at firmware symlink before config/final
-boot checks. Reused `../linux-ugoos-am6b` firmware-pack hash remains historical,
+boot checks; B's later metadata-only pass supplies its own bracketed identity,
+not retroactive completion of those passes. Reused `../linux-ugoos-am6b` firmware-pack hash remains historical,
 not a selected-member/loaded identity.
 Boot/live DT hashes differ from release DTBs; original build logs unavailable
 from user/rechecked public CI. Loaded-byte identity remains unproved.

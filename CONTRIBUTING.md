@@ -37,8 +37,10 @@ states its source gates, SC interleaving assumptions and hardware limits.
 synthetic bytes and arithmetic: no vendor execution, dangerous copies or independent
 decoder oracle. [Display protocol checks](docs/display-static-protocol.md) model
 qualified stop/rearm, shadow readback and required all-owner retention; they do not
-execute extracted C or prove physical latch/drain. Add focused tests when adding
-analysis code. The CRC reader
+execute extracted C or prove physical latch/drain. [Identity collector checks](docs/display-stock-observability.md)
+use temporary files and simulated kernel metadata, never SSH. `tools/device_identity.py`
+requires an exact reviewed device preflight before `--collect`; tests do not grant
+remote execution authority. Add focused tests when adding analysis code. The CRC reader
 requires independently established table offsets and format; see
 [image/ABI findings](docs/lrs-image-abi.md). A successful host shell does not
 prove Linux kernel compatibility.
