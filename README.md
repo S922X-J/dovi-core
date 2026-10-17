@@ -190,8 +190,9 @@ now confirms bracketed rc1 identity and actual Dolby module state; config is not
 exposed. Second metadata pass finds five `video:*` events, global `nop` tracer,
 recording flag1 and no enabled-event entries; availability is not physical coverage.
 Source review excludes unsafe RDMA counter reads and raw-pointer `vframe` tracing.
-Next candidate is bounded `encline` observation after isolation/recovery preflight.
-B remains open; no tracing activated.
+Readiness pass rejects private-instance `encline` activation: stock enable paths
+would expand global buffers and set a flag with no established runtime restoration.
+Next is source-only assessment of alternatives. B remains open; no tracing activated.
 [TV-led tunnel/transitions](docs/tv-led-tunnel-transition-contract.md) resolves
 internal YUV4448 versus RGB8 signaling, fractional-clock differences and packet/
 worker transition hazards. T1–T4 retain identity, bit-exact carrier, wire packets

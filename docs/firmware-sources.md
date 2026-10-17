@@ -145,13 +145,16 @@ public text sources, retained module-reference checks and finite test-only stop/
 cases. Direct MMIO, cached values and mutating CRC reads are distinguished; no
 new binary acquisition, vendor execution or device access occurred in A.
 B now opens for preflighted safe discovery/partial experiments; C for assessment
-only. [B stock discovery](display-stock-observability.md) records two bounded
+only. [B stock discovery](display-stock-observability.md) records three bounded
 metadata-only passes: matching start/end boot identity, actual Dolby module Live,
-absent exposed config, stock names and six trace descriptors. Five `video:*` events
+absent exposed config, stock names, trace descriptors and readiness metadata. Five `video:*` events
 are available; global tracer is `nop`, recording flag1, enabled-event list empty.
 Six new pinned public text sources explain descriptor handlers and candidate video
 records; no binaries acquired or tracing activated. Unsafe RDMA counter reads and
-raw-pointer `vframe` tracing are excluded. Discovery does not clear physical gates.
+raw-pointer `vframe` tracing are excluded. Readiness observes unexpanded global
+buffers; reviewed stock enable paths would change global state without established
+runtime restoration, so private-instance activation was not attempted. No new
+source acquisition was needed for that gate. Discovery does not clear physical gates.
 [TV-led tunnel/transitions](tv-led-tunnel-transition-contract.md), `c54.16`, adds
 45 pinned public source texts for player/format, PQ/EDID and target bridge closure.
 Internal YUV4448 and RGB8 signaling differ intentionally; fractional PLL, partial

@@ -1,7 +1,7 @@
 """Fixed reference metadata discovery. Each mode requires its own reviewed preflight.
 
 Stream over SSH stdin; no installation, trace activation, device writes or payload
-reads. --collect inventories names; --trace-descriptors reads six tracefs descriptors.
+reads. --collect inventories names; trace modes read fixed reviewed metadata only.
 """
 import errno
 import gzip
@@ -177,8 +177,10 @@ def boot_id():
     return str(uuid.UUID(text(BOOT)))
 
 
-def main(*, trace_descriptors=False):
+def main(*, mode='identity'):
     global EMITTED
+    if mode not in ('identity', 'trace-descriptors', 'trace-readiness'):
+        raise ValueError('unknown collection mode')
     EMITTED = 0
     signal.alarm(60)
     started = time.monotonic()
@@ -192,11 +194,17 @@ def main(*, trace_descriptors=False):
         initial = identity()
         rows = modules(text('/proc/modules', 1048576))
         emit('modules_start', selected=rows)
-        if trace_descriptors:
+        if mode == 'trace-descriptors':
             for name in ('available_events', 'available_tracers', 'current_tracer',
                          'tracing_on', 'trace_clock', 'set_event'):
                 optional('/sys/kernel/tracing/' + name,
                          cap=262144 if name in ('available_events', 'set_event') else 16384)
+        elif mode == 'trace-readiness':
+            for name in ('current_tracer', 'tracing_on', 'trace_clock', 'set_event',
+                         'trace_options', 'buffer_size_kb', 'buffer_total_size_kb',
+                         'events/video/encline/format', 'events/video/encline/enable'):
+                optional('/sys/kernel/tracing/' + name, cap=262144 if name == 'set_event' else 16384)
+            optional('/sys/kernel/tracing/instances', names=True)
         else:
             optional('/proc/config.gz', config=True)
             for module in MODULES:
@@ -236,6 +244,8 @@ def main(*, trace_descriptors=False):
 
 
 if __name__ == '__main__':
-    if sys.argv[1:] not in (['--collect'], ['--trace-descriptors']):
-        raise SystemExit('Requires exact reviewed device preflight for --collect or --trace-descriptors.')
-    raise SystemExit(main(trace_descriptors=sys.argv[1:] == ['--trace-descriptors']))
+    modes = {'--collect': 'identity', '--trace-descriptors': 'trace-descriptors',
+             '--trace-readiness': 'trace-readiness'}
+    if len(sys.argv) != 2 or sys.argv[1] not in modes:
+        raise SystemExit('Requires exact reviewed device preflight for --collect, --trace-descriptors or --trace-readiness.')
+    raise SystemExit(main(mode=modes[sys.argv[1]]))

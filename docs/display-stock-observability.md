@@ -2,8 +2,9 @@
 
 Bead: `dovi-ko-reverse-eng-c54.19.2` (B). Checked: 2026-10-17 UTC.
 
-**Two bounded metadata discovery passes succeeded. B remains in progress; D1 latch,
-D2 retirement and D3 drain remain NOT VERIFIED; integration NO-GO.** No trace-buffer
+**Three bounded metadata discovery passes succeeded. Private-instance trace activation
+was not admitted: global-state restoration is unproved.** B remains in progress;
+D1 latch, D2 retirement and D3 drain remain NOT VERIFIED; integration NO-GO. No trace-buffer
 read, tracing activation, playback change, register read, module load or physical
 inspection occurred.
 
@@ -167,7 +168,7 @@ O/trace-descriptors/evidence-checks.json.
 | `video:field_state` | Software over-field state/counters, VF:2659–2664,4476–4481 | Not per-domain hardware latch or drain acknowledgment |
 | `video:vframe` | Frame pointer/type/flags/id/count; VH:10041,10218 and video.c:924,974 | Header prints raw pointer via `%px`; exclude from first trace to avoid kernel-address collection. Pointer is not immutable AU/generation identity |
 
-**Next narrow experiment candidate:** does an unchanged stock display produce
+**Candidate taken to readiness review:** does an unchanged stock display produce
 `video:encline` ENTER/AFTER markers, and with what observed ordering/line samples?
 That could test a software-path association, never D1–D3. Before activation,
 review/preflight fixed event-format/control metadata and existing instance/buffer
@@ -176,6 +177,64 @@ users and buffer contents; do not clear/consume global trace or assume disabling
 an event restores overwritten evidence. Current pass did not establish those
 recovery conditions. A private stock instance is only a candidate, not yet created
 or proven safe. Missing generation/final-read coverage remains input to C assessment.
+
+## Third pass: readiness exposes a global-state restoration blocker
+
+After the user requested trying the candidate, source review narrowed the next pass
+to a decisive read-only gate. Private evidence **O/encline-readiness/** contains its
+own preflight, independent reviews, hash/command pins, runner, consumed marker,
+collector copy and raw/check records. `--trace-readiness` reads nine fixed metadata
+files plus `instances` directory names; neither older CLI mode changes behavior.
+
+One strict-SSH pass at **2026-10-17 01:15:11 UTC**, exit **0**: **5329 bytes**,
+15 records, **0.422s** local / **0.005s** remote. All ten endpoints observed;
+boot/ordinary identity/module metadata matched start/end. Raw SHA-256:
+`52ebf8310f8e7b07ba5b9ed65dc0abdfc2275a3b1e6432615120dba01cd61686`.
+Same 60s/75s, 1MiB/2MiB output and <4MiB fixed-input bounds. No settings changed;
+no restoration operation required. Continuity checks are not complete-state proof.
+
+| Metadata | Observation | Consequence |
+| --- | --- | --- |
+| `buffer_size_kb` | `7 (expanded: 1408)` | Uniform per-CPU reported capacity is 7 KiB; pending expansion is 1408 KiB |
+| `buffer_total_size_kb` | `42 (expanded: 8448)` | Reported total capacity is 42 KiB; pending expansion is 8448 KiB. Not complete allocation footprint |
+| `trace_options` | Includes `record-cmd`, `overwrite`, `trace_printk`; `norecord-tgid` | A new instance inherits most global flags; command recording has shared-cache effects. `trace_printk` option does not establish tracepoint-to-printk sink state |
+| `events/video/encline/format` | Name `encline`, ID1562; dynamic name/sub_name strings, signed start_line/cur_line at offsets16/20 | Matches candidate record shape, not runtime producer execution or immutable generation |
+| `events/video/encline/enable` | `0` without soft-mode `*` | Disabled at this sample; no enable attempt made |
+| `instances` names | Empty | No named child instance observed; none created by this work |
+| Global tracer/flag/clock/events | `nop`, `1`, `[local]`, empty `set_event` | Same narrow observations as prior pass; no atomic snapshot or active display-trace claim |
+
+**Why activation stopped:** K `trace_events.c:1516–1549` calls
+`tracing_update_buffers()` before dispatching an event-enable value, including0.
+The alternative nonempty `set_event` write also calls it (:1285–1322). K
+`trace.c:6353–6363` expands **global_trace**, not the selected child, when
+`ring_buffer_expanded` is false. Resize sets that flag **before** allocation success
+(:6254–6268). Size-read handlers expose `(expanded: N)` precisely in this
+not-yet-expanded state (:7061–7069,7116–7125). The observed marker therefore gives
+a concrete reason not to test enablement under an original-state-restoration promise.
+
+Instance deletion (`trace.c:9513–9552`) does not reset that flag. Nor does shrinking
+the global buffer through the reviewed resize path: resize sets it true again.
+All three assignments in inspected `trace.c` set it true; the symbol is externally
+declared in `trace.h:744`, so this is **not** a whole-kernel proof that no reset
+mechanism exists. No supported, entirely remote runtime restoration route has been
+established. No reboot/reset or register/memory poke is an available workaround.
+This is boot-lifetime tracing state, not evidence of changed persistent boot files
+or a damaged device. No global expansion was performed or measured here.
+
+Additional source constraints remain: instance creation inherits options and
+allocates buffers before a later shrink (`trace.c:9384–9437`); enabled command
+recording uses shared state (`trace_events.c:679–720,756–829`); removal can refuse
+with `-EBUSY` before teardown (`trace.c:9513–9520`). Trigger/filter state, actual
+allocation headroom, exporter sinks, loss accounting and interrupted-SSH cleanup
+were not collected/proven because the earlier expansion gate already failed.
+
+**Disposition:** the proposed tracefs private-instance experiment is **not admitted**
+under current restoration boundary. No instance, enable/write, trace-buffer read,
+watchdog, playback change or cleanup trial occurred. Collection success is not
+capture success. B and parent stay open; D1–D3 unchanged. Next useful work is
+C's source-only assessment of stock collection alternatives or the exact effect
+exception an intervention would require. Other mechanisms remain unassessed—not
+proven impossible. This result grants no expanded-effect or installation authority.
 
 Steady/one-seek/one-stop experiments remain unexecuted candidates (each <=60s/
 64MiB), requiring their own concrete question, coverage and entirely remote
@@ -190,15 +249,16 @@ work; unknown/high-risk intervention retains separate gates.
 - **B:** discovery questions answered for fixed subset; runtime protocol experiments
   and evidence-backed not-needed dispositions remain open. Parent stays unresolved.
 
-Twelve focused tests cover no-follow/caps, module-name/privacy, configuration decode,
-optional classification, identity drift, fixed descriptor scope and end checks.
-Legacy nine tests remain; three new tests failed before implementation and pass now.
+Fifteen focused tests cover no-follow/caps, module-name/privacy, configuration decode,
+optional classification, identity drift, fixed descriptor/readiness scope and end checks.
+Legacy CLI behavior remains covered; readiness adds fixed-scope, failure/end-check and
+unknown-mode cases, observed failing before implementation and passing afterward.
 RED/GREEN logs retained;
 additional failing end-metadata test drove preserving an end boot attempt even
 when another final read fails. A hard alarm/kill/output failure can still prevent
 end evidence. Runner's offline normal/output-cap/timeout self-check passed.
-O `verification.md` records first-pass checks; O/trace-descriptors/verification.md
-records this continuation. The new offline verifier checks 29 unchanged historical
-artifacts and their archived collector, not the subsequently changed tool path.
+O `verification.md` records first-pass checks; each continuation subdirectory has
+its own verification.md. The readiness verifier checks 91 unchanged historical
+artifacts and archived collectors, not the subsequently changed tool path.
 Synthetic fixtures and passing collection do not prove kernel
 compatibility, protection enforcement, physical completion or FEL precision.

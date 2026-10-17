@@ -40,8 +40,10 @@ qualified stop/rearm, shadow readback and required all-owner retention; they do 
 execute extracted C or prove physical latch/drain. [Identity collector checks](docs/display-stock-observability.md)
 use temporary files and simulated kernel metadata, never SSH. `tools/device_identity.py`
 requires a separate exact reviewed device preflight for `--collect` (identity/name
-inventory) or `--trace-descriptors` (six fixed read-only tracefs descriptors).
-Neither mode activates tracing. Tests do not grant remote execution authority.
+inventory), `--trace-descriptors` (six fixed tracefs descriptors), or
+`--trace-readiness` (fixed options/buffer/event metadata and instance names).
+All modes are read-only; collection success does not admit tracing activation.
+Tests do not grant remote execution authority.
 Add focused tests when adding analysis code. The CRC reader
 requires independently established table offsets and format; see
 [image/ABI findings](docs/lrs-image-abi.md). A successful host shell does not

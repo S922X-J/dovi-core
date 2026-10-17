@@ -82,7 +82,7 @@ class IdentityTests(unittest.TestCase):
             '/proc/modules': b'dovi_gen_5_15_2026 585728 12 - Live 0xabcdef (OE)\n',
         }
 
-    def run_fixture(self, values, *, drift=False, trace_descriptors=False):
+    def run_fixture(self, values, *, drift=False, trace_descriptors=False, trace_readiness=False):
         calls = []
         boot_reads = 0
         def read(path, cap):
@@ -104,7 +104,8 @@ class IdentityTests(unittest.TestCase):
                  release='5.15.196', machine='aarch64', version='fixture')), \
              patch.object(self.m.os, 'getuid', return_value=0), \
              patch.object(self.m.signal, 'alarm'), contextlib.redirect_stdout(output):
-            status = self.m.main(trace_descriptors=True) if trace_descriptors else self.m.main()
+            mode = 'trace-readiness' if trace_readiness else 'trace-descriptors' if trace_descriptors else 'identity'
+            status = self.m.main(mode=mode)
         return status, [json.loads(line) for line in output.getvalue().splitlines()], calls
 
     def test_optional_failures_preserve_end_identity(self):
@@ -155,7 +156,7 @@ class IdentityTests(unittest.TestCase):
         self.assertFalse(rows[-1]['same_identity'])
 
     def test_trace_descriptor_mode_is_fixed_and_read_only(self):
-        self.assertIn('trace_descriptors', inspect.signature(self.m.main).parameters)
+        self.assertIn('mode', inspect.signature(self.m.main).parameters)
         values = self.fixture()
         root = '/sys/kernel/tracing/'
         descriptors = dict(available_events=b'rdma:done\n' * 2000,
@@ -175,7 +176,7 @@ class IdentityTests(unittest.TestCase):
         self.assertTrue(rows[-1]['same_boot'] and rows[-1]['same_identity'])
 
     def test_trace_descriptor_failures_and_identity_drift(self):
-        self.assertIn('trace_descriptors', inspect.signature(self.m.main).parameters)
+        self.assertIn('mode', inspect.signature(self.m.main).parameters)
         root = '/sys/kernel/tracing/'
         values = self.fixture()
         values[root + 'available_tracers'] = PermissionError('denied')
@@ -193,6 +194,52 @@ class IdentityTests(unittest.TestCase):
         status, rows, calls = self.run_fixture(values, trace_descriptors=True)
         self.assertEqual(status, 1)
         self.assertFalse(any(p.startswith(root) for p in calls))
+
+    def test_readiness_mode_uses_fixed_metadata_only(self):
+        self.assertIn('mode', inspect.signature(self.m.main).parameters)
+        root = '/sys/kernel/tracing/'
+        descriptors = {
+            'current_tracer': b'nop\n', 'tracing_on': b'1\n', 'trace_clock': b'[local] global\n',
+            'set_event': b'', 'trace_options': b'record-cmd\n',
+            'buffer_size_kb': b'7 (expanded: 1408)\n',
+            'buffer_total_size_kb': b'42 (expanded: 8448)\n',
+            'events/video/encline/format': b'name: encline\n',
+            'events/video/encline/enable': b'0\n',
+        }
+        values = self.fixture()
+        values.update({root + key: value for key, value in descriptors.items()})
+        status, rows, calls = self.run_fixture(values, trace_readiness=True)
+        self.assertEqual(status, 0)
+        endpoints = [row for row in rows if row['kind'] == 'endpoint']
+        self.assertEqual({row['path'] for row in endpoints},
+                         {root + key for key in descriptors} | {root + 'instances'})
+        self.assertEqual(len(endpoints), 10)
+        self.assertEqual([row['path'] for row in endpoints if row['operation'] == 'names'],
+                         [root + 'instances'])
+        self.assertEqual(set(calls), set(values))
+        self.assertTrue(rows[-1]['same_boot'] and rows[-1]['same_identity'])
+
+    def test_readiness_failure_stops_and_keeps_end_checks(self):
+        self.assertIn('mode', inspect.signature(self.m.main).parameters)
+        values = self.fixture()
+        root = '/sys/kernel/tracing/'
+        values[root + 'current_tracer'] = ValueError('input cap exceeded')
+        status, rows, calls = self.run_fixture(values, trace_readiness=True)
+        self.assertEqual(status, 1)
+        self.assertEqual(calls.count(self.m.BOOT), 2)
+        self.assertTrue(rows[-1]['same_identity'])
+        self.assertEqual([p for p in calls if p.startswith(root)], [root + 'current_tracer'])
+        values['/etc/os-release'] = b'BUILD_ID=wrong\n'
+        status, rows, calls = self.run_fixture(values, trace_readiness=True)
+        self.assertEqual(status, 1)
+        self.assertFalse(any(p.startswith(root) for p in calls))
+
+    def test_unknown_mode_refused_before_device_reads(self):
+        self.assertIn('mode', inspect.signature(self.m.main).parameters)
+        with patch.object(self.m, 'read_bytes') as read:
+            with self.assertRaises(ValueError):
+                self.m.main(mode='arbitrary')
+            read.assert_not_called()
 
     def test_optional_explicit_cap_real_io(self):
         self.assertIn('cap', inspect.signature(self.m.optional).parameters)
