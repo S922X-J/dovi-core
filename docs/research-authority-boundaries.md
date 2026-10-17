@@ -106,7 +106,8 @@ collector before use; do not activate tracing, read registers, load configs.ko,
 change playback or follow unknown symlinks to manufacture visibility.
 
 This reassessment performed no device access, build, installation or perturbation.
-B subsequently completed [one preflighted metadata-only discovery pass](display-stock-observability.md),
-with matching start/end identity and no tracing/playback change. Its next candidate
-is safe trace-descriptor discovery after handler review and a new concrete preflight;
-physical proof remains unresolved. Existing clarified authority still applies.
+B subsequently completed [two preflighted metadata-only discovery passes](display-stock-observability.md),
+with matching start/end identity and no tracing/playback change. Stock trace descriptors
+now identify five video-event candidates, not physical coverage. Next: review/preflight
+`encline` format/control metadata and stock buffer isolation/remote cleanup before any
+activation. Physical proof remains unresolved. Existing clarified authority still applies.

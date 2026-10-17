@@ -1,7 +1,7 @@
-"""Fixed reference metadata discovery. Requires reviewed preflight before --collect.
+"""Fixed reference metadata discovery. Each mode requires its own reviewed preflight.
 
 Stream over SSH stdin; no installation, trace activation, device writes or payload
-reads. Interface inventory lists names only: it never calls attribute handlers.
+reads. --collect inventories names; --trace-descriptors reads six tracefs descriptors.
 """
 import errno
 import gzip
@@ -130,12 +130,12 @@ def config_summary(raw):
                 selected=selected)
 
 
-def optional(path, *, names=False, config=False):
+def optional(path, *, names=False, config=False, cap=16384):
     try:
         if names:
             result = dict(names=inventory(path))
         else:
-            raw = read_bytes(path, CONFIG_CAP if config else 16384)
+            raw = read_bytes(path, CONFIG_CAP if config else cap)
             result = config_summary(raw) if config else dict(
                 value=raw.decode('utf-8').strip(), bytes=len(raw), sha256=hashlib.sha256(raw).hexdigest())
     except FileNotFoundError:
@@ -177,7 +177,7 @@ def boot_id():
     return str(uuid.UUID(text(BOOT)))
 
 
-def main():
+def main(*, trace_descriptors=False):
     global EMITTED
     EMITTED = 0
     signal.alarm(60)
@@ -192,13 +192,19 @@ def main():
         initial = identity()
         rows = modules(text('/proc/modules', 1048576))
         emit('modules_start', selected=rows)
-        optional('/proc/config.gz', config=True)
-        for module in MODULES:
-            for attr in ATTRS:
-                optional('/sys/module/' + module + '/' + attr)
-            optional('/sys/module/' + module + '/parameters', names=True)
-        for path in INTERFACES:
-            optional(path, names=True)
+        if trace_descriptors:
+            for name in ('available_events', 'available_tracers', 'current_tracer',
+                         'tracing_on', 'trace_clock', 'set_event'):
+                optional('/sys/kernel/tracing/' + name,
+                         cap=262144 if name in ('available_events', 'set_event') else 16384)
+        else:
+            optional('/proc/config.gz', config=True)
+            for module in MODULES:
+                for attr in ATTRS:
+                    optional('/sys/module/' + module + '/' + attr)
+                optional('/sys/module/' + module + '/parameters', names=True)
+            for path in INTERFACES:
+                optional(path, names=True)
     except Exception as error:
         failed = True
         emit('error', error=type(error).__name__, message=str(error))
@@ -230,6 +236,6 @@ def main():
 
 
 if __name__ == '__main__':
-    if sys.argv[1:] != ['--collect']:
-        raise SystemExit('Requires exact reviewed device preflight; invoke with --collect only afterward.')
-    raise SystemExit(main())
+    if sys.argv[1:] not in (['--collect'], ['--trace-descriptors']):
+        raise SystemExit('Requires exact reviewed device preflight for --collect or --trace-descriptors.')
+    raise SystemExit(main(trace_descriptors=sys.argv[1:] == ['--trace-descriptors']))

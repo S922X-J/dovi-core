@@ -187,8 +187,11 @@ A performed no device access. B now opens for safe discovery/partial experiments
 C opens for assessment only, not intervention. Missing final-read visibility limits
 claims, not every narrower investigation. [Stock discovery](docs/display-stock-observability.md)
 now confirms bracketed rc1 identity and actual Dolby module state; config is not
-exposed, and interface names alone prove no physical visibility. Source review
-excludes two unsafe RDMA counter-show candidates. B remains open.
+exposed. Second metadata pass finds five `video:*` events, global `nop` tracer,
+recording flag1 and no enabled-event entries; availability is not physical coverage.
+Source review excludes unsafe RDMA counter reads and raw-pointer `vframe` tracing.
+Next candidate is bounded `encline` observation after isolation/recovery preflight.
+B remains open; no tracing activated.
 [TV-led tunnel/transitions](docs/tv-led-tunnel-transition-contract.md) resolves
 internal YUV4448 versus RGB8 signaling, fractional-clock differences and packet/
 worker transition hazards. T1–T4 retain identity, bit-exact carrier, wire packets

@@ -39,8 +39,10 @@ decoder oracle. [Display protocol checks](docs/display-static-protocol.md) model
 qualified stop/rearm, shadow readback and required all-owner retention; they do not
 execute extracted C or prove physical latch/drain. [Identity collector checks](docs/display-stock-observability.md)
 use temporary files and simulated kernel metadata, never SSH. `tools/device_identity.py`
-requires an exact reviewed device preflight before `--collect`; tests do not grant
-remote execution authority. Add focused tests when adding analysis code. The CRC reader
+requires a separate exact reviewed device preflight for `--collect` (identity/name
+inventory) or `--trace-descriptors` (six fixed read-only tracefs descriptors).
+Neither mode activates tracing. Tests do not grant remote execution authority.
+Add focused tests when adding analysis code. The CRC reader
 requires independently established table offsets and format; see
 [image/ABI findings](docs/lrs-image-abi.md). A successful host shell does not
 prove Linux kernel compatibility.

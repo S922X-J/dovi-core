@@ -2,6 +2,7 @@
 import contextlib
 import gzip
 import importlib.util
+import inspect
 import io
 import json
 import os
@@ -81,7 +82,7 @@ class IdentityTests(unittest.TestCase):
             '/proc/modules': b'dovi_gen_5_15_2026 585728 12 - Live 0xabcdef (OE)\n',
         }
 
-    def run_fixture(self, values, *, drift=False):
+    def run_fixture(self, values, *, drift=False, trace_descriptors=False):
         calls = []
         boot_reads = 0
         def read(path, cap):
@@ -103,7 +104,7 @@ class IdentityTests(unittest.TestCase):
                  release='5.15.196', machine='aarch64', version='fixture')), \
              patch.object(self.m.os, 'getuid', return_value=0), \
              patch.object(self.m.signal, 'alarm'), contextlib.redirect_stdout(output):
-            status = self.m.main()
+            status = self.m.main(trace_descriptors=True) if trace_descriptors else self.m.main()
         return status, [json.loads(line) for line in output.getvalue().splitlines()], calls
 
     def test_optional_failures_preserve_end_identity(self):
@@ -152,6 +153,59 @@ class IdentityTests(unittest.TestCase):
         self.assertEqual(rows[-1]['kind'], 'end')
         self.assertTrue(rows[-1]['same_boot'])
         self.assertFalse(rows[-1]['same_identity'])
+
+    def test_trace_descriptor_mode_is_fixed_and_read_only(self):
+        self.assertIn('trace_descriptors', inspect.signature(self.m.main).parameters)
+        values = self.fixture()
+        root = '/sys/kernel/tracing/'
+        descriptors = dict(available_events=b'rdma:done\n' * 2000,
+                           available_tracers=b'function nop\n', current_tracer=b'nop\n',
+                           tracing_on=b'1\n', trace_clock=b'[local] global\n', set_event=b'')
+        values.update({root + key: value for key, value in descriptors.items()})
+        status, rows, calls = self.run_fixture(values, trace_descriptors=True)
+        self.assertEqual(status, 0)
+        endpoints = [row for row in rows if row['kind'] == 'endpoint']
+        self.assertEqual({row['path'] for row in endpoints}, {root + key for key in descriptors})
+        self.assertEqual(len(endpoints), 6)
+        self.assertTrue(all(row['operation'] == 'read' for row in endpoints))
+        self.assertTrue(all(row['status'] == 'observed' for row in endpoints))
+        self.assertEqual({row['path']: row['value'] for row in endpoints},
+                         {root + key: value.decode().strip() for key, value in descriptors.items()})
+        self.assertEqual(set(calls), set(values))
+        self.assertTrue(rows[-1]['same_boot'] and rows[-1]['same_identity'])
+
+    def test_trace_descriptor_failures_and_identity_drift(self):
+        self.assertIn('trace_descriptors', inspect.signature(self.m.main).parameters)
+        root = '/sys/kernel/tracing/'
+        values = self.fixture()
+        values[root + 'available_tracers'] = PermissionError('denied')
+        values[root + 'current_tracer'] = self.m.UnsafePath('symlink')
+        status, rows, calls = self.run_fixture(values, trace_descriptors=True)
+        self.assertEqual(status, 0)
+        self.assertTrue({'absent', 'unsafe', 'unavailable'} <= {r.get('status') for r in rows})
+        values[root + 'available_events'] = ValueError('input cap exceeded')
+        status, rows, calls = self.run_fixture(values, trace_descriptors=True)
+        self.assertEqual(status, 1)
+        self.assertEqual(calls.count(self.m.BOOT), 2)
+        self.assertTrue(rows[-1]['same_identity'])
+        self.assertEqual([p for p in calls if p.startswith(root)], [root + 'available_events'])
+        values['/etc/os-release'] = b'BUILD_ID=wrong\n'
+        status, rows, calls = self.run_fixture(values, trace_descriptors=True)
+        self.assertEqual(status, 1)
+        self.assertFalse(any(p.startswith(root) for p in calls))
+
+    def test_optional_explicit_cap_real_io(self):
+        self.assertIn('cap', inspect.signature(self.m.optional).parameters)
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()) as out:
+            path = Path(tmp).resolve() / 'events'
+            path.write_bytes(b'x' * 16385)
+            self.m.optional(str(path), cap=262144)
+            self.assertEqual(json.loads(out.getvalue())['bytes'], 16385)
+            with self.assertRaises(ValueError):
+                self.m.optional(str(path))
+            path.write_bytes(b'x' * 262145)
+            with self.assertRaises(ValueError):
+                self.m.optional(str(path), cap=262144)
 
     def test_output_cap(self):
         with patch.object(self.m, 'OUTPUT_CAP', 1), contextlib.redirect_stdout(io.StringIO()) as out:

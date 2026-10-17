@@ -2,9 +2,10 @@
 
 Bead: `dovi-ko-reverse-eng-c54.19.2` (B). Checked: 2026-10-17 UTC.
 
-**First bounded discovery pass succeeded. B remains in progress; D1 latch,
-D2 retirement and D3 drain remain NOT VERIFIED; integration NO-GO.** No trace,
-playback change, register read, module load or physical inspection occurred.
+**Two bounded metadata discovery passes succeeded. B remains in progress; D1 latch,
+D2 retirement and D3 drain remain NOT VERIFIED; integration NO-GO.** No trace-buffer
+read, tracing activation, playback change, register read, module load or physical
+inspection occurred.
 
 ## Authority, method and provenance
 
@@ -88,15 +89,93 @@ This is separate from manager `irq_count_stat` in A and its known unsafe
 `trace_reg` show. O `verify_evidence.py` checks source anchors, acquisition hashes
 and formatting lengths without executing C or touching the device.
 
-**Selected next narrow question:** do existing trace descriptors expose relevant
-RDMA/display events, and is any relevant instrumentation already enabled?
-Review exact stock tracefs descriptor handlers first, then preflight a bounded
-metadata-only read of applicable `available_events`, `available_tracers`,
-`current_tracer`, `tracing_on` and `trace_clock` paths observed here. This is a
-candidate endpoint set, **not an executed or preflight-approved second pass**.
-No `trace`, `trace_pipe`, dynamic probe creation, clear or enable operation follows
-from directory discovery. If insufficient, preserve missing coverage and feed C's
-assessment rather than inventing generation-bound visibility.
+## Second pass: trace descriptors and source-mapped candidates
+
+The selected descriptor question is now answered for six fixed global endpoints.
+Private evidence **O/trace-descriptors/** retains separate `preflight.md`, source
+acquisitions, reviews, engineering pins, runner, consumed marker, executed collector,
+raw snapshot and acquisition/check records. First-pass artifacts remain unchanged.
+`--trace-descriptors` replaces optional inventory reads with six descriptors; legacy
+`--collect` remains unchanged. Each mode requires its own preflight.
+
+One strict-SSH pass at **2026-10-17 00:44:31 UTC**, exit **0**: **62992 bytes**,
+11 records, **0.440s** local / **0.008s** remote. Boot, ordinary identity and sampled
+module metadata matched start/end; Dolby's large refcount remained 22687742,
+still unexplained. Raw SHA-256:
+`42fa28578d4e3d9a4dc09d0db5b519167697f9dddae938777c3818449f76bb1b`.
+Same 60s/75s time and 1MiB/2MiB output limits; fixed inputs<4MiB. Event lists capped
+at 256KiB each, other descriptors 16KiB. No intentional state write or rollback;
+end checks establish narrow continuity, not complete device-state restoration.
+
+| `/sys/kernel/tracing/` descriptor | Observed | Interpretation / limit |
+| --- | --- | --- |
+| `available_events` | 2156 unique names,57486 bytes; five `video:*` names below | Registered availability, not enabled state or executing code |
+| `available_tracers` | `function nop` | Available tracer plugins, not event coverage |
+| `current_tracer` | `nop` | Function tracer not selected; does not exclude event tracing |
+| `tracing_on` | `1` | Global ring buffer accepts recording; does not prove any display event recorded |
+| `trace_clock` | `[local] global counter uptime perf mono mono_raw boot` | Local selected; no cross-CPU synchronization/calibration claim |
+| `set_event` | Empty,0 bytes | No normal globally enabled event entries at sample; does not exclude soft/trigger users, instances, trace_printk or other producers |
+
+These are sequential samples, not an atomic state snapshot. No event formats,
+filters/triggers, instances, trace contents, buffer capacity or loss stats read.
+Bounded name search found no `rdma`, `vsync`, `dolby`, `dovi`, `osd`, `afbc` or
+`hdmi` substring in this available list. This is **not** a claim those subsystems
+lack instrumentation: `video:encline` itself has VSYNC/RDMA-related call sites.
+Generic `drm:drm_vblank_event*` and `dma_fence:*` names also exist; no measured join
+to this proprietary display path or physical retirement.
+
+### Descriptor access review
+
+Candidate kernel **K**: `968a93c28223f72ff94e706eabb0277292bac878`, not linked-host
+attestation. [trace.c](https://github.com/CoreELEC/linux-amlogic/blob/968a93c28223f72ff94e706eabb0277292bac878/kernel/trace/trace.c)
+:5017–5120,5149–5154,6189–6201,7293–7306,7370–7385,7661–7668,7711–7717,
+9126–9137,9175–9181,9629–9672 binds descriptor open/read/release paths. Reads
+format cached names/flags/clock selection; no clock callback, trace consumption or
+tracer start/stop. Tracer registration rejects names>=100 bytes (:2073–2086),
+bounding `current_tracer`'s 102-byte formatting buffer.
+[ring_buffer.c](https://github.com/CoreELEC/linux-amlogic/blob/968a93c28223f72ff94e706eabb0277292bac878/kernel/trace/ring_buffer.c)
+:4070–4073 implements the recording predicate as an atomic software-field read.
+
+[trace_events.c](https://github.com/CoreELEC/linux-amlogic/blob/968a93c28223f72ff94e706eabb0277292bac878/kernel/trace/trace_events.c)
+:1324–1412,2160–2202,2280–2337,3703–3704,3960–3963 formats event lists under
+`event_mutex`. `set_event` clears only with **FMODE_WRITE plus O_TRUNC**; collector
+uses neither. Lockdown checks are respected. Transient references, mutexes and
+allocations remain effects; candidate-source review cannot exclude unknown live bugs.
+
+Initial independent review found inherited private-runner admission assertions
+could disappear under Python `-O`. Reproduced offline, replaced all five admission
+gates with explicit errors in this new runner only, then fresh independent review
+passed. No remote attempt occurred before correction. Original runner remains
+historical evidence, not reusable execution tooling.
+
+### What the five video events can actually witness
+
+Pinned C [video_trace.c](https://github.com/CoreELEC/common_drivers/blob/4dbe1c27ae176fde4c1cbef7506618fd7f62b976/drivers/media/video_sink/video_trace.c)
+and [video_trace.h](https://github.com/CoreELEC/common_drivers/blob/4dbe1c27ae176fde4c1cbef7506618fd7f62b976/drivers/media/video_sink/video_trace.h)
+map all five observed names to scalar/string/pointer records. Retained C
+[video_func.c](https://github.com/CoreELEC/common_drivers/blob/4dbe1c27ae176fde4c1cbef7506618fd7f62b976/drivers/media/video_sink/video_func.c)
+(VF) provides the following **source-only**, not executed, associations.
+VH denotes retained C `drivers/media/video_sink/video_hw.c`; `video.c` is its
+same-directory peer. Exact reused acquisition records/hashes are retained in
+O/trace-descriptors/evidence-checks.json.
+
+| Event | Candidate source witness | Missing proof / restriction |
+| --- | --- | --- |
+| `video:axis` | Layer axis arguments, VF:1146 | Requested geometry, not physical latch |
+| `video:timeinfo` | Software elapsed time values and nominal interval, VF:2550–2598 | `do_gettimeofday` arithmetic, not calibrated bus/final-read timing |
+| `video:encline` | `ENTER-VSYNC` VF:5186–5189 and `AFTER-RDMA` VF:4414–4421 carry start/current encoder-line samples | AFTER label follows `vsync_rdma_process()` return; no matching immutable table generation or final-reader predicate |
+| `video:field_state` | Software over-field state/counters, VF:2659–2664,4476–4481 | Not per-domain hardware latch or drain acknowledgment |
+| `video:vframe` | Frame pointer/type/flags/id/count; VH:10041,10218 and video.c:924,974 | Header prints raw pointer via `%px`; exclude from first trace to avoid kernel-address collection. Pointer is not immutable AU/generation identity |
+
+**Next narrow experiment candidate:** does an unchanged stock display produce
+`video:encline` ENTER/AFTER markers, and with what observed ordering/line samples?
+That could test a software-path association, never D1–D3. Before activation,
+review/preflight fixed event-format/control metadata and existing instance/buffer
+isolation, loss accounting and remote cleanup semantics. Preserve existing tracing
+users and buffer contents; do not clear/consume global trace or assume disabling
+an event restores overwritten evidence. Current pass did not establish those
+recovery conditions. A private stock instance is only a candidate, not yet created
+or proven safe. Missing generation/final-read coverage remains input to C assessment.
 
 Steady/one-seek/one-stop experiments remain unexecuted candidates (each <=60s/
 64MiB), requiring their own concrete question, coverage and entirely remote
@@ -111,11 +190,15 @@ work; unknown/high-risk intervention retains separate gates.
 - **B:** discovery questions answered for fixed subset; runtime protocol experiments
   and evidence-backed not-needed dispositions remain open. Parent stays unresolved.
 
-Nine focused tests cover no-follow/caps, module-name/privacy, configuration decode,
-optional classification, identity drift and end checks. RED/GREEN logs retained;
+Twelve focused tests cover no-follow/caps, module-name/privacy, configuration decode,
+optional classification, identity drift, fixed descriptor scope and end checks.
+Legacy nine tests remain; three new tests failed before implementation and pass now.
+RED/GREEN logs retained;
 additional failing end-metadata test drove preserving an end boot attempt even
 when another final read fails. A hard alarm/kill/output failure can still prevent
 end evidence. Runner's offline normal/output-cap/timeout self-check passed.
-O `verification.md` records final test/environment/diff/link checks and independent
-report review. Synthetic fixtures and passing collection do not prove kernel
+O `verification.md` records first-pass checks; O/trace-descriptors/verification.md
+records this continuation. The new offline verifier checks 29 unchanged historical
+artifacts and their archived collector, not the subsequently changed tool path.
+Synthetic fixtures and passing collection do not prove kernel
 compatibility, protection enforcement, physical completion or FEL precision.
