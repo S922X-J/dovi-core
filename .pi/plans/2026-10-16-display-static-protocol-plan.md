@@ -2,6 +2,14 @@
 
 Issue: dovi-ko-reverse-eng-c54.19.1. Date: 2026-10-16.
 
+Historical completed A plan. For remaining work, the later
+[current authority and next investigation](../../docs/research-authority-boundaries.md)
+supersede blanket no-build/no-device limits below. B opens for preflighted safe
+identity/observability discovery and partial experiments; C for assessment only.
+A stays closed; parent D1–D3 acceptance remains unchanged. Boundary reassessment
+updates parent/epic/B/C and c54.21–.29, verifies before/after ticket scopes and docs,
+and records a checkpoint without closing the physical-proof parent.
+
 Goal: recover source predicates, executable counterexamples and observation limits without device access. Parent c54.19 D1-D3 remain physical gates.
 
 Scope: own Bead/parent and referenced evidence only. Preserve T a2de78ee6ed8bf8cd99d177c74865a6e8c3cb6ea, CE 75626f5a6e955cdee0aa1a4c97b0d8660e1ea1af, C 4dbe1c27ae176fde4c1cbef7506618fd7f62b976. No device, binary acquisition/execution, builds/install, tracing, playback or reset. Related public source text retrieval remains permitted. Local test models are not extracted vendor-code execution.

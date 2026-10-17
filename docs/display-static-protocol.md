@@ -187,8 +187,13 @@ coverage. Software debug interfaces above do not fill that gap.
 
 ## 4. Per-domain observability and residual experiment disposition
 
+**Current scope:** [clarified authority](research-authority-boundaries.md)
+supersedes A's historical blanket no-device/no-build planning limits. B is open
+for safe discovery and bounded partial experiments; C is open for assessment only.
+A remains closed and parent D1–D3 acceptance is unchanged.
+
 No row is a device allowlist or MMIO command. Source word indices are not access
-authority. Before any later read-only observation, separately bind exact device,
+authority. Before observation under clarified authority, bind exact device,
 transport/account, endpoint/handler, bounds, provenance and stop conditions. File
 atime/audit/logging may occur; read-only means no intentional state change, not zero
 incidental effects. Unknown read-clear, debugfs callback, clock/power or security
@@ -196,32 +201,36 @@ semantics exclude an endpoint. Never activate tracing to make a read appear pass
 
 | Domain | Available source observation / limit | Exact residual need and class |
 | --- | --- | --- |
-| RDMA | Channel status, software done/counters; callback may rearm before clear; read list persists | **B:** existing instrumentation must associate immutable table generation, execution, final descriptor read and stop/rearm exclusion. No instrument coverage supplied; blocked |
-| VD1/EL Amlogic FBC | Programmed addresses/enables; VR:151,170 status definitions; inspected VF S5 check is not G12 | **B:** both layers' header/body/page-map/prefetch/outstanding reads and AU identity. Unknown status bits/safe read semantics; no start without coverage |
+| RDMA | Channel status, software done/counters; callback may rearm before clear; read list persists | **B:** existing instrumentation must associate immutable table generation, execution, final descriptor read and stop/rearm exclusion. No instrument coverage supplied; discover safely, retain physical-proof gap |
+| VD1/EL Amlogic FBC | Programmed addresses/enables; VR:151,170 status definitions; inspected VF S5 check is not G12 | **B:** both layers' header/body/page-map/prefetch/outstanding reads and AU identity. Unknown status bits/safe read semantics exclude those reads, not safe discovery elsewhere |
 | Dolby composer/DM/LUT/core3 | Direct CRC or cached/clearing software paths; generic status names overlap metadata addresses | **B:** settings generation, each latch and last settings/input read. CRC alone insufficient; debug/certification activation is an intentional runtime change |
 | OSD ARM AFBC + downstream | Error polling/clear request; table shadow possible, backup excluded for three status addresses | **B:** capture completion/swap/error before existing clears, distinguish decoded intermediate reader and generation. Do not add competing clears or infer idle from marker |
 | VPP/HDR/shared routing | Config/cache/debugfs state, no common latch acknowledgment | **B:** owner-defined routing/graphics generation and shared-resource drain; counter/config reads alone cannot close D1–D3 |
 | VENC/HDMI output | Modulo-eight counter; packet programming is not emission | **B:** common calibrated generation/AU clock plus output association, joined with transport owner. No count-only retirement; pixel capture/pictures/VDIN remain excluded |
 | CPU references/borrows | Known callback/work/provider barriers in predecessor; not DMA barriers | **B:** if existing records cannot settle exclusion, correlate producer closure, callback/borrow completion and hardware readers; no software-only replacement |
 
-**B remaining experiments:** separately approved stock steady, one seek and one
-stop trace, at most 60 seconds/64 MiB each, only if all relevant physical coverage
-and exact identity are supplied. Missing coverage means **do not start**, not a
-shorter software-only success. Trigger/debug/temporary setting changes and CRC
-read-and-clear are intentional effects, hence B candidates only after safety and
-necessity review, not A read-only access. Unsafe `trace_reg` read is not recommended
-for B either. No blanket register pokes. Loss/overflow/control failure/modeset/
-hotplug/suspend/unbind need distinct bounded approvals; three clean traces cannot
-prove those cases. Ordinary stop/restoration failure hands control to owner—no
-automatic reset, reboot, power cycle, free/reuse or power-off.
+**B remaining experiments:** start with safe identity/stock-observability discovery.
+Stock steady, one seek and one stop traces remain candidates, at most 60 seconds/
+64 MiB each, not an automatic run. Preflight each exact action and its entirely
+remote restoration under clarified authority; no repeated permission question for
+safe in-scope work. Missing all-domain physical coverage does not block a narrower
+question with sufficient observation and safe recovery. It does block a pass for
+unobserved physical gates. Trigger/debug/temporary settings and CRC read-and-clear
+are intentional effects needing review of crash/hang/control-path risks and recorded
+originals, not passive reads. Unsafe `trace_reg` remains excluded. No blanket
+register pokes or fault injection/modeset/hotplug/suspend/unbind authority; three
+clean traces cannot prove those cases. Failed restoration leaves unresolved state
+and preserved evidence—no automatic reset, reboot, physical power cycle, free/reuse
+or power-off. Do not rely on unavailable physical recovery.
 
-**C conditional assessment:** only if stock instrumentation cannot observe a
-specific required edge, compare new instrumentation or modified host code against
-less invasive supplied-record/static routes. No necessity to flash established.
+**C assessment:** A identifies missing generation-bound instrumentation. Assess
+that specific gap now, comparing stock evidence, isolated builds and static routes
+before new instrumentation or modified host code. Flashing and physical access
+are unavailable/excluded, not prerequisites.
 Installing probes/modules, modified kernels/images, persistent tracing/software,
 boot/partition/firmware changes belong to C assessment and then a **separate exact
 execution approval/task**, not B or this report. Require asset/image identities,
-backup scope, working recovery access, rollback limits and evidence preservation;
+backup scope, established entirely remote recovery, rollback limits and evidence preservation;
 external-media/RAM boot may still write storage/boot variables. Recovery tests need
 their own approval. OTP/eFuse/key/security and destructive actions remain outside
 ordinary scope. C intervention is not currently justified, but C is not declared
@@ -256,4 +265,5 @@ review and final verification. Prior static evidence is rehashed, not silently
 promoted to runtime proof. No extracted C was compiled/executed. Existing unittest
 discovery remains unchanged; no product tool/API, dependency, config or fixtures
 added. Nix/uv build-install matrix and hardware testing remain separate gates.
-Parent c54.19 stays unresolved; B/C stay approval-gated after A research closure.
+Parent c54.19 stays unresolved. Historical A scope grants no authority; current
+B/C readiness and retained consequential gates follow the later clarification.

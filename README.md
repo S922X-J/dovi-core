@@ -113,6 +113,10 @@ port planning**. Seven responsibilities and six DB boundaries now name concrete
 providers, mismatches and remaining proof. Ten owned follow-ups (c54.20–c54.29)
 plus existing physical-display work c54.19 replace the generic next-gap list;
 research completion is not a feasible or measured playback port.
+[Current research authority](docs/research-authority-boundaries.md) permits isolated
+VM/container compilation, safe remote collection and low-risk temporary changes
+with established entirely remote restoration. Physical access/UART/flashing remain
+unavailable; consequential action gates and proof requirements remain.
 The [selected baseline](docs/mainline-target-baseline.md)
 pins Linux v7.2.11 and the user-reported installed 5.15 Piers rc1 reference;
 acquired nightly sources and historical 4.9 evidence remain distinct. Same S922X-J
@@ -176,11 +180,12 @@ latch, final-read retirement and TV-led tunnel integrity remain unproved;
 core programming and shared ownership, including RDMA word/descriptor mismatch
 and conditional memory gating. [Latch/retirement/drain](docs/display-latch-retirement-drain.md)
 traces provider/keeper returns, DRM backing release and teardown errors. D1–D3
-remain unproved physical contracts; bounded experiment is unapproved.
+remain unproved physical contracts; bounded experiments require concrete preflight.
 [Static protocol recovery](docs/display-static-protocol.md) adds executable stop/rearm
 counterexamples, accessor/CRC side effects and per-domain observation limits.
-No device access performed; B stock-runtime experiments and C intervention
-assessment remain separately gated.
+A performed no device access. B now opens for safe discovery/partial experiments;
+C opens for assessment only, not intervention. Missing final-read visibility limits
+claims, not every narrower investigation.
 [TV-led tunnel/transitions](docs/tv-led-tunnel-transition-contract.md) resolves
 internal YUV4448 versus RGB8 signaling, fractional-clock differences and packet/
 worker transition hazards. T1–T4 retain identity, bit-exact carrier, wire packets

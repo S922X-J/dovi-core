@@ -11,6 +11,13 @@ planning**. New c54.20–c54.29 own remaining source/identity/safety/transport
 slices; c54.19 retains physical display completion. Historical owner IDs below
 identify evidence lineage, not still-open tasks or inherited execution authority.
 
+**Current authority:** [2026-10-17 boundary update](research-authority-boundaries.md)
+now permits isolated VM/container compilation, safe bounded remote collection and
+low-risk temporary stock changes with established entirely remote restoration.
+Earlier source-only/no-build/no-device limits below describe original intake,
+not current blanket bans. Physical access/UART/flashing remain unavailable;
+consequential actions and technical proof retain their gates.
+
 [Effective rc1 source stack](rc1-effective-source-stack.md), `c54.1`, resolves
 tracked-default package/config/patch selection and compiler metadata. Five core
 Dolby/video/vframe bodies are now byte-checked at rc1 and equal nightly; nine

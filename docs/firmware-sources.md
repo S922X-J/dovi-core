@@ -71,6 +71,10 @@ and [readiness](mainline-feasibility-readiness.md) retain **NO-GO for port plann
 Seven responsibilities/six DB boundaries now identify concrete providers and
 mismatches, not blanket capability absence. Remaining research is owned by
 c54.20–c54.29 plus existing physical-display task c54.19.
+[Current authority](research-authority-boundaries.md) permits isolated compilation,
+safe remote collection and low-risk temporary stock changes with established
+entirely remote restoration. Physical access/UART/flashing remain unavailable;
+binary acquisition/expanded inspection and other consequential actions retain gates.
 The [approved baseline](mainline-target-baseline.md)
 selects Linux v7.2.11 and user-reported installed 5.15 Piers rc1; acquired nightly
 comparison sources and historical 4.9 observations remain separate. Enforcing
@@ -135,11 +139,13 @@ RDMA unit mismatch; no new acquisition or physical-latch proof in that task.
 [Latch/retirement/drain](display-latch-retirement-drain.md), `c54.15`, adds public
 keeper/provider and DRM teardown text plus a pinned Fuchsia RDMA comparison.
 Neither related-chip protocol nor timeout/reference release proves S922X-J final
-read. D1–D3 and G1–G4 remain; physical experiment unapproved.
+read. D1–D3 and G1–G4 remain; physical evidence is still uncollected.
 [Static protocol recovery](display-static-protocol.md), `c54.19.1`, adds five pinned
 public text sources, retained module-reference checks and finite test-only stop/rearm
 cases. Direct MMIO, cached values and mutating CRC reads are distinguished; no
-new binary acquisition, vendor execution or device access. B/C stay gated.
+new binary acquisition, vendor execution or device access occurred in A.
+B now opens for preflighted safe discovery/partial experiments; C for assessment
+only. Neither readiness nor narrower results clear physical proof gates.
 [TV-led tunnel/transitions](tv-led-tunnel-transition-contract.md), `c54.16`, adds
 45 pinned public source texts for player/format, PQ/EDID and target bridge closure.
 Internal YUV4448 and RGB8 signaling differ intentionally; fractional PLL, partial

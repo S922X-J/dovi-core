@@ -26,6 +26,18 @@ build/install, vendor execution, module load, device access, shim, deployment or
 push occurred. Earlier device/acquisition grants do not authorize another pass.
 Pictures and VDIN remain deferred, not waived.
 
+## Current authority update — 2026-10-17
+
+[Clarified research authority](research-authority-boundaries.md) now permits
+isolated VM/container compilation, bounded safe remote collection and low-risk
+temporary stock changes with established entirely remote restoration. It replaces
+blanket method bans in remaining tickets, not the historical no-action record
+above or technical acceptance below. No physical access/inspection/UART/flashing
+or physical-recovery fallback is available. Consequential deployment/install/load,
+persistent/security/boot changes, unknown effects and unproved recovery retain
+exact gates. No repeated permission question for demonstrably safe in-scope work.
+B is open for discovery/partial experiments; C for assessment only; A stays closed.
+
 ## Frozen identity and corrected evidence levels
 
 The [baseline](mainline-target-baseline.md) remains unchanged:
@@ -90,7 +102,8 @@ The [c54.20 compatibility/identity ledger](enforcing-host-compatibility-ledger.m
 now reproduces nine accepted type-ID candidates and resolves multi-parser
 signature selection and packaged-config source conditions. Generated/loaded
 prerequisites remain exact unexecuted requests G1–G5, not another original-log
-intake or inherited device/build approval.
+intake. Current build/collection authority comes from the later clarification,
+not from those requests or consumed grants.
 
 ## Six shared boundaries: one generation, distinct completion events
 
@@ -150,14 +163,14 @@ Closed predecessor IDs in reports describe evidence provenance, not live work.
 | **c54.23** | U3/U5: `ConsolidateInput` Q aliases, init/math, `BuildLumaXInfo`/`FindTrimIdxUsed`, raw/generated cardinalities/error state; signed source71..1024, successful length set, fresh prefix, TLV tail/frame and −2 retry | Prove supported state/rewrite invariant or exact reachable history/external edge. Join final hardware word limit to c54.28/.19; 512 declared words alone cannot clear it |
 | **c54.24** | Six lifecycle properties and parser R5 concurrency: callback extent, private initialization, shared-state exclusion, map/callback admission, teardown writers, code/data drain and exactly-once release | All execution domains/borrows, including external consumers, IRQ and task control. Preserve built-in/modular distinctions; c54.20 owns installed identity and c54.19 physical retirement |
 | **c54.25** | L1–L4: exact library syscall/progress ABI; selected-pair/AU matching; transactional prefix/payload/PTS and partial errors; coherent init/reset/converter/EOS recovery | Authorized source/records now; exact library binary needs approval. Finite loss/duplicate/skew/partial/100th-call histories; no boolean-only fix or invented node/ioctl mapping |
-| **c54.26** | F1–F3: exact pack/member/duplicate/swap hashes and G12B ABI; applicable supplier rights/provisioning; installed cache/symlink/local-or-TEE/security state | Source/rights evidence and bounded proposal now. Binary acquisition/static extraction, supplier contact and device evidence require their own authority. Existing public hosting, package labels and consumed device grants do not supply it |
-| **c54.27** | P1–P4: supported HEVC/context ABI; both-layer identity/ready/aux; two full precision-preserving storage graphs; DPB/output/borrow/MMU failure-aware drain | Source/safe histories now; firmware/access gates before use, implementation/build/fault/device gates separate. Timeout must not publish valid context, reclaimable input or freed pages |
+| **c54.26** | F1–F3: exact pack/member/duplicate/swap hashes and G12B ABI; applicable supplier rights/provisioning; installed cache/symlink/local-or-TEE/security state | Source/rights evidence and bounded proposal now. Binary acquisition/expanded static extraction and supplier contact retain exact gates; safe installed metadata collection follows clarified authority and preflight. Existing public hosting, package labels and consumed device grants do not supply it |
+| **c54.27** | P1–P4: supported HEVC/context ABI; both-layer identity/ready/aux; two full precision-preserving storage graphs; DPB/output/borrow/MMU failure-aware drain | Source/safe histories, isolated compilation and preflighted safe collection now; firmware/access gates before use, implementation/deployment/fault gates separate. Timeout must not publish valid context, reclaimable input or freed pages |
 | **c54.28** | G1–G3: existing-owner immutable pair/settings transaction; correct ordered queue/units/capacity/errors/backing; coordinated reset/memory/clock/power/boot/OSD recovery | Source and synthetic specs for0/1/17/256/257/1280 writes, both LUTs, overflow/partial/cancel; no implementation or second register owner. G4 remains c54.19 |
-| **c54.19** | G4/D1–D3: per-domain latch, last descriptor/fetch/composer/display read, queue/surface/settings retention, rearm exclusion and failure-aware whole-generation drain | Lawful authoritative hardware semantics or separately approved named-board observation with final-read visibility/calibrated timing. Clean traces/software events cannot universally prove fault drain |
-| **c54.29** | T1–T4: selected stream/sink/policy/branch; bit-exact carrier/clock; full wire packets and generation transitions; HDR/unmute/CSC/PQ/EMP cancellation | Source now; lawful stream/EDID, named device and calibrated analyzer plus exact approval before capture. No HDCP bypass. Packet/capture result does not close FEL picture qualification |
+| **c54.19** | G4/D1–D3: per-domain latch, last descriptor/fetch/composer/display read, queue/surface/settings retention, rearm exclusion and failure-aware whole-generation drain | Continue reverse engineering and safe identity/observability discovery. Partial experiments may answer narrow questions; D1–D3 closure still requires applicable semantics/physical coverage and calibrated timing. Clean traces/software events cannot universally prove fault drain |
+| **c54.29** | T1–T4: selected stream/sink/policy/branch; bit-exact carrier/clock; full wire packets and generation transitions; HDR/unmute/CSC/PQ/EMP cancellation | Safe identity/stock discovery now; capture needs lawful stream/EDID, named device, calibrated existing instrumentation and concrete effect/recovery preflight. Unknown or consequential capture effects retain approval; physical analyzer hookup unavailable. No HDCP bypass. Packet/capture result does not close FEL picture qualification |
 
 Cross-owner dependencies are evidence joins, not permission to execute another
-scope. Source-only portions can progress independently; no provider may claim
+scope. Safe in-scope research can progress independently; no provider may claim
 integration closure before all required inputs are proved. When lawful evidence
 or human execution consent is genuinely required, that owner must create a durable
 specific blocker before requesting approval; queueing research is not consent.

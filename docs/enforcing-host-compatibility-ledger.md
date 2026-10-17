@@ -187,6 +187,14 @@ that generated evidence does not exist anywhere.
 
 ## Exact remaining requests — unexecuted, no inherited approval
 
+**Later scope clarification:** [current authority](research-authority-boundaries.md)
+supersedes blanket no-build/no-device approval wording below, not G1–G5 evidence
+requirements or historical c54.20 results. Isolated compilation and preflighted
+safe remote identity collection are permitted; new builds remain new candidates,
+not rc1 attestation. B/c54.19.2 owns the shared reference-identity discovery pass.
+Binary acquisition/expanded extraction, installation/load and unknown effects
+retain exact gates. Physical access/UART/flashing are unavailable.
+
 These are bounded evidence specifications, **not granted actions**. Before any
 acquisition/extraction, execution or device work, create a durable approval with
 resolved target identity, exact allowlist, byte/time bounds, effects, stop rules
