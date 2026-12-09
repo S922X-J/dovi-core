@@ -1,15 +1,21 @@
 # Stock display identity and observability discovery
 
-Bead: `dovi-ko-reverse-eng-c54.19.2` (B). Checked: 2026-10-17 UTC.
+Bead: `dovi-ko-reverse-eng-c54.19.2` (B). Base checkpoint: 2026-10-17 UTC;
+later follow-ups are recorded below.
 
-**Three bounded metadata discovery passes succeeded. Private-instance trace activation
-was not admitted: global-state restoration is unproved.** B remains in progress;
-D1 latch, D2 retirement and D3 drain remain NOT VERIFIED; integration NO-GO. No trace-buffer
-read, tracing activation, playback change, register read, module load or physical
-inspection occurred.
+**Six prior metadata passes, two Kodi/display status discoveries, one count window and
+one sampling window succeeded.**
+[CPU0 sampling](perf-encline-observation.md) exported60 alternating ENTER-VSYNC→AFTER-RDMA
+pairs with line values and software timestamps. Owned mapping/FD closed and recorded
+controls matched. Private-instance **tracefs** activation remains unadmitted.
+B stays in progress; D1 latch, D2 retirement and D3 drain remain NOT VERIFIED;
+integration NO-GO. Those early passes performed no tracefs buffer read/write,
+playback change, collector-initiated device-register access, module load or physical
+inspection. Later authorized playback and combined capture are documented below.
 
 ## Authority, method and provenance
 
+This section describes the first metadata pass; later passes have separate records.
 Current [clarified authority](research-authority-boundaries.md) permits this
 preflighted remote collection. Earlier c54.17 grants remain consumed. Existing
 reference account/endpoint and ED25519 trust were reused with strict checking;
@@ -231,25 +237,219 @@ were not collected/proven because the earlier expansion gate already failed.
 **Disposition:** the proposed tracefs private-instance experiment is **not admitted**
 under current restoration boundary. No instance, enable/write, trace-buffer read,
 watchdog, playback change or cleanup trial occurred. Collection success is not
-capture success. B and parent stay open; D1–D3 unchanged. Next useful work is
-C's source-only assessment of stock collection alternatives or the exact effect
-exception an intervention would require. Other mechanisms remain unassessed—not
-proven impossible. This result grants no expanded-effect or installation authority.
+capture success. B and parent stay open; D1–D3 unchanged.
+[Source-only perf assessment](perf-encline-assessment.md) identified count-only
+perf tracepoints as an alternative: inspected registration bypasses this direct
+global expansion path and uses final-reference teardown. The separately preflighted
+count window below subsequently ran; it does not admit raw sampling or tracefs
+activation. Other mechanisms remain unassessed—not proven impossible. This result
+grants no expanded-effect or installation authority.
 
 Steady/one-seek/one-stop experiments remain unexecuted candidates (each <=60s/
 64MiB), requiring their own concrete question, coverage and entirely remote
 restoration preflight. No repeated human permission for demonstrably safe in-scope
 work; unknown/high-risk intervention retains separate gates.
 
+## Fourth metadata pass: perf support
+
+`O/perf-support/` retains a new preflight, independent review, exact pins, consumed
+marker, archived collector, acquisition and raw20-record snapshot. At01:53:16Z the
+metadata-only pass exited0,6442bytes,0.462440s local/0.016822s remote. Existing ten
+readiness endpoints plus CPU online/possible, tracepoint PMU type and perf policy
+were observed; existing standard-library FFI symbols were resolved, **not invoked**.
+
+Both CPU masks were `0-5`, PMU type `2`, perf_event_paranoid `2`; ctypes/fcntl support
+reported8-byte pointers/longs and little endian. Boot/identity/module brackets matched;
+prior global trace controls and encline formatID1562/enable0 remained unchanged.
+This was support discovery, not a disabled perf-open permission probe.
+
+## First perf count window
+
+`O/perf-count/` retains separate preflight/review/pins, frozen in-memory collector
+bundle, exact14-control/boot baseline, consumed marker, raw JSONL and acquisition.
+Under clarified authority and user request, one fixed CPU0–5 window ran at
+**02:08:57–58Z**, exit0, **4479bytes/eight records**. Raw SHA-256:
+`a017be563306b0c0eeafb8b98117ebe05c607fdd03c3cc6fba4ba2aa0269e117`.
+
+| CPU | Accepted encline count | Enabled = running time (ns) |
+| --- | ---: | ---: |
+| 0 | 120 | 1000150204 |
+| 1 | 0 | 1000158746 |
+| 2 | 0 | 1000161288 |
+| 3 | 0 | 1000164038 |
+| 4 | 0 | 1000163996 |
+| 5 | 0 | 1000168288 |
+
+Enable-to-disable span was1.000210618s, remote collector1.048735s and local
+SSH1.508817s. Per-CPU windows were sequential, not atomic or hardware-calibrated.
+Before opening, bounded `/proc/vmstat` free-page estimate was1648427008bytes with
+4096-byte pages; selected estimate and raw-input hash retained, not full vmstat text.
+This is approximate headroom, not reserved/guaranteed usable allocation space.
+Candidate `/proc/meminfo` and sysinfo paths have vendor callbacks; neither was used.
+
+[Collector](../tools/device_perf.py) opened six existing tracepoint perf events
+**disabled**, zero sample period/frequency/sample fields, inherit off, CLOEXEC, no
+group/mmap/output ring. Disabled opens already register/allocate shared perf state.
+Associated BPF-count queries passed before enable and after read; these are snapshots,
+not proof of no raw-BPF user or transient attachment. Each event enabled, slept for
+a nominal second, disabled, read count/enabled/running values and closed. No raw
+payload was exported; generated callbacks still prepare internal payload/scratch.
+Independent default remote alarm10s covered FD ownership and postchecks; local75s
+bound and one-use marker prevented automatic replay. Normal output occurred after
+close attempts, not during the active-FD window.
+
+**Observed cleanup:** six FDs opened, six closed, no close errors; immediate F_GETFD
+checks returned EBADF. All14 recorded controls matched afterward, including global
+unexpanded buffer markers, nop/on1/local/empty set_event, encline enable0 and empty
+instances. Boot, identity and selected module metadata matched; dovi refcount stayed
+22687742 (still unexplained). No tracefs setting needed rollback. Process return and
+these checks support narrow cleanup—not identical hidden kernel allocations,
+instantaneous RCU retirement or a tested interrupted-SSH/live fault path. Existing
+users retain their own resources; event-ID/allocator/audit history need not rewind.
+
+**Interpretation:** stock perf accepted encline activity on CPU0 during this window.
+120 counts are **not120frames**, a measured refresh rate, identified ENTER/AFTER
+pairs, line samples, immutable settings generations or physical completion. Count
+preparation/BPF/recursion losses have no complete dropped-callback accounting;
+zero counts on other CPUs only describe accepted observations in these windows.
+No playback change, raw trace read, program attachment, install or module load.
+
+This count result authorized no automatic extension. A separately reviewed
+[fifth metadata pass and CPU0 sampling window](perf-encline-observation.md) subsequently
+passed installed-helper, buffer/parser/loss/privacy and narrow ownership checks.
+It observed software order/line values, not physical completion. B and parent remain
+unresolved. The next status review/snapshot below narrows current software state.
+
+## Sixth metadata pass: active-path software flags
+
+At2026-10-17T03:27:17Z, one separately reviewed `--active-path` pass read five
+previously observed scalar attributes. Exit0,3053bytes/10records; local0.429687s,
+remote0.004095s. Identity, boot and selected module metadata matched start/end.
+This was sequential status collection, not tracing, playback or a control write.
+
+| Endpoint | Value | Candidate-source meaning |
+|---|---|---|
+| `amdolby_vision/dv_video_on` |0| Software Dolby video-core-on bookkeeping false; not all Dolby/graphics/output state |
+| `video/video_layer1_state` |0| Primary layer's software `enabled` flag false |
+| `video/disable_video` |2| `VIDEO_DISABLE_FORNEXT` policy; a qualifying frame can clear it |
+| `video/video_global_output` |1| Output gate requested on; not proof primary layer is enabled |
+| `rdma/enable` | `enable_flag: 0x51` | Nonzero requested slots0/4/6: VSYNC/EX_VSYNC/READ |
+
+Paths are under `/sys/class/`. The mask collapses nonzero `enable[]` values, not
+`cur_enable[]` low-nibble modes or selected handle. It does not identify applied
+RDMA tables, reset returns or hardware completion. Five software fields do not
+identify player/media/other-layer state, prove an idle application, or retroactively
+classify the03:01 trace. That five-field snapshot did not establish active Dolby playback.
+
+Pinned C `amdv.c:17591–17600,13966–13975,857–871` reads fixed core flags and CPU-ID
+bookkeeping; `video.c:8203–8208,8230–8235,9106–9111` formats fixed primary-layer
+fields; `rdma.c:1224–1237` produces the seven-slot bounded mask. No register access
+or writes in these reviewed read chains. `video_priv.h:80–82` defines policy2;
+`video_func.c:6380–6420` and `video_hw.c:11048–11066` explain conditional clearing.
+Candidate source is not resident-code attestation.
+
+**Additional excluded shortcuts:** `video_inuse_show` (`video.c:9516–9532`) can
+change0→1 and claim the resource on read. `force_rdma_config` (`rdma.c:1368–1382`)
+repeats the8-byte unbounded-decimal formatting hazard. `dv_mode` (`amdv.c:16998–17009`)
+uses repeated signed getter/table indexing without an established range/snapshot
+invariant. Source-format/frame-state diagnostics also need stronger pointer/lifetime
+review. None was read to learn whether its current value was safe; no fault claimed.
+
+`O/active-path/` retains source-reuse provenance, exact preflight/review/pins,
+executed collector, consumed marker, acquisition/snapshot and offline verification.
+Raw SHA256: `7091d51efcdbb7f623fdc26f768cf1c50a789950ff8065364440d4eb2137420e`.
+Three new tests observed RED then24 identity tests GREEN; full105-test Nix/uv suite
+passed before action. Verifier joins all five raw scalar hashes/coverage/continuity,
+eight reused source hashes and422 unchanged historical artifact hashes. No new
+source or binary acquisition. Existing CLI modes remain covered.
+
+Later Kodi discovery below advances the player-status question. These flags alone
+still cannot justify playback, identify the earlier sample's content or applied RDMA
+mode. B/parent/D1–D3 remain unresolved.
+
+## Seventh discovery: existing Kodi interface and player status
+
+[Read-only Kodi discovery](kodi-control-discovery.md) at2026-10-17T04:08:32Z returned
+seven records/2410bytes, exit0. One device-loopback9090 connection and three fixed
+queries report Kodi22.0rc1, candidate X revision, API13.1000.0 and active players`[]`.
+`/usr/bin/kodi-send` is regular root-owned0755,5166bytes; not read or executed.
+Identity/boot/module brackets matched. No hardware scalar/trace replay, media access,
+settings/credential query or playback command occurred. Empty players does not prove
+all UI/game/playlist idle or complete original-context restoration.
+
+Exact preflight, independently reproduced/fixed receive-bound defect, reviewed frozen
+bundle, consumed marker and sanitized evidence are in `O/kodi-discovery/`;115 offline
+tests passed before action. Eleven new pinned X public text acquisitions support
+candidate getter/framing/privacy review, not resident-code equality. Raw TCP content
+was discarded; source/pin/SSH-output checks do not reconstruct it.
+
+Subsequent [selected-file validation](selected-media-validation.md) resolves home/path/
+mount metadata. Ordinary effects subsequently received conditional approval for one
+short trial; exact play/stop/watchdog gates remain. No immediate start/stop or player
+installation follows from these discovery results.
+
+## Eighth discovery: display-off versus empty players
+
+[Display-status follow-up](kodi-control-discovery.md#tv-off-troubleshooting-follow-up)
+at04:36:56Z reports cached HPD1, Kodi screensaver active, DPMS false and no active
+players. One default-profile CEC XML candidate says ignore TV standby and pause on
+source deactivation; effective live policy and actual events remain unknown. No wake,
+CEC poll, playback or settings write in that pass. At that checkpoint the selected
+clip had not been started; no playback failure had been reproduced. TV power/picture cannot be inferred from HPD.
+
+`O/display-status/` retains separate preflight/review/pins, consumed marker, eight
+records/2993bytes, verification and12 new/13 reused source hashes;582 historical
+artifact hashes unchanged.119 tests passed before action.
+
+## Selected-file metadata follow-up
+
+Two later [metadata passes](selected-media-validation.md) establish an existing NFS4.2
+soft mount and the exact selected10,665,258,820-byte regular file. O_PATH/openat2
+inspection read no content; worker reaped and recorded brackets matched.136 offline
+tests passed before file inspection. Playback was then unattempted. Human decision
+`t07` subsequently accepted ordinary effects for one conditional<=20s trial without
+tracing. [Readiness follow-ups](kodi-control-discovery.md#playback-readiness-follow-ups)
+identify a Skin Shortcuts OK alert and ignored SIGPIPE, not runtime admission.
+Normal disarmed rehearsal checked Ready/EOF/reaping. A separate actual SSH-loss
+attempt recorded guardian lease-loss cleanup after parent death and exact removal of
+its owned tmpfs receipt. No Open/Stop; this is not armed cleanup or universal survival
+proof. Two later [path-environment comparisons](kodi-path-environment.md) match stock
+initial path spellings, including the KODI_HOME trailing slash; cached mappings and
+effective temp contents remain unverified. A later candidate-config snapshot found
+no substitution sections in two default files, one master-profile directory literal,
+and no cleanup-name matches among eight temp names.
+
+## One stock playback trial
+
+The [2026-10-18 trial](kodi-playback-observation.md), after exact review and fresh
+exclusive-control/current-state gates, reported owned logical-item/progress and
+Dolby/video software flags0→1→0. Stop was written20.026s after arming; guardian
+reaped and Kodi reported idle. `disable_video` ended1 rather than2; screensaver/
+modal flags cleared. No exact rollback or physical completion is implied.
+`O/armed-playback/` retains15records/5590bytes; verifier checks176 admission pins,
+89 source records and408 historical hashes. **t07 is consumed; never replay.**
+
+## Combined playback/encline observation
+
+The separately approved [combined trial](combined-playback-encline-observation.md)
+recorded48 samples/24 ENTER→AFTER pairs between three active software-flag brackets.
+Median reported gap2.843479ms; stored starts52, AFTER current lines203–218.
+Perf TIME and admission monotonic time are different clock domains, not aligned.
+Stop was written20.030951s after arming; Kodi reported idle and both workers reaped.
+Five post scalars matched their pre-trial values; UI/history rollback was not claimed.
+`O/combined-playback/` retains16records/11600bytes,198 pins and122 source records.
+**h6q is consumed; never replay.** Next: source-only decomposition of the measured
+software interval, not another capture or hardware-completion inference.
+
 ## Gate disposition and verification
 
 - **D1:** no physical per-domain latch or generation association observed.
 - **D2:** no final-read, no-future-rearm or software-borrow release observed.
-- **D3:** no stop/drain or fault/teardown case tested. No cleanup/free/reuse follows.
+- **D3:** no display-engine stop/drain or fault/teardown case tested. Disarmed control-session cleanup does not establish this gate; no display-resource free/reuse follows.
 - **B:** discovery questions answered for fixed subset; runtime protocol experiments
   and evidence-backed not-needed dispositions remain open. Parent stays unresolved.
 
-Fifteen focused tests cover no-follow/caps, module-name/privacy, configuration decode,
+Earlier eighteen-test identity coverage included no-follow/caps, module-name/privacy, configuration decode,
 optional classification, identity drift, fixed descriptor/readiness scope and end checks.
 Legacy CLI behavior remains covered; readiness adds fixed-scope, failure/end-check and
 unknown-mode cases, observed failing before implementation and passing afterward.
@@ -260,5 +460,11 @@ end evidence. Runner's offline normal/output-cap/timeout self-check passed.
 O `verification.md` records first-pass checks; each continuation subdirectory has
 its own verification.md. The readiness verifier checks 91 unchanged historical
 artifacts and archived collectors, not the subsequently changed tool path.
-Synthetic fixtures and passing collection do not prove kernel
-compatibility, protection enforcement, physical completion or FEL precision.
+Ten additional offline perf tests cover ABI/errno, partial-open/enable/disable/query/
+read errors, interruption, close-error no-retry, memory/control gates and ordinary
+POSIX alarm owner-death/FD closure. Native perf calls are mocked; the owner-death
+check is not a live perf drain test. RED/GREEN and90-test Nix/uv full-suite evidence
+are in O/perf-count/preflight-command-results.json with shell/Nix/sync/TOML checks.
+Independent mutation preflight passed before action. Synthetic fixtures and passing
+collection do not prove kernel compatibility, protection enforcement, physical
+completion or FEL precision.

@@ -1,7 +1,7 @@
 """Fixed reference metadata discovery. Each mode requires its own reviewed preflight.
 
-Stream over SSH stdin; no installation, trace activation, device writes or payload
-reads. --collect inventories names; trace modes read fixed reviewed metadata only.
+Stream over SSH stdin; no installation, trace activation, device control writes or
+firmware/media payload reads. --collect inventories names; trace modes read fixed reviewed metadata only.
 """
 import errno
 import gzip
@@ -9,6 +9,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import shlex
 import signal
 import stat
@@ -177,9 +178,111 @@ def boot_id():
     return str(uuid.UUID(text(BOOT)))
 
 
+def perf_support():
+    """Resolve existing standard-library FFI; never invoke the resolved syscall."""
+    try:
+        import ctypes
+        import fcntl
+        getattr(ctypes.CDLL(None, use_errno=True), 'syscall')
+        getattr(fcntl, 'ioctl')
+        result = dict(status='available', pointer_bytes=ctypes.sizeof(ctypes.c_void_p),
+                      long_bytes=ctypes.sizeof(ctypes.c_long), byteorder=sys.byteorder)
+    except (ImportError, OSError, AttributeError) as error:
+        result = dict(status='unavailable', reason=type(error).__name__)
+    emit('perf_support', **result)
+
+
+def atomic_library():
+    """Metadata only: inspect one SONAME and at most one same-directory target."""
+    path = '/usr/lib/libatomic.so.1'
+    try:
+        parent = open_path('/usr/lib', directory=True)
+        try:
+            name = 'libatomic.so.1'
+            info = os.stat(name, dir_fd=parent, follow_symlinks=False)
+            link = None
+            if stat.S_ISLNK(info.st_mode):
+                link = os.readlink(name, dir_fd=parent)
+                parts = link.removeprefix('libatomic.so.1.').split('.')
+                if (len(link) > 128 or not link.startswith('libatomic.so.1.')
+                        or not 1 <= len(parts) <= 3
+                        or not all(p.isascii() and p.isdecimal() for p in parts)):
+                    raise UnsafePath('library link is not a bounded same-directory version name')
+                after = os.stat(name, dir_fd=parent, follow_symlinks=False)
+                if (info.st_ino, info.st_mtime_ns, info.st_ctime_ns) != (after.st_ino, after.st_mtime_ns, after.st_ctime_ns):
+                    raise ValueError('library link metadata drift')
+                name = link
+                info = os.stat(name, dir_fd=parent, follow_symlinks=False)
+            if not stat.S_ISREG(info.st_mode):
+                raise UnsafePath('library target is not a regular file')
+            result = dict(status='observed', path='/usr/lib/' + name, link=link,
+                          uid=info.st_uid, gid=info.st_gid, mode=oct(stat.S_IMODE(info.st_mode)),
+                          size=info.st_size, device=info.st_dev, inode=info.st_ino,
+                          mtime_ns=info.st_mtime_ns, ctime_ns=info.st_ctime_ns)
+        finally:
+            os.close(parent)
+    except FileNotFoundError:
+        result = dict(status='absent', path=path)
+    except UnsafePath as error:
+        result = dict(status='unsafe', path=path, reason=str(error))
+    except PermissionError:
+        result = dict(status='unavailable', path=path, reason='permission denied')
+    emit('atomic_library', **result)
+
+
+def probe_binding_summary(raw, *, target='vsync_rdma_process'):
+    """Only the selected fixed function's metadata; not all-symbol uniqueness."""
+    if type(target) is not str or target not in ('vsync_rdma_process', 'vsync_rdma_config', 'amdolby_vision_process', 'amdv_update_setting', 'amdv_control_path', 'update_stb_core_setting_flag'):
+        raise ValueError('unsupported fixed binding target')
+    if (len(raw) > 2097152 or (raw and not raw.endswith(b'\n'))
+            or raw.count(b'\n') > 100000 or b'\0' in raw or b'\r' in raw):
+        raise ValueError('malformed or oversized function listing')
+    try:
+        lines = raw.decode('ascii').split('\n')
+    except UnicodeDecodeError:
+        raise ValueError('malformed function listing') from None
+    matches = variants = 0
+    module = None
+    prefixes = tuple(target + c for c in (' ', '\t', '+', '['))
+    for line in lines:
+        if line.startswith(target + '.'):
+            variants += 1
+        elif line == target or line.startswith(prefixes):
+            match = re.fullmatch(target + r'(?: \[([A-Za-z0-9_-]{1,64})\])?', line)
+            if not match:
+                raise ValueError('malformed target listing')
+            matches += 1
+            module = match[1]
+    return dict(symbol=target, exact_matches=matches, module=module if matches == 1 else None,
+                variants=variants, listing_bytes=len(raw), scope='ftrace_available_only')
+
+
+def probe_binding(*, target='vsync_rdma_process'):
+    if type(target) is not str or target not in ('vsync_rdma_process', 'vsync_rdma_config', 'amdolby_vision_process', 'amdv_update_setting', 'amdv_control_path', 'update_stb_core_setting_flag'):
+        raise ValueError('unsupported fixed binding target')
+    import resource
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+    for path in ('/sys/devices/kprobe/type', '/sys/devices/kprobe/format/retprobe'):
+        optional(path, cap=4096)
+    path = '/sys/kernel/tracing/available_filter_functions'
+    try:
+        raw = read_bytes(path, 2097152)
+        result = probe_binding_summary(raw, target=target)
+        if read_bytes(path, 2097152) != raw:
+            raise ValueError('function listing changed')
+    except FileNotFoundError:
+        emit('probe_binding', status='absent')
+    except PermissionError:
+        emit('probe_binding', status='unavailable')
+    except UnsafePath:
+        emit('probe_binding', status='unsafe')
+    else:
+        emit('probe_binding', status='observed', same_listing_bytes=True, **result)
+
+
 def main(*, mode='identity'):
     global EMITTED
-    if mode not in ('identity', 'trace-descriptors', 'trace-readiness'):
+    if mode not in ('identity', 'trace-descriptors', 'trace-readiness', 'perf-support', 'atomic-support', 'active-path', 'timing-mask', 'probe-binding', 'kodi-discovery', 'display-status', 'media-location', 'media-stat', 'player-state', 'kodi-dialog', 'kodi-signal', 'kodi-launch', 'kodi-config'):
         raise ValueError('unknown collection mode')
     EMITTED = 0
     signal.alarm(60)
@@ -194,17 +297,61 @@ def main(*, mode='identity'):
         initial = identity()
         rows = modules(text('/proc/modules', 1048576))
         emit('modules_start', selected=rows)
-        if mode == 'trace-descriptors':
+        if mode == 'kodi-discovery':
+            from tools.device_kodi import discover
+            discover()
+        elif mode == 'kodi-config':
+            from tools.device_kodi_config import discover
+            discover()
+        elif mode == 'kodi-launch':
+            from tools.device_kodi import process_signals
+            emit('kodi_launch', **process_signals(launch_paths=True))
+        elif mode == 'kodi-signal':
+            from tools.device_kodi import process_signals
+            emit('kodi_signal', **process_signals())
+        elif mode == 'kodi-dialog':
+            from tools.device_kodi import discover_dialog
+            discover_dialog()
+        elif mode == 'player-state':
+            from tools.device_kodi import discover
+            discover(player_state=True)
+        elif mode == 'media-stat':
+            from tools.device_media import discover_stat
+            discover_stat()
+        elif mode == 'media-location':
+            from tools.device_media import discover
+            discover()
+        elif mode == 'display-status':
+            from tools.device_kodi import discover
+            optional('/sys/devices/virtual/amhdmitx/amhdmitx0/hpd_state', cap=4096)
+            discover(display_status=True)
+        elif mode == 'probe-binding':
+            probe_binding()
+        elif mode == 'timing-mask':
+            optional('/sys/class/video/performance_debug', cap=4096)
+        elif mode == 'active-path':
+            for path in ('/sys/class/amdolby_vision/dv_video_on',
+                         '/sys/class/video/video_layer1_state', '/sys/class/video/disable_video',
+                         '/sys/class/video/video_global_output', '/sys/class/rdma/enable'):
+                optional(path, cap=4096)
+        elif mode == 'trace-descriptors':
             for name in ('available_events', 'available_tracers', 'current_tracer',
                          'tracing_on', 'trace_clock', 'set_event'):
                 optional('/sys/kernel/tracing/' + name,
                          cap=262144 if name in ('available_events', 'set_event') else 16384)
-        elif mode == 'trace-readiness':
+        elif mode in ('trace-readiness', 'perf-support', 'atomic-support'):
             for name in ('current_tracer', 'tracing_on', 'trace_clock', 'set_event',
                          'trace_options', 'buffer_size_kb', 'buffer_total_size_kb',
                          'events/video/encline/format', 'events/video/encline/enable'):
                 optional('/sys/kernel/tracing/' + name, cap=262144 if name == 'set_event' else 16384)
             optional('/sys/kernel/tracing/instances', names=True)
+            if mode in ('perf-support', 'atomic-support'):
+                for path in ('/sys/devices/system/cpu/online', '/sys/devices/system/cpu/possible',
+                             '/sys/devices/tracepoint/type', '/proc/sys/kernel/perf_event_paranoid'):
+                    optional(path)
+                perf_support()
+                if mode == 'atomic-support':
+                    atomic_library()
         else:
             optional('/proc/config.gz', config=True)
             for module in MODULES:
@@ -245,7 +392,11 @@ def main(*, mode='identity'):
 
 if __name__ == '__main__':
     modes = {'--collect': 'identity', '--trace-descriptors': 'trace-descriptors',
-             '--trace-readiness': 'trace-readiness'}
+             '--trace-readiness': 'trace-readiness', '--perf-support': 'perf-support',
+             '--atomic-support': 'atomic-support', '--active-path': 'active-path',
+             '--timing-mask': 'timing-mask', '--probe-binding': 'probe-binding',
+             '--kodi-discovery': 'kodi-discovery', '--display-status': 'display-status',
+             '--media-location': 'media-location', '--media-stat': 'media-stat', '--player-state': 'player-state', '--kodi-dialog': 'kodi-dialog', '--kodi-signal': 'kodi-signal', '--kodi-launch': 'kodi-launch', '--kodi-config': 'kodi-config'}
     if len(sys.argv) != 2 or sys.argv[1] not in modes:
-        raise SystemExit('Requires exact reviewed device preflight for --collect, --trace-descriptors or --trace-readiness.')
+        raise SystemExit('Requires exact reviewed device preflight for requested metadata mode.')
     raise SystemExit(main(mode=modes[sys.argv[1]]))

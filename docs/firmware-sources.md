@@ -154,7 +154,100 @@ records; no binaries acquired or tracing activated. Unsafe RDMA counter reads an
 raw-pointer `vframe` tracing are excluded. Readiness observes unexpanded global
 buffers; reviewed stock enable paths would change global state without established
 runtime restoration, so private-instance activation was not attempted. No new
-source acquisition was needed for that gate. Discovery does not clear physical gates.
+source acquisition was needed for that gate. [Perf alternative assessment](perf-encline-assessment.md)
+adds 13 pinned K public text sources and reuses prior C/event/config evidence:
+count-only registration bypasses the inspected direct expansion path, not all shared
+effects. That assessment did no device access. Subsequent support discovery and
+separately preflighted perf counting add ten pinned K public text files (including
+rejected meminfo/sysinfo paths), not binaries. One nominal-second window accepted120
+encline counts on CPU0; six FDs closed and recorded controls/identity matched.
+A fifth metadata pass located existing libatomic without binary reads. A separately
+preflighted [CPU0 perf sampling window](perf-encline-observation.md) then exported120
+sanitized samples/60 ENTER→AFTER pairs; mapping/FD closed and recorded controls matched.
+Four GCC14.2 atomic reference texts (not installed-version attestation) and three
+additional pinned K exit/mmap texts support review. A sixth five-field status pass
+reuses eight C source hashes, acquiring no new source/binary: Dolby video-core and
+primary-enabled flags0, requested RDMA mask0x51; full player/applied-mode identity
+remains unknown. Review excludes resource-claim reads and further unsafe formatters.
+A later [Kodi status discovery](kodi-control-discovery.md) adds11 pinned X public text
+sources, no binaries. Read-only loopback JSON-RPC reports Kodi22.0rc1 with the same
+reported X revision and no active players; sender metadata confirms a regular
+`kodi-send` file, not usability. At that checkpoint selected private media was untouched;
+actual format and playback/restoration remained gated. Display-off
+follow-up adds12 pinned X texts and13 reused hashes: cached HPD1, screensaver active,
+DPMS false; persisted CEC candidate ignores TV standby and pauses on deactivation.
+No active CEC power query or proof of actual TV power/cause; the clip was not started in that pass.
+Later [selected-file metadata](selected-media-validation.md) adds four pinned K texts
+and reuses two hashes for mount/path handling: existing NFS4.2 soft mount, regular
+10,665,258,820-byte file. No media content read; labels do not verify actual format.
+Private playback-preflight X sources identify wake/playlist/history effects requiring
+an explicit boundary decision before ordinary stock-player mutation. Decision`t07`
+accepted those effects conditionally for one short trial; these preparatory passes performed no playback.
+Further pinned X/K text review and [readiness metadata](kodi-control-discovery.md#playback-readiness-follow-ups)
+cover native player candidates, current OK alert and process signal disposition.
+These remain candidate-source/metadata evidence, not linked binaries or cancellation
+proof. Normal disarmed rehearsal checked owned-client mask/EOF/reaping; a separate
+actual SSH-loss test recorded guardian cleanup after parent loss and removal of its
+owned tmpfs receipt, reusing30 source pins. Neither proves armed Stop or universal
+survival. Those rehearsals performed no playback or physical-gate clearance.
+A later [one stock trial](kodi-playback-observation.md) reused89 source records and
+reported owned progress, software Dolby/video flags0→1→0 and Stop/idle with guardian
+reaped. It consumed`t07`; no binary acquisition, tracing, bitstream-format proof or
+D1–D3 clearance followed. A separately approved [combined observation](combined-playback-encline-observation.md)
+reused122 source/provenance records and captured48 sanitized CPU0 events between
+active software-flag brackets, then Stop/idle and both workers reaped. h6q is consumed;
+no binary acquisition or D1–D3 clearance followed. The [interval map](encline-interval-source-map.md)
+separates conditional stages; a later [timing-mask read](timing-mask-observation.md)
+observed bit0 clear without changing it. A retained-source [stage-witness design](stage-witness-design.md)
+separates wrapper timing from iteration identity. The [lifecycle assessment](probe-lifecycle-assessment.md)
+adds14 pinned public Linux texts: global hook effects and incomplete cleanup/miss
+visibility remain. Subsequent binding metadata reports PMUtype6/one exact ftrace
+candidate, not instruction eligibility. Three further public text retrievals
+(two new files, one identical header repeat) support that read. Conditional
+entry-only approval was recorded; standalone integration and exact review passed.
+The [EAD attempt](entry-probe-attempt.md) stopped before probes at the initial
+device-state gate; later metadata found a changed boot UUID. Renewed WWL authority
+and fresh bindings permitted a further attempt, which lost its watchdog failure
+details. A separately approved diagnostic retry retained a count-phase failure;
+a final approved slot reported an entry counter of zero, with reported
+FD/mapping closure and child reaping but no usable samples. Later metadata again
+found no named target hook and unchanged controls, not kernel-cleanup proof. No new
+source/binary acquisition in that final-slot checkpoint. A subsequent read-only
+check observed global probe intent enabled, with three additional pinned public
+helper sources. Approval `1et` then covered offline extraction/inspection of the
+existing rc1 KERNEL member: only its kernel component was decoded, not its ramdisk.
+The packaged display path contains inline wrapper work and directly calls
+`vsync_rdma_config`, bypassing the chosen wrapper entry. No download or device
+operation occurred. This is packaged-code evidence, not resident identity or a
+proved live failure cause. New approval08g subsequently yielded
+[60 config-entry markers inside60 anchor windows](rdma-boundary-observation.md),
+reusing55 source/provenance bindings without new acquisition. Baseline software
+flags were not Dolby-active. Reported resource cleanup/reaping and matching post
+metadata are not kernel-cleanup proof. First useful capture stopped08g; older
+grants remain consumed. Separate `kzc` then observed
+[24 config-entry windows during selected playback](active-rdma-boundary-observation.md),
+with active software flags and a verified local capture-before-Stop ordering gate.
+It reused143 source/provenance bindings; no new source/binary acquisition.
+A tested offline correction excludes only library observation UTC from the post
+comparison; sealed evidence remains unchanged. `kzc` also stopped on useful capture;
+kernel cleanup and D1–D3 remain unverified.
+Separate `0ib` packaged-call inspection and a [dispatcher-entry trial](dv-process-entry-observation.md)
+then observed24 active windows, reusing143 source bindings without acquisition.
+Median entry→AFTER was2.455ms, not isolated dispatcher duration. Matching post
+metadata and reported cleanup do not close the same kernel/physical gaps; this
+trial also stopped on useful capture. Standing campaign work then inspected the
+packaged settings-update successor and observed [24 setting-entry windows](dv-setting-entry-observation.md),
+again without acquisition. These are separate marker placements, not a measured
+dispatcher duration; kernel/physical evidence gaps remain.
+A later [control-wrapper presence trial](dv-control-path-presence-observation.md)
+observed24 contained `amdv_control_path` entries in24 usable windows, without new
+acquisition. Its outer verifier checks236 source records and162 historical hashes.
+Wrapper presence is not downstream vendor work or duration; kernel/physical gaps remain.
+The [host accepted-result witness](host-accepted-result-observation.md) then observed24
+contained `update_stb_core_setting_flag` entries. Existing packaged/source inspection
+shows nonnegative-result gates, with legacy-caller/SDR-retry/unchanged-flag limits.
+No acquisition; outer verification joins232 source/provenance records and279 historical
+hashes. Accepted-result-path presence is not settings change or hardware completion.
 [TV-led tunnel/transitions](tv-led-tunnel-transition-contract.md), `c54.16`, adds
 45 pinned public source texts for player/format, PQ/EDID and target bridge closure.
 Internal YUV4448 and RGB8 signaling differ intentionally; fractional PLL, partial

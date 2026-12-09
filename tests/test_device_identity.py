@@ -6,9 +6,10 @@ import inspect
 import io
 import json
 import os
+import sys
 from pathlib import Path
 import tempfile
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -21,6 +22,87 @@ class IdentityTests(unittest.TestCase):
         spec = importlib.util.spec_from_file_location('identity', SOURCE)
         self.m = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(self.m)
+
+    def test_config_binding_selector_is_exact_and_private(self):
+        self.assertIn('target',inspect.signature(self.m.probe_binding_summary).parameters)
+        raw=b'vsync_rdma_process\nvsync_rdma_config\nvsync_rdma_config.isra.0\nprivate_name\n'
+        result=self.m.probe_binding_summary(raw,target='vsync_rdma_config')
+        self.assertEqual(result['symbol'],'vsync_rdma_config');self.assertEqual(result['exact_matches'],1)
+        self.assertEqual(result['variants'],1);self.assertIsNone(result['module'])
+        self.assertNotIn('private_name',json.dumps(result))
+        for target in (None,True,b'vsync_rdma_config','vsync_rdma_config+0','vsync_rdma_config\x00','PRIVATE_SENTINEL'):
+            with self.subTest(target=target),self.assertRaises(ValueError):
+                self.m.probe_binding_summary(raw,target=target)
+
+    def test_dispatcher_binding_is_exact_private_and_double_read(self):
+        target='amdolby_vision_process'
+        raw=b'amdolby_vision_process\namdolby_vision_process.isra.0\nprivate_name\n'
+        try:result=self.m.probe_binding_summary(raw,target=target)
+        except ValueError:self.fail('exact dispatcher metadata target rejected')
+        self.assertEqual(result['symbol'],target);self.assertEqual(result['exact_matches'],1)
+        self.assertEqual(result['variants'],1);self.assertNotIn('private_name',json.dumps(result))
+        with patch.object(self.m,'read_bytes',return_value=raw) as read, \
+             patch.object(self.m,'emit') as emit,patch.object(self.m,'optional'),patch('resource.setrlimit'):
+            self.m.probe_binding(target=target)
+            self.assertEqual(read.call_count,2)
+            self.assertEqual(emit.call_args.kwargs['symbol'],target)
+        for bad in ('amdolby_vision_proc','amdv_process','amdolby_vision_process+0'):
+            with patch.object(self.m,'read_bytes') as read,self.assertRaises(ValueError):
+                self.m.probe_binding(target=bad)
+            read.assert_not_called()
+
+    def test_setting_binding_is_exact_private_and_double_read(self):
+        target='amdv_update_setting'
+        raw=b'amdv_update_setting\namdv_update_setting.isra.0\nprivate_name\n'
+        try:result=self.m.probe_binding_summary(raw,target=target)
+        except ValueError:self.fail('exact setting metadata target rejected')
+        self.assertEqual(result['symbol'],target);self.assertEqual(result['exact_matches'],1)
+        self.assertEqual(result['variants'],1);self.assertNotIn('private_name',json.dumps(result))
+        with patch.object(self.m,'read_bytes',return_value=raw) as read, \
+             patch.object(self.m,'emit') as emit,patch.object(self.m,'optional'),patch('resource.setrlimit'):
+            self.m.probe_binding(target=target)
+            self.assertEqual(read.call_count,2)
+            self.assertEqual(emit.call_args.kwargs['symbol'],target)
+        for bad in ('amdolby_vision_proc','amdv_process','amdv_update_setting+0'):
+            with patch.object(self.m,'read_bytes') as read,self.assertRaises(ValueError):
+                self.m.probe_binding(target=bad)
+            read.assert_not_called()
+
+    def test_control_wrapper_binding_is_exact_private_and_double_read(self):
+        target='amdv_control_path'
+        raw=b'amdv_control_path\namdv_control_path.isra.0\nprivate_name\n'
+        try:result=self.m.probe_binding_summary(raw,target=target)
+        except ValueError:self.fail('exact control-wrapper metadata target rejected')
+        self.assertEqual(result['symbol'],target);self.assertEqual(result['exact_matches'],1)
+        self.assertEqual(result['variants'],1);self.assertNotIn('private_name',json.dumps(result))
+        with patch.object(self.m,'read_bytes',return_value=raw) as read, \
+             patch.object(self.m,'emit') as emit,patch.object(self.m,'optional'),patch('resource.setrlimit'):
+            self.m.probe_binding(target=target)
+            self.assertEqual(read.call_count,2)
+            self.assertEqual(emit.call_args.kwargs['symbol'],target)
+        for bad in ('amdolby_vision_proc','amdv_process','amdv_control_path+0'):
+            with patch.object(self.m,'read_bytes') as read,self.assertRaises(ValueError):
+                self.m.probe_binding(target=bad)
+            read.assert_not_called()
+
+    def test_accepted_result_binding_is_exact_private_and_double_read(self):
+        target = 'update_stb_core_setting_flag'
+        raw = (target + '\n' + target + '.isra.0\nprivate_name\n').encode()
+        try:
+            result = self.m.probe_binding_summary(raw, target=target)
+        except ValueError:
+            self.fail('exact accepted-result metadata target rejected')
+        self.assertEqual(result['exact_matches'], 1); self.assertEqual(result['variants'], 1)
+        self.assertIsNone(result['module']); self.assertNotIn('private_name', json.dumps(result))
+        with patch.object(self.m, 'read_bytes', return_value=raw) as read, \
+             patch.object(self.m, 'emit') as emit, patch.object(self.m, 'optional'), patch('resource.setrlimit'):
+            self.m.probe_binding(target=target)
+            self.assertEqual(read.call_count, 2)
+            self.assertEqual(emit.call_args.kwargs['symbol'], target)
+        for bad in (target+'+0', target+'.isra.0', 'multi_control_path', 'dump_m_setting'):
+            with patch.object(self.m, 'read_bytes') as read, self.assertRaises(ValueError):
+                self.m.probe_binding(target=bad)
+            read.assert_not_called()
 
     def test_bounded_regular_read(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -82,12 +164,15 @@ class IdentityTests(unittest.TestCase):
             '/proc/modules': b'dovi_gen_5_15_2026 585728 12 - Live 0xabcdef (OE)\n',
         }
 
-    def run_fixture(self, values, *, drift=False, trace_descriptors=False, trace_readiness=False):
+    def run_fixture(self, values, *, drift=False, trace_descriptors=False, trace_readiness=False,
+                    perf_support=False, atomic_support=False, active_path=False, timing_mask=False, probe_binding=False, kodi_discovery=False, display_status=False, media_location=False, media_stat=False, player_state=False, kodi_dialog=False, kodi_signal=False, kodi_launch=False, kodi_config=False):
         calls = []
+        self.read_caps = []
         boot_reads = 0
         def read(path, cap):
             nonlocal boot_reads
             calls.append(path)
+            self.read_caps.append((path, cap))
             if path == self.m.BOOT:
                 boot_reads += 1
                 if drift and boot_reads == 2:
@@ -104,9 +189,318 @@ class IdentityTests(unittest.TestCase):
                  release='5.15.196', machine='aarch64', version='fixture')), \
              patch.object(self.m.os, 'getuid', return_value=0), \
              patch.object(self.m.signal, 'alarm'), contextlib.redirect_stdout(output):
-            mode = 'trace-readiness' if trace_readiness else 'trace-descriptors' if trace_descriptors else 'identity'
+            mode = ('probe-binding' if probe_binding else 'timing-mask' if timing_mask else 'kodi-config' if kodi_config else 'kodi-launch' if kodi_launch else 'kodi-signal' if kodi_signal else 'kodi-dialog' if kodi_dialog else 'player-state' if player_state else 'media-stat' if media_stat else 'media-location' if media_location else 'display-status' if display_status else 'kodi-discovery' if kodi_discovery else 'active-path' if active_path else 'atomic-support' if atomic_support else 'perf-support' if perf_support else 'trace-readiness' if trace_readiness
+                    else 'trace-descriptors' if trace_descriptors else 'identity')
             status = self.m.main(mode=mode)
         return status, [json.loads(line) for line in output.getvalue().splitlines()], calls
+
+    def test_probe_binding_filtered_candidate_only(self):
+        self.assertTrue(hasattr(self.m, 'probe_binding_summary'), 'binding filter missing')
+        raw = b'private_name\nffff123456789abc\nvsync_rdma_process [amlogic_media]\n'
+        result = self.m.probe_binding_summary(raw)
+        self.assertEqual(result, dict(symbol='vsync_rdma_process', exact_matches=1,
+            module='amlogic_media', variants=0, listing_bytes=len(raw), scope='ftrace_available_only'))
+        self.assertNotIn('private_name', json.dumps(result)); self.assertNotIn('ffff', json.dumps(result))
+        for raw, exact, variants in ((b'', 0, 0), (b'vsync_rdma_process\n', 1, 0),
+                (b'vsync_rdma_process\nvsync_rdma_process [other]\n', 2, 0),
+                (b'vsync_rdma_process.constprop.0 [private_module]\n', 0, 1)):
+            result = self.m.probe_binding_summary(raw)
+            self.assertEqual((result['exact_matches'], result['variants']), (exact, variants))
+            self.assertIsNone(result['module'])
+            self.assertNotIn('private_module', json.dumps(result))
+
+    def test_probe_binding_malformed_input_is_private(self):
+        self.assertTrue(hasattr(self.m, 'probe_binding_summary'), 'binding filter missing')
+        for raw in (b'vsync_rdma_process', b'vsync_rdma_process [private/secret]\n',
+                    b'vsync_rdma_process +private\n', b'vsync_rdma_process+0x123\n',
+                    b'vsync_rdma_process\t[private]\n', b'private\x00\n', b'private\xff\n',
+                    b'private\r\n', b'x' * (2 * 1024 * 1024 + 1), b'x\n' * 100001):
+            with self.subTest(size=len(raw)), self.assertRaises(ValueError) as error:
+                self.m.probe_binding_summary(raw)
+            self.assertNotIn('private', str(error.exception)); self.assertNotIn('0x123', str(error.exception))
+
+    def test_config_binding_reader_and_early_selector_refusal(self):
+        self.assertIn('target',inspect.signature(self.m.probe_binding).parameters)
+        with patch.object(self.m,'read_bytes',return_value=b'vsync_rdma_process\nvsync_rdma_config\nprivate_name\n') as read, \
+             patch.object(self.m,'optional') as optional,patch.object(self.m,'emit') as emit,patch('resource.setrlimit'):
+            self.m.probe_binding(target='vsync_rdma_config')
+            self.assertEqual(read.call_count,2)
+            self.assertEqual(read.call_args.args,('/sys/kernel/tracing/available_filter_functions',2097152))
+            self.assertEqual(optional.call_count,2)
+            self.assertEqual(emit.call_args.kwargs['symbol'],'vsync_rdma_config')
+            self.assertEqual(emit.call_args.kwargs['exact_matches'],1)
+            self.assertNotIn('private_name',str(emit.call_args))
+        with patch.object(self.m,'read_bytes') as read,patch.object(self.m,'optional') as optional,patch('resource.setrlimit') as limit:
+            with self.assertRaises(ValueError):self.m.probe_binding(target='PRIVATE_SENTINEL')
+            read.assert_not_called();optional.assert_not_called();limit.assert_not_called()
+
+    def test_probe_binding_exact_scope_and_continuity(self):
+        self.assertIn('--probe-binding', SOURCE.read_text(), 'binding mode missing')
+        values = self.fixture(); path = '/sys/kernel/tracing/available_filter_functions'
+        extra = {'/sys/devices/kprobe/type': b'6\n', '/sys/devices/kprobe/format/retprobe': b'config:0\n',
+                 path: b'vsync_rdma_process [amlogic_media]\nprivate_name\n'}
+        values.update(extra)
+        status, rows, calls = self.run_fixture(values, probe_binding=True)
+        self.assertEqual(status, 0); self.assertEqual(set(calls), set(values))
+        self.assertEqual(calls.count(path), 2)
+        self.assertEqual([cap for name, cap in self.read_caps if name == path], [2097152, 2097152])
+        endpoints = [row for row in rows if row['kind'] == 'endpoint']
+        self.assertEqual([r['path'] for r in endpoints], list(extra)[:2])
+        summary = next(r for r in rows if r['kind'] == 'probe_binding')
+        self.assertEqual(summary['exact_matches'], 1); self.assertTrue(summary['same_listing_bytes'])
+        self.assertNotIn('private_name', json.dumps(rows)); self.assertTrue(rows[-1]['same_boot'])
+
+    def test_probe_binding_listing_drift_fails(self):
+        self.assertIn('--probe-binding', SOURCE.read_text(), 'binding mode missing')
+        path = '/sys/kernel/tracing/available_filter_functions'; values = self.fixture()
+        values[path] = b'vsync_rdma_process\n'
+        original = getattr(self.m, 'probe_binding_summary'); touched = False
+        def parse(raw, **kwargs):
+            nonlocal touched
+            result = original(raw, **kwargs)
+            if not touched: values[path] = b'vsync_rdma_process [other]\n'; touched = True
+            return result
+        with patch.object(self.m, 'probe_binding_summary', side_effect=parse):
+            status, rows, calls = self.run_fixture(values, probe_binding=True)
+        self.assertEqual(status, 1); self.assertFalse(any(r['kind'] == 'probe_binding' for r in rows))
+        self.assertTrue(rows[-1]['same_identity'])
+
+    def test_probe_binding_core_limit_failure_blocks_optional_reads(self):
+        self.assertIn('--probe-binding', SOURCE.read_text(), 'binding mode missing')
+        with patch('resource.setrlimit', side_effect=OSError('limit refused')):
+            status, rows, calls = self.run_fixture(self.fixture(), probe_binding=True)
+        self.assertEqual(status, 1)
+        self.assertFalse(any('/kprobe/' in p or 'available_filter_functions' in p for p in calls))
+        self.assertTrue(rows[-1]['same_identity'])
+
+    def test_probe_binding_unavailable_and_identity_gate(self):
+        self.assertIn('--probe-binding', SOURCE.read_text(), 'binding mode missing')
+        path = '/sys/kernel/tracing/available_filter_functions'
+        for error, expected in ((FileNotFoundError(), 'absent'), (PermissionError(), 'unavailable'),
+                                (self.m.UnsafePath('private'), 'unsafe')):
+            values = self.fixture(); values[path] = error
+            status, rows, calls = self.run_fixture(values, probe_binding=True)
+            self.assertEqual(status, 0)
+            summary = next(r for r in rows if r['kind'] == 'probe_binding')
+            self.assertEqual(summary['status'], expected); self.assertNotIn('private', json.dumps(rows))
+        values = self.fixture(); values['/etc/os-release'] = b'BUILD_ID=wrong\n'
+        status, rows, calls = self.run_fixture(values, probe_binding=True)
+        self.assertEqual(status, 1)
+        self.assertFalse(any('/kprobe/' in p or 'available_filter_functions' in p for p in calls))
+        status, rows, calls = self.run_fixture(self.fixture(), probe_binding=True, drift=True)
+        self.assertEqual(status, 1); self.assertFalse(rows[-1]['same_boot'])
+
+    def test_kodi_config_identity_gate_and_isolated_scope(self):
+        self.assertIn('--kodi-config', SOURCE.read_text(), 'configuration mode missing')
+        package = ModuleType('tools'); package.__path__ = []; calls = []
+        helper = SimpleNamespace(discover=lambda: calls.append(True))
+        with patch.dict(sys.modules, {'tools': package, 'tools.device_kodi_config': helper}):
+            data = self.fixture()
+            status, rows, reads = self.run_fixture(data, kodi_config=True)
+            self.assertEqual(status, 0); self.assertEqual(calls, [True])
+            self.assertEqual(set(reads), set(data))
+            data['/etc/os-release'] = b'BUILD_ID=wrong\n'
+            status, rows, reads = self.run_fixture(data, kodi_config=True)
+            self.assertEqual(status, 1); self.assertEqual(calls, [True])
+            status, rows, reads = self.run_fixture(self.fixture(), kodi_config=True, drift=True)
+            self.assertEqual(status, 1); self.assertFalse(rows[-1]['same_boot'])
+
+    def test_kodi_launch_identity_gate_and_isolated_scope(self):
+        self.assertIn('--kodi-launch', SOURCE.read_text(), 'launch mode missing')
+        package = ModuleType('tools'); package.__path__ = []; calls = []
+        helper = SimpleNamespace(process_signals=lambda **kw: calls.append(kw) or dict(status='unavailable'))
+        with patch.dict(sys.modules, {'tools': package, 'tools.device_kodi': helper}):
+            data = self.fixture()
+            status, rows, reads = self.run_fixture(data, kodi_launch=True)
+            self.assertEqual(status, 0); self.assertEqual(calls, [{'launch_paths': True}])
+            self.assertEqual(set(reads), set(data))
+            self.assertEqual(next(r for r in rows if r['kind'] == 'kodi_launch')['status'], 'unavailable')
+            data['/etc/os-release'] = b'BUILD_ID=wrong\n'
+            status, rows, reads = self.run_fixture(data, kodi_launch=True)
+            self.assertEqual(status, 1); self.assertEqual(len(calls), 1)
+            status, rows, reads = self.run_fixture(self.fixture(), kodi_launch=True, drift=True)
+            self.assertEqual(status, 1); self.assertFalse(rows[-1]['same_boot'])
+
+    def test_kodi_signal_identity_gate(self):
+        self.assertIn('--kodi-signal', SOURCE.read_text(), 'signal mode missing')
+        package = ModuleType('tools'); package.__path__ = []; calls = []
+        helper = SimpleNamespace(process_signals=lambda: calls.append(True) or dict(status='unavailable'))
+        with patch.dict(sys.modules, {'tools': package, 'tools.device_kodi': helper}):
+            data = self.fixture()
+            status, rows, reads = self.run_fixture(data, kodi_signal=True)
+            self.assertEqual(status, 0); self.assertEqual(calls, [True])
+            self.assertEqual(set(reads), set(data))
+            self.assertEqual(next(r for r in rows if r['kind'] == 'kodi_signal')['status'], 'unavailable')
+            data['/etc/os-release'] = b'BUILD_ID=wrong\n'
+            status, rows, reads = self.run_fixture(data, kodi_signal=True)
+            self.assertEqual(status, 1); self.assertEqual(calls, [True])
+
+    def test_kodi_dialog_identity_gate(self):
+        self.assertIn('--kodi-dialog', SOURCE.read_text(), 'dialog mode missing')
+        package = ModuleType('tools'); package.__path__ = []; calls = []
+        with patch.dict(sys.modules, {'tools': package,
+                        'tools.device_kodi': SimpleNamespace(discover_dialog=lambda: calls.append(True))}):
+            data = self.fixture()
+            status, rows, reads = self.run_fixture(data, kodi_dialog=True)
+            self.assertEqual(status, 0); self.assertEqual(calls, [True])
+            self.assertEqual(set(reads), set(data))
+            data['/etc/os-release'] = b'BUILD_ID=wrong\n'
+            status, rows, reads = self.run_fixture(data, kodi_dialog=True)
+            self.assertEqual(status, 1); self.assertEqual(calls, [True])
+
+    def test_player_state_identity_gate_and_scope(self):
+        self.assertIn('--player-state', SOURCE.read_text(), 'player state mode missing')
+        package = ModuleType('tools'); package.__path__ = []; calls = []
+        with patch.dict(sys.modules, {'tools': package,
+                        'tools.device_kodi': SimpleNamespace(discover=lambda **kw: calls.append(kw))}):
+            data = self.fixture()
+            status, rows, reads = self.run_fixture(data, player_state=True)
+            self.assertEqual(status, 0)
+            self.assertEqual(calls, [{'player_state': True}])
+            self.assertEqual(set(reads), set(data))
+            data['/etc/os-release'] = b'BUILD_ID=wrong\n'
+            status, rows, reads = self.run_fixture(data, player_state=True)
+            self.assertEqual(status, 1)
+            self.assertEqual(len(calls), 1)
+
+    def test_media_stat_identity_gate(self):
+        self.assertIn('--media-stat', SOURCE.read_text(), 'media stat mode missing')
+        package=ModuleType('tools');package.__path__=[];calls=[]
+        with patch.dict(sys.modules,{'tools':package,'tools.device_media':SimpleNamespace(discover_stat=lambda:calls.append(True))}):
+            data=self.fixture()
+            status,rows,reads=self.run_fixture(data,media_stat=True)
+            self.assertEqual(status,0);self.assertEqual(calls,[True]);self.assertEqual(set(reads),set(data))
+            data['/etc/os-release']=b'BUILD_ID=wrong\n'
+            status,rows,reads=self.run_fixture(data,media_stat=True)
+            self.assertEqual(status,1);self.assertEqual(calls,[True])
+
+    def test_media_location_identity_gate_and_scope(self):
+        self.assertIn('--media-location', SOURCE.read_text(), 'media mode missing')
+        package=ModuleType('tools');package.__path__=[];calls=[]
+        with patch.dict(sys.modules,{'tools':package,'tools.device_media':SimpleNamespace(discover=lambda:calls.append(True))}):
+            data=self.fixture()
+            status,rows,reads=self.run_fixture(data,media_location=True)
+            self.assertEqual(status,0);self.assertEqual(calls,[True]);self.assertEqual(set(reads),set(data))
+            data['/etc/os-release']=b'BUILD_ID=wrong\n'
+            status,rows,reads=self.run_fixture(data,media_location=True)
+            self.assertEqual(status,1);self.assertEqual(calls,[True])
+
+    def test_display_status_exact_cached_hpd_scope(self):
+        self.assertIn('--display-status', SOURCE.read_text(), 'display mode missing')
+        package=ModuleType('tools');package.__path__=[];calls=[]
+        path='/sys/devices/virtual/amhdmitx/amhdmitx0/hpd_state'
+        data=self.fixture();data[path]=b'1\n'
+        with patch.dict(sys.modules,{'tools':package,'tools.device_kodi':SimpleNamespace(discover=lambda **kw:calls.append(kw))}):
+            status,rows,reads=self.run_fixture(data,display_status=True)
+            self.assertEqual(status,0);self.assertEqual(calls,[{'display_status':True}])
+            self.assertEqual(set(reads),set(data))
+            self.assertEqual([r['path'] for r in rows if r['kind']=='endpoint'],[path])
+            data['/etc/os-release']=b'BUILD_ID=wrong\n'
+            status,rows,reads=self.run_fixture(data,display_status=True)
+            self.assertEqual(status,1);self.assertEqual(len(calls),1)
+
+    def test_kodi_discovery_identity_gate_and_isolated_scope(self):
+        self.assertIn('--kodi-discovery', SOURCE.read_text(), 'Kodi discovery mode missing')
+        package = ModuleType('tools')
+        package.__path__ = []
+        calls = []
+        def discover():
+            calls.append('discover')
+            self.m.emit('kodi_rpc', status='fixture')
+        with patch.dict(sys.modules, {'tools': package, 'tools.device_kodi': SimpleNamespace(discover=discover)}):
+            status, rows, reads = self.run_fixture(self.fixture(), kodi_discovery=True)
+            self.assertEqual(status, 0)
+            self.assertEqual(calls, ['discover'])
+            self.assertEqual(set(reads), set(self.fixture()))
+            bad = self.fixture()
+            bad['/etc/os-release'] = b'BUILD_ID=wrong\n'
+            status, rows, reads = self.run_fixture(bad, kodi_discovery=True)
+            self.assertEqual(status, 1)
+            self.assertEqual(calls, ['discover'])
+
+    def test_timing_mask_exact_scalar_scope(self):
+        self.assertIn('--timing-mask', SOURCE.read_text(), 'timing-mask mode missing')
+        path = '/sys/class/video/performance_debug'
+        values = self.fixture(); values[path] = b'performance_debug: 0\n'
+        status, rows, calls = self.run_fixture(values, timing_mask=True)
+        self.assertEqual(status, 0)
+        endpoints = [r for r in rows if r['kind'] == 'endpoint']
+        self.assertEqual(len(endpoints), 1)
+        self.assertEqual(endpoints[0]['path'], path)
+        self.assertEqual(endpoints[0]['value'], 'performance_debug: 0')
+        self.assertEqual(endpoints[0]['operation'], 'read')
+        self.assertEqual(set(calls), set(values))
+        self.assertEqual([(p, cap) for p, cap in self.read_caps if p == path], [(path, 4096)])
+
+    def test_timing_mask_identity_and_boot_gates(self):
+        self.assertIn('--timing-mask', SOURCE.read_text(), 'timing-mask mode missing')
+        values = self.fixture(); values['/etc/os-release'] = b'BUILD_ID=wrong\n'
+        status, rows, calls = self.run_fixture(values, timing_mask=True)
+        self.assertEqual(status, 1)
+        self.assertNotIn('/sys/class/video/performance_debug', calls)
+        status, rows, calls = self.run_fixture(self.fixture(), timing_mask=True, drift=True)
+        self.assertEqual(status, 1); self.assertFalse(rows[-1]['same_boot'])
+
+    def test_timing_mask_failure_classification_and_cap(self):
+        self.assertIn('--timing-mask', SOURCE.read_text(), 'timing-mask mode missing')
+        path = '/sys/class/video/performance_debug'
+        for error, expected in ((FileNotFoundError(), 'absent'),
+                                (PermissionError(), 'unavailable'),
+                                (self.m.UnsafePath('symlink refused'), 'unsafe')):
+            values = self.fixture(); values[path] = error
+            status, rows, calls = self.run_fixture(values, timing_mask=True)
+            self.assertEqual(status, 0)
+            self.assertEqual(next(r['status'] for r in rows if r['kind'] == 'endpoint'), expected)
+            self.assertTrue(rows[-1]['same_identity'])
+        values[path] = ValueError('input cap exceeded')
+        status, rows, calls = self.run_fixture(values, timing_mask=True)
+        self.assertEqual(status, 1); self.assertEqual(rows[-1]['kind'], 'end')
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            local = Path(tmp).resolve() / 'scalar'; local.write_bytes(b'x' * 4097)
+            with self.assertRaises(ValueError): self.m.optional(str(local), cap=4096)
+
+    def test_active_path_exact_scalar_scope(self):
+        self.assertIn('--active-path', SOURCE.read_text(), 'active-path mode missing')
+        values = self.fixture()
+        paths = ['/sys/class/amdolby_vision/dv_video_on',
+                 '/sys/class/video/video_layer1_state', '/sys/class/video/disable_video',
+                 '/sys/class/video/video_global_output', '/sys/class/rdma/enable']
+        values.update({path: b'1\n' for path in paths})
+        status, rows, calls = self.run_fixture(values, active_path=True)
+        self.assertEqual(status, 0)
+        endpoints = [row for row in rows if row['kind'] == 'endpoint']
+        self.assertEqual([row['path'] for row in endpoints], paths)
+        self.assertTrue(all(row['status'] == 'observed' and row['value'] == '1' for row in endpoints))
+        self.assertEqual(set(calls) - set(self.fixture()), set(paths))
+        self.assertEqual(len(endpoints), 5)
+        self.assertEqual([(path, cap) for path, cap in self.read_caps if path in paths],
+                         [(path, 4096) for path in paths])
+
+    def test_active_path_failure_classification_and_cap(self):
+        self.assertIn('--active-path', SOURCE.read_text(), 'active-path mode missing')
+        values = self.fixture()
+        values['/sys/class/amdolby_vision/dv_video_on'] = PermissionError('denied')
+        values['/sys/class/video/video_layer1_state'] = self.m.UnsafePath('symlink refused')
+        status, rows, calls = self.run_fixture(values, active_path=True)
+        self.assertEqual(status, 0)
+        self.assertEqual([r['status'] for r in rows if r['kind'] == 'endpoint'],
+                         ['unavailable', 'unsafe', 'absent', 'absent', 'absent'])
+        values['/sys/class/amdolby_vision/dv_video_on'] = ValueError('input cap exceeded')
+        status, rows, calls = self.run_fixture(values, active_path=True)
+        self.assertEqual(status, 1)
+        self.assertNotIn('/sys/class/rdma/enable', calls)
+        self.assertEqual(rows[-1]['kind'], 'end')
+
+    def test_active_path_identity_admission_and_boot_drift(self):
+        self.assertIn('--active-path', SOURCE.read_text(), 'active-path mode missing')
+        values = self.fixture()
+        values['/etc/os-release'] = b'BUILD_ID=wrong\n'
+        status, rows, calls = self.run_fixture(values, active_path=True)
+        self.assertEqual(status, 1)
+        self.assertFalse(any(path.startswith('/sys/class/') for path in calls))
+        status, rows, calls = self.run_fixture(self.fixture(), active_path=True, drift=True)
+        self.assertEqual(status, 1)
+        self.assertFalse(rows[-1]['same_boot'])
 
     def test_optional_failures_preserve_end_identity(self):
         values = self.fixture()
@@ -233,6 +627,91 @@ class IdentityTests(unittest.TestCase):
         status, rows, calls = self.run_fixture(values, trace_readiness=True)
         self.assertEqual(status, 1)
         self.assertFalse(any(p.startswith(root) for p in calls))
+
+    def test_perf_support_scope_and_no_native_call(self):
+        self.assertIn('--perf-support', SOURCE.read_text(), 'perf support mode missing')
+        import ctypes
+        from unittest.mock import Mock
+        library = Mock()
+        values = self.fixture()
+        extra = {'/sys/devices/system/cpu/online': b'0-5\n',
+                 '/sys/devices/system/cpu/possible': b'0-5\n',
+                 '/sys/devices/tracepoint/type': b'2\n',
+                 '/proc/sys/kernel/perf_event_paranoid': b'2\n'}
+        values.update(extra)
+        with patch.object(ctypes, 'CDLL', return_value=library):
+            status, rows, calls = self.run_fixture(values, perf_support=True)
+        self.assertEqual(status, 0)
+        endpoints = [r for r in rows if r['kind'] == 'endpoint']
+        self.assertEqual(len(endpoints), 14)
+        self.assertTrue(set(extra) <= {r['path'] for r in endpoints})
+        self.assertEqual({p for p in calls if not p.startswith('/sys/kernel/tracing/')}, set(values))
+        support = next(r for r in rows if r['kind'] == 'perf_support')
+        self.assertEqual(support['status'], 'available')
+        self.assertEqual(support['pointer_bytes'], ctypes.sizeof(ctypes.c_void_p))
+        self.assertEqual(support['long_bytes'], ctypes.sizeof(ctypes.c_long))
+        self.assertFalse(library.mock_calls, 'native functions must not be called')
+        self.assertTrue(rows[-1]['same_identity'] and rows[-1]['same_boot'])
+
+    def test_perf_support_unavailable_still_checks_identity(self):
+        self.assertIn('--perf-support', SOURCE.read_text(), 'perf support mode missing')
+        import ctypes
+        for error in (OSError('FFI missing'), AttributeError('syscall missing'), ImportError('missing')):
+            with self.subTest(error=error), patch.object(ctypes, 'CDLL', side_effect=error):
+                status, rows, _ = self.run_fixture(self.fixture(), perf_support=True)
+                self.assertEqual(status, 0)
+                self.assertEqual(next(r for r in rows if r['kind'] == 'perf_support')['status'], 'unavailable')
+                self.assertTrue(rows[-1]['same_identity'])
+
+    def test_perf_support_bad_identity_prevents_library_resolution(self):
+        self.assertIn('--perf-support', SOURCE.read_text(), 'perf support mode missing')
+        import ctypes
+        values = self.fixture()
+        values['/etc/os-release'] = b'BUILD_ID=wrong\n'
+        with patch.object(ctypes, 'CDLL') as load:
+            status, rows, calls = self.run_fixture(values, perf_support=True)
+            self.assertEqual(status, 1)
+            load.assert_not_called()
+        self.assertFalse(any(p.startswith('/sys/devices/') for p in calls))
+        self.assertEqual(rows[-1]['kind'], 'end')
+
+    def test_atomic_library_metadata_never_reads_binary(self):
+        self.assertTrue(hasattr(self.m, 'atomic_library'), 'atomic library metadata missing')
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp).resolve()
+            target=root/'libatomic.so.1.2.0'; target.write_bytes(b'not executed')
+            link=root/'libatomic.so.1';link.symlink_to(target.name)
+            with patch.object(self.m,'open_path',side_effect=lambda *a,**k:os.open(root,os.O_RDONLY|os.O_DIRECTORY)), \
+                 patch.object(self.m,'read_bytes') as read, contextlib.redirect_stdout(io.StringIO()) as out:
+                self.m.atomic_library()
+                read.assert_not_called()
+            row=json.loads(out.getvalue())
+            self.assertEqual(row['status'],'observed')
+            self.assertEqual(row['path'],'/usr/lib/libatomic.so.1.2.0')
+            self.assertEqual(row['size'],len(b'not executed'))
+
+    def test_atomic_library_missing_and_unsafe_targets(self):
+        self.assertTrue(hasattr(self.m, 'atomic_library'), 'atomic library metadata missing')
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp).resolve();link=root/'libatomic.so.1'
+            for target in (None,'../../outside','/usr/lib/libatomic.so.1.2.0','libatomic.so.1.2.0'):
+                if link.is_symlink():link.unlink()
+                if target:link.symlink_to(target)
+                if target=='libatomic.so.1.2.0':(root/target).symlink_to('elsewhere')
+                with patch.object(self.m,'open_path',side_effect=lambda *a,**k:os.open(root,os.O_RDONLY|os.O_DIRECTORY)), \
+                     contextlib.redirect_stdout(io.StringIO()) as out:
+                    self.m.atomic_library()
+                self.assertEqual(json.loads(out.getvalue())['status'],'absent' if target is None else 'unsafe')
+
+    def test_atomic_mode_gates_metadata_on_identity(self):
+        self.assertIn('--atomic-support',SOURCE.read_text(),'atomic support mode missing')
+        with patch.object(self.m,'atomic_library') as library:
+            status,rows,_=self.run_fixture(self.fixture(),atomic_support=True)
+            self.assertEqual(status,0); library.assert_called_once()
+        values=self.fixture(); values['/etc/os-release']=b'BUILD_ID=wrong\n'
+        with patch.object(self.m,'atomic_library') as library:
+            status,rows,_=self.run_fixture(values,atomic_support=True)
+            self.assertEqual(status,1);library.assert_not_called()
 
     def test_unknown_mode_refused_before_device_reads(self):
         self.assertIn('mode', inspect.signature(self.m.main).parameters)

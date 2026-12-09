@@ -18,6 +18,36 @@ planning restrictions are superseded within this scope. Consumed earlier grants
 remain consumed; this clarification supplies new bounded authority. No repeated
 permission question is needed for work demonstrably inside these boundaries.
 
+## Standing campaign update — 2026-10-22
+
+Approved decision `dovi-ko-reverse-eng-ozk` supersedes the earlier campaign-wide
+method/count limits for c54 and directly related research. It permits autonomous
+offline or isolated-VM artifact investigation, read-only checks, and reversible
+mutations/probes assessed as low-risk for device recovery. Playback has no
+campaign-wide duration or count quota; individual operations retain justified
+technical bounds. Routine analysis, tests, review, fixes and reporting need no
+new scope prompt. Reserve one exclusive-control window when genuinely needed.
+
+Ordinary disclosed playback history/resume/playlist/UI effects remain accepted.
+Higher or unknown recovery risk, unexplained failures, uncertain recovery or
+failed safety checks stop the affected live path. Process reaping and FD closure
+are not proof of kernel restoration. Consumed seals cannot be replayed, and this
+record does not authorize safety-control bypass, unrelated host cleanup,
+Pi/OS/toolchain changes, unrestricted downloads/disclosure or improvised recovery.
+The earlier tables below retain their evidence/safety obligations where consistent
+with this update; expanded *offline investigation of existing authorized artifacts*
+no longer needs another function-by-function approval.
+
+The [control-wrapper presence trial](dv-control-path-presence-observation.md)
+stopped after its first validated capture; native/post seals are consumed and
+controls released. This experiment's terminal result does not exhaust the standing
+campaign or permit replay. Zero/outside-only presence results would also stop the
+trial as inconclusive, not prove absence. Kernel cleanup and D1–D3 remain unverified.
+The later [host accepted-result trial](host-accepted-result-observation.md) likewise
+stopped on its first validated capture after exact native/post review and fresh
+exclusive timing. Both seals are consumed and controls released. Its24 contained
+helper entries do not authorize replay or certify changed settings/kernel cleanup.
+
 ## Allowed work and retained gates
 
 | Class | Proceed within clarified scope | Limits |
@@ -110,7 +140,47 @@ B subsequently completed [three preflighted metadata-only discovery passes](disp
 with matching start/end identity and no tracing/playback change. Stock trace descriptors
 identify five video-event candidates, not physical coverage. Readiness found unexpanded
 global buffers: reviewed tracefs event-enable paths would change global state without
-established runtime restoration. No private instance or activation attempted. Next:
-source-only assessment of alternative stock collectors or exact effects requiring
-separate approval; no blanket impossibility claim. Physical proof remains unresolved.
-Existing clarified authority still applies.
+established runtime restoration. No private instance or activation attempted. A source-only perf assessment then led to a separate support pass and one preflighted
+count-only perf window:120 accepted encline counts on CPU0, six owned FDs closed,
+recorded controls/identity matched. A fifth metadata pass and separately preflighted
+[CPU0 raw-perf observation](perf-encline-observation.md) then exported120 sanitized
+samples/60 ENTER→AFTER pairs. Installed-helper gates and narrow mapping/FD cleanup
+passed; no tracefs write or playback change. A sixth pass read five reviewed software
+flags only; it excluded mutating `video_inuse` and unsafe formatter/indexing paths.
+Software flags do not establish player identity or authorize a start/stop operation.
+User subsequently selected a private media path and okayed existing Kodi interface/
+state discovery without starting anything. [Read-only Kodi discovery](kodi-control-discovery.md)
+confirmed JSON-RPC queries and no reported active players; sender was only statted.
+No media access, credential/settings reads or player controls were issued. Empty
+players does not establish complete original-state restoration. Next: selected-path/
+mount validation and exact short playback/stop/restoration preflight, not direct play.
+User then requested continued troubleshooting. A separate read-only display-status
+pass added cached HPD/Kodi flags and six whitelisted persisted CEC settings, with no
+wake/control/setting-write action. It found screensaver active, DPMS false, HPD1 and
+candidate ignore-standby/pause-deactivation policy, not actual TV power or causation.
+Playback preflight must include possible automatic CEC wake/source switching.
+These metadata milestones do not enlarge authority. Later selected-file metadata
+confirmed the private regular file, without reading content. Human decision`t07`
+separately accepts ordinary TV/UI, queue and history effects for one conditional
+stock Kodi trial targeting<=20s, without tracing. It excludes installs, explicit
+power commands, configuration/database edits, reboot/restart and a second attempt.
+Fresh state/exclusive control and reviewed stop/watchdog/test/preflight gates were
+required; no exact effects rollback or hard kernel deadline was promised.
+**t07 was consumed by the [2026-10-18 stock trial](kodi-playback-observation.md).**
+It reported owned progress, Stop/idle and Dolby/video flags0→1→0. No second trial or
+tracing permission followed from t07. Separate decision **h6q** authorized one conditional
+combined playback/CPU0 perf attempt, with ordinary Kodi effects and temporary perf
+shared-state effects, fresh gates, exact review and exclusive timing. That
+[combined trial](combined-playback-encline-observation.md) subsequently consumed h6q.
+It reported a validated prefix between active software-flag brackets and Stop/idle;
+no repeat, exact rollback, physical-gate clearance or guaranteed teardown follows.
+Readiness/window/dialog/SIGPIPE metadata sent no player controls or signals. A later
+normal disarmed rehearsal changed only its own new connection's notification mask,
+then closed/reaped it; no Open/Stop, media access or t07 consumption. A separately
+user-requested disarmed actual SSH-loss test later produced a post-parent-loss cleanup
+receipt. One owned tmpfs file was retained locally before verified exact removal;
+that disarmed test consumed or enlarged no playback authority. The later authorized
+normal-path trial does not remove late-Open/fault uncertainties or future fresh-entry gates. Existing Skin Shortcuts alert is not an instruction to install/upload or a source-proven
+prerequisite requiring dismissal. Idle after a timeout cannot certify cancellation
+of pending Open. Each action still needs its concrete preflight; physical proof
+remains unresolved. Existing clarified authority otherwise still applies.

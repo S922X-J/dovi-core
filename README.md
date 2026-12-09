@@ -192,7 +192,83 @@ recording flag1 and no enabled-event entries; availability is not physical cover
 Source review excludes unsafe RDMA counter reads and raw-pointer `vframe` tracing.
 Readiness pass rejects private-instance `encline` activation: stock enable paths
 would expand global buffers and set a flag with no established runtime restoration.
-Next is source-only assessment of alternatives. B remains open; no tracing activated.
+[Perf alternative](docs/perf-encline-assessment.md) led to a separately preflighted
+one-second count window:120 accepted encline counts on CPU0, zero on CPUs1–5;
+six owned FDs closed and recorded controls matched, including unexpanded buffers.
+A separately preflighted [CPU0 sampling window](docs/perf-encline-observation.md)
+then exported60 alternating ENTER-VSYNC→AFTER-RDMA pairs, with encoder-line values
+and43.1–109.3µs software timestamp gaps. Mapping/FD closed and recorded controls
+matched. No playback change or physical-completion proof; B remains open.
+A later [five-field snapshot](docs/display-stock-observability.md#sixth-metadata-pass-active-path-software-flags)
+reports Dolby video-core/primary-enabled flags0 and requested RDMA mask0x51—not
+player identity or applied mode. Subsequent [Kodi discovery](docs/kodi-control-discovery.md)
+confirms read-only JSON-RPC responses from Kodi22.0rc1 and no reported active players;
+`kodi-send` is present, not executed. Follow-up reports cached HPD1, screensaver active,
+DPMS inactive; persisted CEC candidate says ignore TV standby and pause on deactivation.
+[Selected-file metadata](docs/selected-media-validation.md) now confirms a10.67GB regular
+file on the existing NFS4.2 soft mount, without reading content in those passes.
+Ordinary Kodi effects received conditional approval for one short trial. Later status
+reads identify a Skin Shortcuts OK alert and ignored SIGPIPE; neither proves playback
+readiness. Normal disarmed rehearsal reaped its worker; a separate actual SSH-loss
+test produced a guardian lease-loss cleanup receipt after parent death, then removed
+that owned temporary file. No media opened. Later [path-environment comparisons](docs/kodi-path-environment.md)
+match stock path spellings, including the KODI_HOME trailing slash; these are not cached
+mappings. A further candidate-config snapshot finds no substitutions in two default
+files, one master-profile literal and no cleanup-name matches among eight temp names.
+The subsequently approved [one stock trial](docs/kodi-playback-observation.md) reported
+owned item/progress, Dolby/video flags0→1→0, Stop written20.026s after arming and
+post-Kodi idle; guardian reaped. UI and disable-state changes remained. **t07 is consumed.**
+A separately authorized [combined capture](docs/combined-playback-encline-observation.md)
+then recorded48 samples/24 pairs between active software-flag brackets: ENTER→AFTER
+median2.843ms, followed by Stop/idle and both workers reaped. **h6q is also consumed.**
+The [source map](docs/encline-interval-source-map.md) separates conditional frame,
+Dolby/render and RDMA stages; existing debug timestamps need validity checks.
+A later [read-only timing-mask check](docs/timing-mask-observation.md) found bit0 clear.
+The [stage-witness design](docs/stage-witness-design.md) narrows the first question to
+software timing, not iteration identity or DMA completion. [Lifecycle review](docs/probe-lifecycle-assessment.md)
+found global hook/cleanup effects and hidden miss counters; a single-entry marker
+split avoids the added return probe. Metadata now reports PMUtype6 and one exact
+ftrace candidate. Conditional entry-only approval is recorded; two-FD owner passed
+offline review/tests. Standalone integration and exact execution review then passed.
+The [EAD attempt](docs/entry-probe-attempt.md) stopped at its initial device-state
+gate; later metadata confirmed a changed boot UUID. A renewed WWL attempt used
+fresh bindings and passed that gate, but lost the failed watchdog report. An
+explicitly approved diagnostic retry retained a count-phase failure. The separately
+approved final slot identified **an entry counter of zero**; no usable
+samples. Owner reported FD/mapping closure, supervisor reported reaping, and
+postchecks found no named target hook with unchanged controls—not kernel-cleanup
+proof. A later read-only check found global probe intent enabled. Separately
+approved offline inspection now shows the packaged display path performs the
+wrapper's work inline and calls `vsync_rdma_config` directly, bypassing the chosen
+wrapper entry. Resident-byte identity and the live failure cause remain unproved.
+New approval08g then tested that boundary: [60 config-entry markers inside60
+anchor windows](docs/rdma-boundary-observation.md), with baseline flags indicating
+no active Dolby video. Reported FD/mapping cleanup and child reaping plus matching
+post metadata do not verify kernel cleanup. First useful capture stopped08g;
+all older grants remain consumed. Separate `kzc` playback/capture then observed
+[24 active config-entry windows](docs/active-rdma-boundary-observation.md): median
+ENTER→entry2.830ms and entry→AFTER21.792µs, not isolated function/Dolby durations.
+Playback was observed idle; timestamp-normalized offline postchecks match while
+reporting stock UI/disable-video changes. Kernel cleanup remains unverified.
+First useful capture also stopped `kzc`; no automatic continuation.
+The subsequent [dispatcher-entry trial](docs/dv-process-entry-observation.md)
+observed24 active windows: median ENTER→dispatcher entry0.387ms and
+entry→AFTER2.455ms. Most observed time lies after dispatcher entry, but is not
+isolated dispatcher duration. Playback returned idle and post metadata matched;
+UI changes and unverified kernel cleanup remain. This trial also stopped.
+A [settings-update entry trial](docs/dv-setting-entry-observation.md) then observed24
+windows: median ENTER→setting entry2.790ms and entry→AFTER45.958µs. These separate
+placements focus further source work on dispatcher processing, not a measured
+cross-trial function duration. Post metadata matched; kernel cleanup remains unverified.
+A subsequent [control-wrapper presence trial](docs/dv-control-path-presence-observation.md)
+observed `amdv_control_path` entry in each of24 usable windows. This is bounded
+wrapper presence, not vendor callback work or duration; zero/outside-only results
+would be inconclusive. Trial/postcheck consumed, controls released, D1–D3 unresolved.
+A later [host accepted-result witness](docs/host-accepted-result-observation.md)
+observed24 contained `update_stb_core_setting_flag` entries in24 usable windows.
+Legacy callers, SDR retry and zero/already-set flags limit interpretation: not
+unique callback success, changed settings or hardware completion. Trial/postcheck
+consumed; controls released; kernel cleanup and D1–D3 still unverified.
 [TV-led tunnel/transitions](docs/tv-led-tunnel-transition-contract.md) resolves
 internal YUV4448 versus RGB8 signaling, fractional-clock differences and packet/
 worker transition hazards. T1–T4 retain identity, bit-exact carrier, wire packets
