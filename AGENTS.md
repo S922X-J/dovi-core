@@ -2,58 +2,39 @@
 
 ## Purpose
 
-Investigate the Dolby Vision `dovi.ko` used with CoreELEC on Ugoos AM6+/AM6B+
-(S922X-J). Recover evidence-backed behavior before attempting C reconstruction.
-Do not promise compatibility with every Linux kernel or hardware platform.
+Reverse engineer the Dolby Vision `dovi.ko` module used with CoreELEC on the
+Ugoos AM6B+ (Amlogic S922X-J), recover clean-room C behavior for RPU/metadata
+processing and display control, and integrate Dolby Vision / FEL support on
+modern mainline Linux alongside `../linux-ugoos-am6b`.
 
-## Workflow
+## Engineering Workflow
 
-- Use Beads for persistent work and `.pi/plans/` for implementation plans.
-- Before code edits: `bd prime`, `bd ready`, then
-  `agnt work direct-start <id> --claim`.
-- State scope, affected interfaces, and verification before changing them.
-- Use relevant Pi skills for implementation, review, and verification.
-- Default to direct work; orchestration and separate worktrees are opt-in.
-- Commit only with authorization. After a verified task-owned commit, use
-  `agnt work direct-closeout <id> --outcome success --reason "..."`, then
-  `handoff_bead`. Leave work open when commit/closeout is not authorized.
-- Push, merges, deployment, branch/worktree deletion, history rewrite, hooks,
-  and Beads remote changes require explicit approval. Preserve unrelated data.
-- Dolt is canonical; `.beads/issues.jsonl` is an explicit portable export, not
-  remote synchronization or a history backup. Preserve audit records.
+- Prioritize concrete technical progress: disassembly/decompilation, clean-room C
+  reconstruction, focused test fixtures, and integration prototypes.
+- Keep documentation concise and factual. Do not generate tracking bureaucracy,
+  redundant plans, or repetitive legalistic disclaimers.
+- Separate directly observed behavior (disassembly, runtime readings, test
+  vectors) from hypotheses or inferred behavior.
+- Commit clean, focused changes locally as milestones are verified. Ask before
+  pushing to remotes or rewriting shared history.
 
-## Evidence and safety
+## Safety & Provenance
 
-- Keep firmware, modules, and extracted trees under ignored `artifacts/`.
-- Obtain approval before downloading binary artifacts. Do not load modules,
-  execute firmware, flash devices, or mount untrusted filesystems by default.
-- Record source URL, retrieval time, SHA-256, container/member path, and tool
-  versions for each acquired artifact. Separate observations from hypotheses.
-- Do not infer ELF architecture from a CoreELEC image filename.
-- Do not commit vendor binaries or assign them an open-source license.
+- Keep vendor binaries, firmware, and extracted archives under ignored
+  `artifacts/`. Never commit vendor binaries or apply an open-source license to
+  proprietary binaries.
+- Record source URL/origin and SHA-256 when adding new binary artifacts.
+- Hardware access to the AM6B+ is currently **SSH-only to running CoreELEC**
+  (no UART or physical SD swap). Read-only SSH inspection is fine; do not load
+  untested modules, modify boot files, flash partitions, or risk disrupting the
+  device without explicit approval.
 
-## Environment
+## Environment & Verification
 
-`flake.nix` pins tools; `uv.lock` pins Python dependencies. Use `direnv allow`
-after reviewing `.envrc`, then `uv sync --locked`. Optional shell snippets go
-in tracked `.envrc.d/` or ignored `.envrc.local.d/`.
-
-## Verification
+`flake.nix` pins Nix tools (Python 3.13, `uv`, `git`, `ripgrep`, `file`, LLVM
+inspection tools); `uv.lock` pins Python dependencies.
 
 ```sh
-bash -n .envrc
-nix flake check --no-build --all-systems
-nix develop --command uv sync --locked
-nix develop --command uv run --locked python -c 'import tomllib; tomllib.load(open("pyproject.toml", "rb"))'
 nix develop --command uv run --locked python -m unittest discover -s tests -v
 git diff --check
-git diff --cached --check
 ```
-
-Offline CRC-reader tests use synthetic fixtures. Add a focused test with each
-nontrivial analysis tool; kernel builds and hardware tests are separate gates.
-
-## Documentation
-
-Keep `README.md`, `CONTRIBUTING.md`, and `docs/firmware-sources.md` aligned with
-tools, evidence, and actual limits. Avoid treating forum reports as binary proof.
