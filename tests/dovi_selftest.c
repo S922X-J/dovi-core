@@ -346,6 +346,10 @@ static void test_profile5_mmr_and_ext_blocks(void)
 	assert(out.dm_reg1.active_bottom_right == (276u << 16));
 	assert(out.md_reg3.size == (uint32_t)((168u + 2u) / 4u + 1u));
 	assert(out.vsif_len == 31u);
+	/* PB4: [7:5]=src_dm_version(3), bit1=DV_signal(1), bit0=low_latency(0) -> 0x62 */
+	assert((out.vsif_buf[7] & 0x03u) == 0x02u);
+	assert((out.vsif_buf[7] >> 5) == 3u);
+	assert(out.vsif_buf[7] == ((3u << 5) | 0x02u));
 	assert(out.vsif_buf[13] == 0x01u && out.vsif_buf[16] == 0x04u);
 
 	/* Verify InfoFrame checksum = 0 mod 256 */
@@ -354,7 +358,21 @@ static void test_profile5_mmr_and_ext_blocks(void)
 		cksum += out.vsif_buf[i];
 	assert((cksum & 0xffu) == 0u);
 
+	/* Verify LLDV PB4: [7:5]=src_dm_version(3), bit1=DV_signal(1), bit0=low_latency(1) -> 0x63 */
+	in.dst_format = DOVI_FORMAT_DOVI_LL;
+	in.use_ll_flag = true;
+	assert(dovi_control_path(&in, &out) == 0);
+	assert(out.vsif_len == 31u);
+	assert((out.vsif_buf[7] & 0x03u) == 0x03u);
+	assert((out.vsif_buf[7] >> 5) == 3u);
+	assert(out.vsif_buf[7] == ((3u << 5) | 0x03u));
+	cksum = 0;
+	for (uint32_t i = 0; i < out.vsif_len; i++)
+		cksum += out.vsif_buf[i];
+	assert((cksum & 0xffu) == 0u);
+
 	/* Verify HDR10 output mode builds valid InfoFrame from L6 + tone-mapped LUT */
+	in.use_ll_flag = false;
 	in.dst_format = DOVI_FORMAT_HDR10;
 	assert(dovi_control_path(&in, &out) == 0);
 	assert(out.core3_op_mode == DOVI_CORE3_MODE_HDR10_RGB10);
@@ -396,15 +414,142 @@ static void test_pq_and_8bit_promotion(void)
 		cfg.nlq_coeff_int[c][0] = 0;
 		cfg.nlq_coeff[c][0] = 4096;
 	}
+	/* Negative EL slope on U channel (-1.0 in Q14 -> -0.25 = -4096 = 0x00fff000) */
+	cfg.nlq_coeff_int[1][0] = -1;
+	cfg.nlq_coeff[1][0] = 0;
+	/* Negative fractional EL slope on V channel (-1.75 in Q14 -> -0.4375 = -7168 = 0x00ffe400) */
+	cfg.nlq_coeff_int[2][0] = -2;
+	cfg.nlq_coeff[2][0] = 4096;
 	struct dovi_composer_reg_ipcore reg;
 	assert(dovi_pack_composer_regs(&cfg, 1920, 1080, &reg) == 0);
 	assert(reg.bit_depth == (10u | (10u << 4) | (12u << 8)));
 	assert(reg.bl_pivot[0] == (0u | (1023u << 10)));
 	assert(reg.el_nlq_offset_y == 512u);
 	assert(reg.el_coefficient_y[0] == 1024u);
+	assert(reg.el_coefficient_u[0] == 0x00fff000u);
+	assert(reg.el_coefficient_v[0] == 0x00ffe400u);
 	/* Ensure caller's cfg was not mutated */
 	assert(cfg.rpu_bl_bit_depth == 8);
 	assert(cfg.rpu_el_bit_depth == 8);
+
+	/* Chroma num_pivots[1..2] must be capped to 5 (4 hardware pieces) */
+	cfg.rpu_bl_bit_depth = 10;
+	cfg.rpu_el_bit_depth = 10;
+	cfg.num_pivots[0] = 9;
+	cfg.num_pivots[1] = 8;
+	cfg.num_pivots[2] = 7;
+	assert(dovi_pack_composer_regs(&cfg, 1920, 1080, &reg) == 0);
+	assert(reg.bl_num_pivots_y == 9u);
+	assert(reg.bl_num_pivots_u == 5u);
+	assert(reg.bl_num_pivots_v == 5u);
+}
+
+static void test_ctrl_edge_cases(void)
+{
+	/* 1. signal_bit_depth=31 clamp safety (must not underflow 16-src_bits or yield r_span=0) */
+	struct dovi_rpu_parsed parsed;
+	memset(&parsed, 0, sizeof(parsed));
+	parsed.has_dm = true;
+	parsed.dm.signal_color_space = DOVI_CS_YUV;
+	parsed.dm.signal_bit_depth = 31u;
+	parsed.dm.signal_full_range_flag = 0u; /* SMPTE */
+	parsed.dm.source_max_pq = 3079u;
+
+	struct dovi_ctrl_input in;
+	memset(&in, 0, sizeof(in));
+	in.src_format = DOVI_FORMAT_DOVI;
+	in.dst_format = DOVI_FORMAT_DOVI;
+	in.video_width = 1920;
+	in.video_height = 1080;
+	in.rpu = &parsed;
+
+	struct dovi_ctrl_output out;
+	assert(dovi_control_path(&in, &out) == 0);
+	assert((out.dm_reg1.s_range & 0xffffu) == (219u << 8));
+	assert((out.dm_reg1.s_range >> 16) == (16u << 8));
+	assert(out.dm_reg1.s_range_inverse == (0xffffffffu / (219u << 8)));
+
+	parsed.dm.signal_full_range_flag = 1u; /* FULL */
+	assert(dovi_control_path(&in, &out) == 0);
+	assert(out.dm_reg1.s_range == 65535u);
+	assert(out.dm_reg1.s_range_inverse == (0xffffffffu / 65535u));
+
+	parsed.dm.signal_color_space = DOVI_CS_IPT; /* Profile 5 TV-LED bypass path */
+	assert(dovi_control_path(&in, &out) == 0);
+	assert(out.core1_bypass_imap);
+	assert(out.dm_reg1.frame_fmt1 == (0xffffffffu / 65535u));
+
+	/* 2. VSVDB v1 12-byte low_latency=0 -> legacy 28B HDMI 1.4b VSIF; low_latency=1 -> 31B Dolby VSIF */
+	uint8_t v1_12_noll[12] = {
+		0xeb, 0x01, 0x46, 0xd0, 0x00, 0x25, 0x12, 0x04, 0x00, 0x00, 0x00, 0x00
+	};
+	memset(&in, 0, sizeof(in));
+	in.src_format = DOVI_FORMAT_DOVI;
+	in.dst_format = DOVI_FORMAT_DOVI;
+	in.video_width = 1920;
+	in.video_height = 1080;
+	in.vsvdb = v1_12_noll;
+	in.vsvdb_len = sizeof(v1_12_noll);
+	assert(dovi_control_path(&in, &out) == 0);
+	assert(out.vsvdb.valid && out.vsvdb.version == 1 && out.vsvdb.length == 12);
+	assert(!out.vsvdb.low_latency);
+	assert(out.vsif_len == 28u);
+	assert(out.vsif_buf[4] == 0x03u && out.vsif_buf[5] == 0x0cu && out.vsif_buf[6] == 0x00u);
+
+	uint8_t v1_12_ll[12] = {
+		0xeb, 0x01, 0x46, 0xd0, 0x00, 0x25, 0x12, 0x04, 0x01, 0x00, 0x00, 0x00
+	};
+	in.vsvdb = v1_12_ll;
+	in.vsvdb_len = sizeof(v1_12_ll);
+	assert(dovi_control_path(&in, &out) == 0);
+	assert(out.vsvdb.valid && out.vsvdb.version == 1 && out.vsvdb.low_latency);
+	assert(out.vsif_len == 31u);
+	assert(out.vsif_buf[4] == 0x46u && out.vsif_buf[5] == 0xd0u && out.vsif_buf[6] == 0x00u);
+	assert(out.vsif_buf[7] == (((uint8_t)out.vsvdb.dm_version << 5) | 0x02u));
+
+	/* 3. parse_ext_blocks overflow-prone ext_len (0x20000000) rejected cleanly */
+	struct bsw w;
+	bsw_init(&w);
+	bsw_u(&w, 2, 6);    /* rpu_type */
+	bsw_u(&w, 18, 11);  /* rpu_format */
+	bsw_u(&w, 0, 4);    /* vdr_rpu_profile */
+	bsw_u(&w, 0, 4);    /* vdr_rpu_level */
+	bsw_u(&w, 1, 1);    /* seq_info_present */
+	bsw_u(&w, 0, 1);    /* chroma_resampling_explicit_filter */
+	bsw_u(&w, 0, 2);    /* fixed */
+	bsw_ue(&w, 14);     /* denom */
+	bsw_u(&w, 1, 2);    /* normalized_idc */
+	bsw_u(&w, 0, 1);    /* full_range */
+	bsw_ue(&w, 2);      /* BL 10b */
+	bsw_ue(&w, 2);      /* EL 10b */
+	bsw_ue(&w, 4);      /* VDR 12b */
+	bsw_u(&w, 0, 1);
+	bsw_u(&w, 0, 3);
+	bsw_u(&w, 0, 1);
+	bsw_u(&w, 1, 1);    /* disable_residual */
+	bsw_u(&w, 1, 1);    /* dm_present */
+	bsw_u(&w, 0, 1);    /* use_prev */
+	bsw_ue(&w, 0); bsw_ue(&w, 0); bsw_ue(&w, 0);
+	for (int c = 0; c < 3; c++) {
+		bsw_ue(&w, 0);
+		bsw_u(&w, 0, 10);
+		bsw_u(&w, 1023, 10);
+	}
+	bsw_ue(&w, 0); bsw_ue(&w, 0);
+	for (int c = 0; c < 3; c++) {
+		bsw_ue(&w, 0); bsw_ue(&w, 0); bsw_u(&w, 0, 1);
+		bsw_se(&w, 0); bsw_u(&w, 0, 14);
+		bsw_se(&w, 1); bsw_u(&w, 0, 14);
+	}
+	write_common_dm(&w, DOVI_CS_YUV, 3079, 1);
+	bsw_align(&w);
+	bsw_ue(&w, 0x20000000u); /* ext_len = 512M bytes (wraps 32-bit *8 to 0) */
+	bsw_u(&w, 1, 8);         /* ext_level = 1 */
+
+	uint8_t pkt[512];
+	size_t plen = bsw_finalize_rpu(&w, pkt, sizeof(pkt));
+	assert(dovi_rpu_parse(NULL, pkt, plen, DOVI_RPU_OPT_VERIFY_CRC, &parsed) ==
+	       DOVI_RPU_ERR_TRUNCATED);
 }
 
 static void test_vsem_trims_and_g2l(void)
@@ -492,6 +637,7 @@ int main(void)
 	test_mel_and_caching();
 	test_profile5_mmr_and_ext_blocks();
 	test_pq_and_8bit_promotion();
+	test_ctrl_edge_cases();
 	test_vsem_trims_and_g2l();
 	printf("dovi_selftest: all checks passed\n");
 	return 0;

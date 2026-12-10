@@ -245,9 +245,9 @@ static int parse_ext_blocks(struct dovi_bs *bs, struct dovi_dm_data *dm)
 		if (bs->error)
 			return DOVI_RPU_ERR_TRUNCATED;
 
-		size_t ext_bits = (size_t)ext_len * 8u;
-		if (ext_bits > bs_bits_left(bs))
+		if (ext_len > bs_bits_left(bs) / 8u)
 			return DOVI_RPU_ERR_TRUNCATED;
+		size_t ext_bits = (size_t)ext_len * 8u;
 
 		size_t start_pos = bs->bit_pos;
 		struct dovi_dm_ext_block blk;

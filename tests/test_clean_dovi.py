@@ -586,6 +586,10 @@ class CleanDoviTests(unittest.TestCase):
         self.assertEqual(cout.md_reg3.size, (71 + 2) // 4 + 1)
         self.assertEqual(cout.md_reg3.raw_metadata[0], (71 << 8) | 0x00)
         self.assertEqual(cout.vsif_len, 31)
+        # PB4: [7:5]=src_dm_version(3), bit1=DV_signal(1), bit0=low_latency(0) -> 0x62
+        self.assertEqual(cout.vsif_buf[7] & 0x03, 0x02)
+        self.assertEqual(cout.vsif_buf[7] >> 5, cout.vsvdb.dm_version)
+        self.assertEqual(cout.vsif_buf[7], (3 << 5) | 0x02)
         self.assertEqual(sum(cout.vsif_buf[: cout.vsif_len]) & 0xFF, 0)
 
         # Also test LLDV 12-bit YCbCr 4:2:2 tone-mapping path
@@ -598,6 +602,12 @@ class CleanDoviTests(unittest.TestCase):
         self.assertTrue(cout.dovi_ll_enable)
         self.assertEqual(cout.core3_op_mode, 0)
         self.assertNotEqual(cout.dm_reg3.rgb2yuv_coeff_reg1, 0)
+        # LLDV PB4: [7:5]=src_dm_version(3), bit1=DV_signal(1), bit0=low_latency(1) -> 0x63
+        self.assertEqual(cout.vsif_len, 31)
+        self.assertEqual(cout.vsif_buf[7] & 0x03, 0x03)
+        self.assertEqual(cout.vsif_buf[7] >> 5, cout.vsvdb.dm_version)
+        self.assertEqual(cout.vsif_buf[7], (3 << 5) | 0x03)
+        self.assertEqual(sum(cout.vsif_buf[: cout.vsif_len]) & 0xFF, 0)
         # Verify tone curve is monotonically non-decreasing and rolls off below 4095
         unpacked = []
         for w in cout.dm_lut1.tm_lut_i:
@@ -662,7 +672,7 @@ class CleanDoviTests(unittest.TestCase):
         self.assertAlmostEqual(info.bx / (1 << 26), 0.1484375, places=6)
         self.assertAlmostEqual(info.by / (1 << 26), 0.046875, places=6)
 
-        # VSVDB v1 12-byte low-latency
+        # VSVDB v1 12-byte low-latency=1 -> 31-byte Dolby VSIF
         v1_12 = bytes([0xEB, 0x01, 0x46, 0xD0, 0x00, 0x25, 0x12, 0x04, 0x01, 0x00, 0x00, 0x00])
         info = DoviVsvdbInfo()
         arr = (ctypes.c_uint8 * len(v1_12))(*v1_12)
@@ -670,6 +680,70 @@ class CleanDoviTests(unittest.TestCase):
         self.assertTrue(info.valid)
         self.assertEqual(info.version, 1)
         self.assertTrue(info.low_latency)
+
+        cin_v1_ll = DoviCtrlInput(
+            src_format=0,
+            dst_format=0,
+            video_width=1920,
+            video_height=1080,
+            vout_width=1920,
+            vout_height=1080,
+            use_ll_flag=False,
+            ll_rgb_desired=False,
+            el_enabled=False,
+            el_halfsize=False,
+            dovi2hdr10_nomapping=False,
+            rpu=None,
+            hdr10_in=None,
+            vsvdb=arr,
+            vsvdb_len=len(v1_12),
+            osd_width=1920,
+            osd_height=1080,
+        )
+        cout_v1 = DoviCtrlOutput()
+        self.assertEqual(
+            self.lib.dovi_control_path(ctypes.byref(cin_v1_ll), ctypes.byref(cout_v1)), 0
+        )
+        self.assertEqual(cout_v1.vsif_len, 31)
+        self.assertEqual(bytes(cout_v1.vsif_buf[4:7]), b"\x46\xd0\x00")
+        self.assertEqual(cout_v1.vsif_buf[7], (info.dm_version << 5) | 0x02)
+        self.assertEqual(sum(cout_v1.vsif_buf[:31]) & 0xFF, 0)
+
+        # VSVDB v1 12-byte low-latency=0 -> 28-byte legacy HDMI 1.4b VSIF
+        v1_12_noll = bytes([0xEB, 0x01, 0x46, 0xD0, 0x00, 0x25, 0x12, 0x04, 0x00, 0x00, 0x00, 0x00])
+        info_noll = DoviVsvdbInfo()
+        arr_noll = (ctypes.c_uint8 * len(v1_12_noll))(*v1_12_noll)
+        self.assertEqual(
+            self.lib.dovi_parse_vsvdb(arr_noll, len(v1_12_noll), ctypes.byref(info_noll)), 0
+        )
+        self.assertTrue(info_noll.valid)
+        self.assertEqual(info_noll.version, 1)
+        self.assertEqual(info_noll.length, 12)
+        self.assertFalse(info_noll.low_latency)
+        cin_v1_ll.vsvdb = arr_noll
+        cin_v1_ll.vsvdb_len = len(v1_12_noll)
+        self.assertEqual(
+            self.lib.dovi_control_path(ctypes.byref(cin_v1_ll), ctypes.byref(cout_v1)), 0
+        )
+        self.assertEqual(cout_v1.vsif_len, 28)
+        self.assertEqual(bytes(cout_v1.vsif_buf[4:7]), b"\x03\x0c\x00")
+        self.assertEqual(sum(cout_v1.vsif_buf[:28]) & 0xFF, 0)
+
+        # LG OLED VSVDB v2 (dm_version=4) -> TV-LED PB4=0x82, LLDV PB4=0x83
+        cin_v1_ll.vsvdb = arr_lg
+        cin_v1_ll.vsvdb_len = len(lg_v2)
+        self.assertEqual(
+            self.lib.dovi_control_path(ctypes.byref(cin_v1_ll), ctypes.byref(cout_v1)), 0
+        )
+        self.assertEqual(cout_v1.vsif_len, 31)
+        self.assertEqual(cout_v1.vsif_buf[7], (4 << 5) | 0x02)
+        cin_v1_ll.dst_format = 3
+        cin_v1_ll.use_ll_flag = True
+        self.assertEqual(
+            self.lib.dovi_control_path(ctypes.byref(cin_v1_ll), ctypes.byref(cout_v1)), 0
+        )
+        self.assertEqual(cout_v1.vsif_len, 31)
+        self.assertEqual(cout_v1.vsif_buf[7], (4 << 5) | 0x03)
 
         # VSVDB v0 22-byte (legacy standard TV-led only -> 28-byte HDMI 1.4b VSIF)
         v0_22 = bytes([0xF5, 0x01, 0x46, 0xD0, 0x00, 0x01] + [0x00] * 16)
@@ -704,6 +778,51 @@ class CleanDoviTests(unittest.TestCase):
         self.assertEqual(cout.vsif_len, 28)
         self.assertEqual(bytes(cout.vsif_buf[4:7]), b"\x03\x0c\x00")
         self.assertEqual(sum(cout.vsif_buf[:28]) & 0xFF, 0)
+
+    def test_signal_bit_depth_clamp_safety(self):
+        parsed = DoviRpuParsed()
+        parsed.has_dm = True
+        parsed.dm.signal_color_space = 0  # YUV
+        parsed.dm.signal_bit_depth = 31
+        parsed.dm.source_max_pq = 3079
+
+        cin = DoviCtrlInput(
+            src_format=0,
+            dst_format=0,
+            video_width=1920,
+            video_height=1080,
+            vout_width=1920,
+            vout_height=1080,
+            use_ll_flag=False,
+            ll_rgb_desired=False,
+            el_enabled=False,
+            el_halfsize=False,
+            dovi2hdr10_nomapping=False,
+            rpu=ctypes.pointer(parsed),
+            hdr10_in=None,
+            vsvdb=None,
+            vsvdb_len=0,
+            osd_width=1920,
+            osd_height=1080,
+        )
+        cout = DoviCtrlOutput()
+
+        # SMPTE range clamped to 16-bit: min = 16<<8, span = 219<<8
+        parsed.dm.signal_full_range_flag = 0
+        self.assertEqual(
+            self.lib.dovi_control_path(ctypes.byref(cin), ctypes.byref(cout)), 0
+        )
+        self.assertEqual(cout.dm_reg1.s_range & 0xFFFF, 219 << 8)
+        self.assertEqual(cout.dm_reg1.s_range >> 16, 16 << 8)
+        self.assertEqual(cout.dm_reg1.s_range_inverse, 0xFFFFFFFF // (219 << 8))
+
+        # Full range clamped to 16-bit: min = 0, span = 65535
+        parsed.dm.signal_full_range_flag = 1
+        self.assertEqual(
+            self.lib.dovi_control_path(ctypes.byref(cin), ctypes.byref(cout)), 0
+        )
+        self.assertEqual(cout.dm_reg1.s_range, 65535)
+        self.assertEqual(cout.dm_reg1.s_range_inverse, 0xFFFFFFFF // 65535)
 
 
 if __name__ == "__main__":

@@ -120,6 +120,8 @@ static void get_signal_range(uint32_t bit_depth, uint32_t range_type,
 {
 	if (bit_depth < 8u)
 		bit_depth = 8u;
+	if (bit_depth > 16u)
+		bit_depth = 16u;
 
 	switch (range_type) {
 	case DOVI_RANGE_SMPTE:
@@ -154,6 +156,8 @@ static void compute_cvm_bypass_norm(uint32_t bit_depth, bool is_full_range,
 		*scale_out = INT32_MAX;
 		return;
 	}
+	if (bit_depth > 16u)
+		bit_depth = 16u;
 
 	off_out[0] = is_full_range ? 0u : ((bit_depth >= 4u) ? (1u << (bit_depth - 4u)) : 0u);
 	off_out[1] = 1u << (bit_depth - 1u);
@@ -362,7 +366,8 @@ int dovi_build_vsif(const struct dovi_vsvdb_info *vsvdb,
 	bool use_dolby_vsif = param->lowlatency ||
 			      (vsvdb && vsvdb->valid &&
 			       (vsvdb->version == 2 ||
-				(vsvdb->version == 1 && vsvdb->length == 12)));
+				(vsvdb->version == 1 && vsvdb->length == 12 &&
+				 vsvdb->low_latency)));
 
 	size_t pkt_len = use_dolby_vsif ? 31u : 28u;
 	if (out_cap < pkt_len)
@@ -379,11 +384,11 @@ int dovi_build_vsif(const struct dovi_vsvdb_info *vsvdb,
 		out[5] = 0xd0u;
 		out[6] = 0x00u;
 
-		/* PB4: bit0=DV_signal, bit1=low_latency */
-		uint8_t pb4 = 0;
-		if (param->dolby_vision_signal != 0)
-			pb4 |= 0x01u;
+		/* PB4: [7:5]=src_dm_version, bit1=DV_signal, bit0=low_latency */
+		uint8_t pb4 = (uint8_t)(((uint32_t)param->src_dm_version & 0x7u) << 5);
 		if (param->lowlatency)
+			pb4 |= 0x01u;
+		if (param->dolby_vision_signal != 0)
 			pb4 |= 0x02u;
 		out[7] = pb4;
 
@@ -586,6 +591,14 @@ int dovi_pack_composer_regs(const struct dovi_rpu_ext_config_fixpt_main *in_cfg,
 	if (denom > 23u)
 		return -1;
 
+	/* Hardware composer holds at most 9 Y pivots (8 pieces) and 5 U/V pivots (4 pieces) */
+	if (cfg.num_pivots[0] > 9u)
+		cfg.num_pivots[0] = 9u;
+	if (cfg.num_pivots[1] > 5u)
+		cfg.num_pivots[1] = 5u;
+	if (cfg.num_pivots[2] > 5u)
+		cfg.num_pivots[2] = 5u;
+
 	/* Promote 8-bit BL to 10-bit (pivots <<= 2, last pivot += 3) */
 	if (cfg.rpu_bl_bit_depth == 8u) {
 		cfg.rpu_bl_bit_depth = 10u;
@@ -599,17 +612,21 @@ int dovi_pack_composer_regs(const struct dovi_rpu_ext_config_fixpt_main *in_cfg,
 		}
 	}
 
-	/* Promote 8-bit EL to 10-bit (nlq_offset <<= 2, slope >>= 2) */
+	/* Promote 8-bit EL to 10-bit (nlq_offset <<= 2, arithmetic slope >>= 2) */
 	if (cfg.rpu_el_bit_depth == 8u) {
 		cfg.rpu_el_bit_depth = 10u;
 		uint64_t frac_mask = (denom < 32u) ? ((1ULL << denom) - 1ULL) : 0xffffffffULL;
 		for (int c = 0; c < 3; c++) {
 			cfg.nlq_offset[c] <<= 2;
-			uint64_t slope = (((uint64_t)(int64_t)cfg.nlq_coeff_int[c][0]) << denom) |
-					 (uint64_t)cfg.nlq_coeff[c][0];
-			slope >>= 2;
-			cfg.nlq_coeff_int[c][0] = (int32_t)(slope >> denom);
-			cfg.nlq_coeff[c][0] = (uint32_t)(slope & frac_mask);
+			uint64_t raw = (((uint64_t)(int64_t)cfg.nlq_coeff_int[c][0]) << denom) |
+				       ((uint64_t)cfg.nlq_coeff[c][0] & frac_mask);
+			bool neg = ((int64_t)raw) < 0;
+			uint64_t shifted = (raw >> 2) | (neg ? 0xc000000000000000ULL : 0ULL);
+			uint64_t i_part = shifted >> denom;
+			if (denom > 0u && neg)
+				i_part |= ~0ULL << (64u - denom);
+			cfg.nlq_coeff_int[c][0] = (int32_t)(int64_t)i_part;
+			cfg.nlq_coeff[c][0] = (uint32_t)(shifted & frac_mask);
 		}
 	}
 
@@ -1253,6 +1270,8 @@ int dovi_control_path(const struct dovi_ctrl_input *in,
 
 	/* 5. Synthesize Core 1 DM registers (dm_reg_ipcore1) */
 	uint32_t src_bits = (dm && dm->signal_bit_depth >= 8u) ? dm->signal_bit_depth : 12u;
+	if (src_bits > 16u)
+		src_bits = 16u;
 	uint32_t src_range_type = (dm && dm->signal_full_range_flag == 1u)
 				  ? DOVI_RANGE_FULL : DOVI_RANGE_SMPTE;
 
