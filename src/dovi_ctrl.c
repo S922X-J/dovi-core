@@ -262,6 +262,8 @@ int dovi_parse_vsvdb(const uint8_t *buf, size_t len, struct dovi_vsvdb_info *out
 	out->supports_2160p60 = (buf[5] & 0x01u) != 0;
 
 	if (out->version == 2 && blk_len >= 12) {
+		/* VSVDB v2 always supports 2160p60 (matches amhdmitx dv_cap) */
+		out->supports_2160p60 = true;
 		out->supports_yuv422_12bit = (buf[5] & 0x01u) != 0;
 		out->supports_backlight_ctrl = (buf[5] & 0x02u) != 0;
 		out->supports_global_dimming = (buf[6] & 0x04u) != 0;
@@ -273,24 +275,17 @@ int dovi_parse_vsvdb(const uint8_t *buf, size_t len, struct dovi_vsvdb_info *out
 		out->t_min_pq = (uint16_t)(((buf[6] >> 3) & 0x1fu) * 20u);
 		out->t_max_pq = (uint16_t)(2055u + ((buf[7] >> 3) & 0x1fu) * 65u);
 
-		/* v2 primaries: 5-bit/7-bit offsets relative to Dolby baseline */
-		uint32_t gx = (buf[8] >> 1) & 0x7fu;
-		uint32_t gy = (buf[9] >> 1) & 0x7fu;
-		uint32_t rx = (buf[10] >> 3) & 0x1fu;
-		uint32_t ry = ((buf[10] & 0x07u) << 2) | ((buf[11] >> 6) & 0x03u);
-		uint32_t bx = (buf[11] >> 3) & 0x07u;
-		uint32_t by = buf[11] & 0x07u;
-
-		/* Map to Q26 CIE 1931 chromaticity coordinates */
-		out->gx = q26_from_f(gx, 256);
-		out->gy = q26_from_f(128 + gy, 256);
-		out->rx = q26_from_f(160 + rx * 2, 256);
-		out->ry = q26_from_f(64 + ry * 2, 256);
-		out->bx = q26_from_f(32 + bx * 2, 256);
-		out->by = q26_from_f(8 + by * 2, 256);
+		/* Exact VSVDB v2 Q26 primaries (matches commit_reg 0x1420..0x1490) */
+		out->rx = (int32_t)((((uint32_t)(buf[10] >> 3) & 0x1fu) << 18) | 0x02800000u);
+		out->ry = (int32_t)((((uint32_t)(buf[11] >> 3) & 0x1fu) << 18) | 0x01000000u);
+		out->gx = (int32_t)(((uint32_t)(buf[8] >> 1) & 0x7fu) << 18);
+		out->gy = (int32_t)((((uint32_t)(buf[9] >> 1) & 0x7fu) << 18) | 0x02000000u);
+		out->bx = (int32_t)((((uint32_t)buf[10] & 0x07u) << 18) | 0x00800000u);
+		out->by = (int32_t)((((uint32_t)buf[11] & 0x07u) << 18) | 0x00200000u);
 		out->wx = DOVI_D65_WX_Q26;
 		out->wy = DOVI_D65_WY_Q26;
 	} else if (out->version == 1 && blk_len >= 12) {
+		out->supports_2160p60 = (buf[5] & 0x01u) != 0;
 		out->supports_yuv422_12bit = (buf[5] & 0x01u) != 0;
 		out->supports_global_dimming = (buf[6] & 0x01u) != 0;
 		out->std_mode = true;
@@ -313,34 +308,39 @@ int dovi_parse_vsvdb(const uint8_t *buf, size_t len, struct dovi_vsvdb_info *out
 			out->gy = q26_from_f(buf[12], 256);
 			out->bx = q26_from_f(buf[13], 256);
 			out->by = q26_from_f(buf[14], 256);
+		} else {
+			/* Exact VSVDB v1 12-byte Q26 primaries (matches commit_reg 0x1524..0x15a4) */
+			uint32_t ry_bits = (((uint32_t)buf[11] & 0x07u) << 2) |
+					   (((uint32_t)buf[10] & 0x01u) << 1) |
+					   ((uint32_t)buf[9] & 0x01u);
+			out->rx = (int32_t)((((uint32_t)(buf[11] >> 3) & 0x1fu) << 18) | 0x02800000u);
+			out->ry = (int32_t)((ry_bits << 18) | 0x01000000u);
+			out->gx = (int32_t)(((uint32_t)(buf[9] >> 1) & 0x7fu) << 18);
+			out->gy = (int32_t)((((uint32_t)(buf[10] >> 1) & 0x7fu) << 18) | 0x02000000u);
+			out->bx = (int32_t)(((((uint32_t)buf[8] >> 5) & 0x07u) << 18) | 0x00800000u);
+			out->by = (int32_t)(((((uint32_t)buf[8] >> 2) & 0x07u) << 18) | 0x00200000u);
 		}
+		out->wx = DOVI_D65_WX_Q26;
+		out->wy = DOVI_D65_WY_Q26;
 	} else if (out->version == 0 && blk_len >= 22) {
+		out->supports_2160p60 = (buf[5] & 0x01u) != 0;
 		out->supports_yuv422_12bit = (buf[5] & 0x01u) != 0;
 		out->supports_global_dimming = (buf[5] & 0x04u) != 0;
 		out->std_mode = true;
 		out->low_latency = false;
 
-		uint32_t tmin_pq = ((uint32_t)(buf[19] & 0x0fu) << 8) | buf[18];
-		uint32_t tmax_pq = ((uint32_t)(buf[20] & 0x0fu) << 8) | buf[19];
-		out->t_min_pq = (uint16_t)(tmin_pq & 0x0fffu);
-		out->t_max_pq = (uint16_t)(tmax_pq & 0x0fffu);
+		/* Exact VSVDB v0 decoding (matches commit_reg 0x12bc..0x13b0) */
+		out->t_min_pq = (uint16_t)(((uint32_t)buf[18] >> 4) | ((uint32_t)buf[19] << 4));
+		out->t_max_pq = (uint16_t)(((uint32_t)buf[18] & 0x0fu) | ((uint32_t)buf[20] << 4));
 
-		uint32_t rx = ((uint32_t)(buf[6] >> 4) << 8) | buf[7];
-		uint32_t ry = ((uint32_t)(buf[6] & 0x0fu) << 8) | buf[8];
-		uint32_t gx = ((uint32_t)(buf[9] >> 4) << 8) | buf[10];
-		uint32_t gy = ((uint32_t)(buf[9] & 0x0fu) << 8) | buf[11];
-		uint32_t bx = ((uint32_t)(buf[12] >> 4) << 8) | buf[13];
-		uint32_t by = ((uint32_t)(buf[12] & 0x0fu) << 8) | buf[14];
-		uint32_t wx = ((uint32_t)(buf[15] >> 4) << 8) | buf[16];
-		uint32_t wy = ((uint32_t)(buf[15] & 0x0fu) << 8) | buf[17];
-		out->rx = q26_from_f(rx, 4096);
-		out->ry = q26_from_f(ry, 4096);
-		out->gx = q26_from_f(gx, 4096);
-		out->gy = q26_from_f(gy, 4096);
-		out->bx = q26_from_f(bx, 4096);
-		out->by = q26_from_f(by, 4096);
-		out->wx = q26_from_f(wx, 4096);
-		out->wy = q26_from_f(wy, 4096);
+		out->rx = (int32_t)((((uint32_t)buf[6] >> 4) << 14) | ((uint32_t)buf[7] << 18));
+		out->ry = (int32_t)((((uint32_t)buf[6] & 0x0fu) << 14) | ((uint32_t)buf[8] << 18));
+		out->gx = (int32_t)((((uint32_t)buf[9] >> 4) << 14) | ((uint32_t)buf[10] << 18));
+		out->gy = (int32_t)((((uint32_t)buf[9] & 0x0fu) << 14) | ((uint32_t)buf[11] << 18));
+		out->bx = (int32_t)((((uint32_t)buf[12] >> 4) << 14) | ((uint32_t)buf[13] << 18));
+		out->by = (int32_t)((((uint32_t)buf[12] & 0x0fu) << 14) | ((uint32_t)buf[14] << 18));
+		out->wx = (int32_t)((((uint32_t)buf[15] >> 4) << 14) | ((uint32_t)buf[16] << 18));
+		out->wy = (int32_t)((((uint32_t)buf[15] & 0x0fu) << 14) | ((uint32_t)buf[17] << 18));
 	} else {
 		out->valid = false;
 		return -1;

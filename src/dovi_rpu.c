@@ -315,6 +315,47 @@ static int parse_ext_blocks(struct dovi_bs *bs, struct dovi_dm_data *dm)
 				blk.length = 8;
 			}
 			break;
+		case 8: /* L8: CMv4.0 target display trim (10/12/13/19/25 B -> 13/15/17/23/29 B) */
+			if (ext_len >= 10) {
+				blk.payload[0] = (uint8_t)bs_read_u(bs, 8); /* target_display_index */
+				for (int k = 0; k < 6; k++) {
+					uint16_t v = (uint16_t)bs_read_u(bs, 12);
+					put_be16(&blk.payload[1 + k * 2], v);
+				}
+				blk.length = 13;
+				if (ext_len >= 12) {
+					put_be16(&blk.payload[13], (uint16_t)bs_read_u(bs, 12));
+					blk.length = 15;
+				}
+				if (ext_len >= 13) {
+					put_be16(&blk.payload[15], (uint16_t)bs_read_u(bs, 12));
+					blk.length = 17;
+				}
+				if (ext_len >= 19) {
+					for (int k = 0; k < 6; k++)
+						blk.payload[17 + k] = (uint8_t)bs_read_u(bs, 8);
+					blk.length = 23;
+				}
+				if (ext_len >= 25) {
+					for (int k = 0; k < 6; k++)
+						blk.payload[23 + k] = (uint8_t)bs_read_u(bs, 8);
+					blk.length = 29;
+				}
+			}
+			break;
+		case 9: /* L9: source primary index (1 B) + optional 8 x u16 primaries (17 B) */
+			if (ext_len >= 1) {
+				blk.payload[0] = (uint8_t)bs_read_u(bs, 8);
+				blk.length = 1;
+				if (ext_len >= 17) {
+					for (int k = 0; k < 8; k++) {
+						uint16_t v = (uint16_t)bs_read_u(bs, 16);
+						put_be16(&blk.payload[1 + k * 2], v);
+					}
+					blk.length = 17;
+				}
+			}
+			break;
 		case 11: /* L11: content type / white point (4 x u8) */
 			if (ext_len >= 4) {
 				for (int k = 0; k < 4; k++)
@@ -685,17 +726,24 @@ int dovi_rpu_parse(struct dovi_rpu_parser *ctx,
 		if (rc != DOVI_RPU_OK)
 			return rc;
 
-		/* Optional CMv4.0 extension blocks if at least 1 byte remains */
+		/*
+		 * Optional CMv4.0 extension blocks: num_ext_blocks follows
+		 * immediately after CMv2.9 without prior byte alignment
+		 * (alignment happens inside parse_ext_blocks after num_ext_blocks).
+		 * Only parse if at least 8 bits remain and not all-zero padding.
+		 */
 		if (bs_bits_left(&bs) >= 8) {
-			size_t saved = bs.bit_pos;
-			bs_align_byte(&bs);
-			if (!bs.error && bs_bits_left(&bs) >= 8) {
+			bool has_nonzero = false;
+			for (size_t p = bs.bit_pos; p < bs.bit_len; p++) {
+				if ((bs.data[p >> 3] >> (7u - (unsigned int)(p & 7u))) & 1u) {
+					has_nonzero = true;
+					break;
+				}
+			}
+			if (has_nonzero) {
 				rc = parse_ext_blocks(&bs, dm);
 				if (rc != DOVI_RPU_OK)
 					return rc;
-			} else {
-				bs.bit_pos = saved;
-				bs.error = false;
 			}
 		}
 

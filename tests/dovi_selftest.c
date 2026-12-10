@@ -280,13 +280,37 @@ static void test_profile5_mmr_and_ext_blocks(void)
 	bsw_u(&w, 0x01, 8); bsw_u(&w, 0x02, 8); bsw_u(&w, 0x03, 8);
 	bsw_u(&w, 0x04, 8); bsw_u(&w, 0x05, 8); bsw_u(&w, 0x06, 8);
 
+	/* CMv4.0 immediately following CMv2.9 (no prior byte alignment): 2 blocks (L8 25B + L9 1B) */
+	bsw_ue(&w, 2);
+	bsw_align(&w);
+	/* L8: len 25 -> 29 bytes BE */
+	bsw_ue(&w, 25); bsw_u(&w, 8, 8);
+	bsw_u(&w, 1, 8); /* target_display_index */
+	for (int k = 0; k < 8; k++)
+		bsw_u(&w, 2048u + (uint32_t)k, 12); /* 8 x 12-bit trims = 96 bits = 12 bytes */
+	for (int k = 0; k < 6; k++)
+		bsw_u(&w, 160u + (uint32_t)k, 8);   /* saturation vector */
+	for (int k = 0; k < 6; k++)
+		bsw_u(&w, 128u + (uint32_t)k, 8);   /* hue vector */
+	/* L9: len 1 -> 1 byte */
+	bsw_ue(&w, 1); bsw_u(&w, 9, 8);
+	bsw_u(&w, 0, 8);
+	/* Add 2 trailing zero padding bytes before CRC (matches real CMv4.0 streams) */
+	bsw_align(&w);
+	bsw_u(&w, 0, 16);
+
 	uint8_t pkt[512];
 	size_t plen = bsw_finalize_rpu(&w, pkt, sizeof(pkt));
 
 	struct dovi_rpu_parsed parsed;
 	int rc = dovi_rpu_parse(NULL, pkt, plen, DOVI_RPU_OPT_VERIFY_CRC, &parsed);
 	assert(rc == DOVI_RPU_OK);
-	assert(parsed.dm.num_ext_blocks == 5);
+	assert(parsed.dm.num_ext_blocks == 7);
+	assert(parsed.dm.ext_blocks[5].level == 8 && parsed.dm.ext_blocks[5].length == 29);
+	assert(parsed.dm.ext_blocks[5].payload[0] == 1);
+	assert(parsed.dm.ext_blocks[5].payload[17] == 160);
+	assert(parsed.dm.ext_blocks[5].payload[28] == 133);
+	assert(parsed.dm.ext_blocks[6].level == 9 && parsed.dm.ext_blocks[6].length == 1);
 	assert(parsed.mapping.mapping_idc[1] == 1);
 	assert(parsed.mapping.mmr_order[0] == 1);
 	assert(parsed.mapping.mmr_coef_int[0][0] == -1);
@@ -295,9 +319,9 @@ static void test_profile5_mmr_and_ext_blocks(void)
 	/* Verify DM byte serialization */
 	uint8_t dm_bytes[512];
 	int dm_len = dovi_rpu_to_dm_bytes(&parsed.dm, dm_bytes, sizeof(dm_bytes));
-	/* 71 + (5+6) + (5+8) + (5+8) + (5+4) + (5+6) = 71 + 11 + 13 + 13 + 9 + 11 = 128 */
-	assert(dm_len == 128);
-	assert(dm_bytes[70] == 5);
+	/* 71 + (5+6) + (5+8) + (5+8) + (5+4) + (5+6) + (5+29) + (5+1) = 128 + 34 + 6 = 168 */
+	assert(dm_len == 168);
+	assert(dm_bytes[70] == 7);
 
 	/* Run control path in TV-led mode with VSVDB v2 */
 	uint8_t vsvdb_v2[12] = {
@@ -320,7 +344,7 @@ static void test_profile5_mmr_and_ext_blocks(void)
 	assert(out.core3_op_mode == DOVI_CORE3_MODE_IPT_TUNNEL_RGB8);
 	assert(out.dm_reg1.active_left_top == (276u << 16));
 	assert(out.dm_reg1.active_bottom_right == (276u << 16));
-	assert(out.md_reg3.size == (uint32_t)((128u + 2u) / 4u + 1u));
+	assert(out.md_reg3.size == (uint32_t)((168u + 2u) / 4u + 1u));
 	assert(out.vsif_len == 31u);
 	assert(out.vsif_buf[13] == 0x01u && out.vsif_buf[16] == 0x04u);
 

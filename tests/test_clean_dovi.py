@@ -639,6 +639,29 @@ class CleanDoviTests(unittest.TestCase):
             self.assertLess(rc, 0)
 
     def test_vsvdb_versions_and_legacy_vsif(self):
+        # Real LG OLED VSVDB v2 observed on AM6B+ (eb0146d000480a7e86607694)
+        lg_v2 = bytes.fromhex("eb0146d000480a7e86607694")
+        info = DoviVsvdbInfo()
+        arr_lg = (ctypes.c_uint8 * len(lg_v2))(*lg_v2)
+        self.assertEqual(
+            self.lib.dovi_parse_vsvdb(arr_lg, len(lg_v2), ctypes.byref(info)), 0
+        )
+        self.assertTrue(info.valid)
+        self.assertEqual(info.version, 2)
+        self.assertEqual(info.dm_version, 4)
+        self.assertTrue(info.supports_2160p60)
+        self.assertEqual(info.v2_interface, 2)
+        self.assertTrue(info.std_mode)
+        self.assertTrue(info.low_latency)
+        self.assertEqual(info.t_min_pq, 20)
+        self.assertEqual(info.t_max_pq, 3030)
+        self.assertAlmostEqual(info.rx / (1 << 26), 0.6796875, places=6)
+        self.assertAlmostEqual(info.ry / (1 << 26), 0.3203125, places=6)
+        self.assertAlmostEqual(info.gx / (1 << 26), 0.26171875, places=6)
+        self.assertAlmostEqual(info.gy / (1 << 26), 0.6875, places=6)
+        self.assertAlmostEqual(info.bx / (1 << 26), 0.1484375, places=6)
+        self.assertAlmostEqual(info.by / (1 << 26), 0.046875, places=6)
+
         # VSVDB v1 12-byte low-latency
         v1_12 = bytes([0xEB, 0x01, 0x46, 0xD0, 0x00, 0x25, 0x12, 0x04, 0x01, 0x00, 0x00, 0x00])
         info = DoviVsvdbInfo()
