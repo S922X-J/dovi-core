@@ -119,16 +119,23 @@ incrementally):
       `linear_interp_flag`:** Add if encountered in real streams.
 
 ### B. `../linux-ugoos-am6b` (Mainline Linux Port & Boot Bring-Up)
+- [x] **Kernel-side G12B Dolby Vision driver prototype (Patches `0055`–`0057`):**
+      Integrated clean-room `meson_dovi_rpu.c`, `meson_dovi_ctrl.c`, and
+      `meson_dovi_hw.c` (`CONFIG_DRM_MESON_DOVI`) into `drivers/gpu/drm/meson/`
+      with G12A/G12B Core 1A/3 VCBUS programming, `DOVI_OUTPUT_MODE` and
+      `DOVI_RPU_METADATA` CRTC properties, EDID VSVDB parsing, VSYNC commit,
+      and `dw-hdmi` raw VSI InfoFrame emission (`0055`). Verified with
+      `checkpatch.pl --strict`, `W=1` (`=y` and `=n`), `--fuzz=0` apply, and
+      full ARM64 kernel + module build.
 - [ ] **First boot test on real Ugoos AM6B+ hardware** (currently built and
-      verified in Colima at `aacd040`, awaiting user approval / SD or USB boot
-      plan — never touch live CoreELEC boot files without explicit approval).
-- [ ] **Kernel-side G12B Dolby Vision driver prototype:** Integrate
-      `src/dovi_rpu.c` and `src/dovi_ctrl.c` into `drivers/gpu/drm/meson/`
-      (zero-`libm`, integer-only C11 already kernel-ready) with G12B Core 1A,
-      Core 2, and Core 3 MMIO/RDMA programming and `dw-hdmi` VSIF emission.
+      verified in Colima with 57-patch series, awaiting user approval / SD or
+      USB boot plan — never touch live CoreELEC boot files without explicit
+      approval).
 - [ ] **Dual-layer HEVC BL+EL VDEC & RPU sideband plumbing:** Extract HEVC
       UNSPEC62 RPU NALs in `meson-vdec` and synchronize BL (VD1) + EL (VD2)
-      buffers with `drm/meson` atomic commits for true Profile 7 FEL.
+      buffers with `drm/meson` atomic commits for true Profile 7 FEL (plus Core
+      2A OSD blending and RDMA-assisted VSYNC register writes if timing requires
+      it).
 - [ ] **Upstream submission polish:** Verify `meson-g12b-ugoos-am6b-plus.dts`,
       `dw-hdmi` deep color / flicker-free HDR InfoFrame patches, and
       `meson-vdec` 10-bit HEVC patches against latest `linux-next` once
