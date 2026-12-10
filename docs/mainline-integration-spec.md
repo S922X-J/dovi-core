@@ -119,22 +119,29 @@ incrementally):
       `linear_interp_flag`:** Add if encountered in real streams.
 
 ### B. `../linux-ugoos-am6b` (Mainline Linux Port & Boot Bring-Up)
-- [x] **Kernel-side G12B Dolby Vision driver prototype (Patches `0055`–`0057`):**
+- [x] **Kernel-side G12B Dolby Vision driver & VDEC prep (Patches `0055`–`0060`):**
       Integrated clean-room `meson_dovi_rpu.c`, `meson_dovi_ctrl.c`, and
       `meson_dovi_hw.c` (`CONFIG_DRM_MESON_DOVI`) into `drivers/gpu/drm/meson/`
-      with G12A/G12B Core 1A/3 VCBUS programming, `DOVI_OUTPUT_MODE` and
-      `DOVI_RPU_METADATA` CRTC properties, EDID VSVDB parsing, VSYNC commit,
-      and `dw-hdmi` raw VSI InfoFrame emission (`0055`). Verified with
-      `checkpatch.pl --strict`, `W=1` (`=y` and `=n`), `--fuzz=0` apply, and
-      full ARM64 kernel + module build.
+      with G12A/G12B Core 1A/2A/3 VCBUS programming, Core 1A soft reset,
+      `DOVI_OUTPUT_MODE` and `DOVI_RPU_METADATA` CRTC properties, EDID VSVDB
+      parsing, VSYNC commit, zero-CSC/zero-dither TV-LED `RGB888_1X24` and
+      LLDV `UYVY12_1X24` HDMI bus negotiation, `dw-hdmi` raw VSI + AVI/DRM
+      InfoFrame coordination (`0055`, `0058`), and `meson-vdec` `HEVC_SEI_DAT`
+      + per-frame `HEVC_AUX_DATA_SIZE` reset (`0060`). Verified with
+      `checkpatch.pl --strict`, `W=1` (`=y` and `=n`), `--fuzz=0` apply,
+      host bit-exact `memcmp` parity (`tests/test-meson-dovi.py`, 19 vectors),
+      ARM64 smoke-test tool (`tools/dovi-drm-test.c`), boot-readiness `.config`
+      hardening (`STMMAC_PLATFORM=y`, `PSTORE_RAM/CONSOLE=y`, SquashFS
+      LZ4/LZO/XZ/ZSTD), and full ARM64 kernel + module + `CHECK_DTBS=y` build.
 - [ ] **First boot test on real Ugoos AM6B+ hardware** (currently built and
-      verified in Colima with 57-patch series, awaiting user approval / SD or
+      verified in Colima with 60-patch series, awaiting user approval / SD or
       USB boot plan — never touch live CoreELEC boot files without explicit
       approval).
-- [ ] **Dual-layer HEVC BL+EL VDEC & RPU sideband plumbing:** Extract HEVC
-      UNSPEC62 RPU NALs in `meson-vdec` and synchronize BL (VD1) + EL (VD2)
-      buffers with `drm/meson` atomic commits for true Profile 7 FEL (plus Core
-      2A OSD blending and RDMA-assisted VSYNC register writes if timing requires
+- [ ] **Dual-layer HEVC BL+EL VD2 plane & RPU sideband plumbing:** Expose G12B
+      VD2 DRM plane for Profile 7 FEL enhancement-layer buffers alongside VD1
+      (Base Layer), wire `el_enabled`/`el_halfsize` from active VD2 state into
+      Core 1A composer, and optionally extract UNSPEC62 RPU directly in
+      `meson-vdec` (plus RDMA-assisted VSYNC register writes if timing requires
       it).
 - [ ] **Upstream submission polish:** Verify `meson-g12b-ugoos-am6b-plus.dts`,
       `dw-hdmi` deep color / flicker-free HDR InfoFrame patches, and
