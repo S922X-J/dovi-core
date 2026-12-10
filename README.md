@@ -24,13 +24,26 @@ modern mainline Linux kernel — starting on the AM6B+ alongside
     mainline Linux `v7.2.11`
   - Live CoreELEC 22 rc1 observation confirming VSYNC -> `amdv_control_path` ->
     `update_stb_core_setting_flag` -> `vsync_rdma_config` execution order
-- **Next up:**
-  - Coordinated with `../linux-ugoos-am6b` (first priority: getting a real
-    mainline `v7.2.11` kernel + DTS built for the AM6B+)
-  - Decompiling and reconstructing clean-room C for the `dovi.ko` core RPU /
-    control engine and defining its mainline integration interface
+- **Clean-room C11 engine (`include/`, `src/`, `Makefile`):**
+  - `include/dovi_abi.h` — compile-time `_Static_assert`-verified Amlogic G12B
+    Core 1/2/3 register, LUT, metadata, InfoFrame, and 1,800-byte composer ABIs
+  - `include/dovi_rpu.h` & `src/dovi_rpu.c` — bounds-checked RPU parser (framing,
+    H.265 `00 00 03` strip, MPEG-2 CRC-32, polynomial/MMR/NLQ, `detect_MEL`,
+    DM CMv2.9/CMv4.0 ext blocks, `use_prev_vdr_rpu_flag` cache, composer & DM
+    serializers), verified field-for-field against the retained 140-byte Profile 7
+    FEL vector
+  - `include/dovi_ctrl.h` & `src/dovi_ctrl.c` — integer-only ST 2084 PQ12↔Q18,
+    VSVDB v0/v1/v2 parser, 31B Dolby & 28B HDMI 1.4b VSIF builder, CTA-861.3
+    HDR10 InfoFrame builder, Core 1/2/3 register & LUT synthesizer (TV-led,
+    LLDV, HDR10/SDR)
+- **Next up:** See the tracked open-work list in
+  [docs/mainline-integration-spec.md](docs/mainline-integration-spec.md#5-open-work-tracker).
 
 ## Key Reference Docs
+
+- [docs/mainline-integration-spec.md](docs/mainline-integration-spec.md) — clean-room
+  engine architecture, observed G12B Core 1/2/3 register flow, mainline
+  integration blueprint, and open-work tracker
 
 - [docs/8wj-acquisition.md](docs/8wj-acquisition.md) — acquired binary and
   source archive provenance
@@ -52,5 +65,6 @@ modern mainline Linux kernel — starting on the AM6B+ alongside
 ```sh
 direnv allow   # or: nix develop
 uv sync --locked
-uv run --locked python -m unittest discover -s tests -v
+nix develop --command make all test
+nix develop --command uv run --locked python -m unittest discover -s tests -v
 ```
