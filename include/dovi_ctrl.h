@@ -114,13 +114,59 @@ int dovi_pack_composer_regs(const struct dovi_rpu_ext_config_fixpt_main *cfg,
 int dovi_pack_md_core3(const uint8_t *dm_bytes, size_t dm_len,
 		       struct dovi_md_reg_ipcore3 *md_reg);
 
+/* Gamma-to-linear LUT presets (Q18 nits) */
+enum dovi_g2l_mode {
+	DOVI_G2L_NONE       = 0,
+	DOVI_G2L_SDR_BT1886 = 1, /* ITU-R BT.1886 (0.005..100 nits) */
+	DOVI_G2L_HLG_1000   = 2, /* ITU-R BT.2100 HLG (0..1000 nits, gamma 1.2) */
+};
+
+/* Extracted DMv2.9 / DMv4.0 dynamic trim parameters (12-bit neutral = 2048) */
+struct dovi_trim_params {
+	uint16_t src_min_pq;
+	uint16_t src_max_pq;
+	uint16_t src_avg_pq;
+	uint16_t trim_slope;       /* 2048 = 1.0 */
+	uint16_t trim_offset;      /* 2048 = 0.0 */
+	uint16_t trim_power;       /* 2048 = 1.0 */
+	uint16_t trim_chroma_wt;   /* 2048 = 0.0 */
+	uint16_t trim_sat_gain;    /* 2048 = 0.0 */
+	bool     has_trim;
+};
+
 /* Fill identity/bypass DM LUT (exact CreateToneCurve bypass output) */
 void dovi_fill_identity_lut(struct dovi_dm_lut_ipcore *lut);
+
+/* Fill 256-entry gamma-to-linear LUT (Q18 nits) */
+void dovi_fill_g2l_lut(enum dovi_g2l_mode mode, uint32_t g_2_l[256]);
+
+/* Extract L1 + L3 offset + closest L2/L8 trim for target_max_pq from DM */
+void dovi_extract_trim_params(const struct dovi_dm_data *dm,
+			      uint16_t target_max_pq,
+			      struct dovi_trim_params *out);
 
 /* Fill clean-room Hermite tone-mapping DM LUT from source PQ to target PQ */
 void dovi_fill_tm_lut(uint16_t src_min_pq, uint16_t src_max_pq,
 		      uint16_t tgt_min_pq, uint16_t tgt_max_pq,
 		      struct dovi_dm_lut_ipcore *lut);
+
+/* Fill trim-aware DM LUT (applies L2/L8 slope, offset, power, sat gain) */
+void dovi_fill_tm_lut_ext(const struct dovi_trim_params *trim,
+			  uint16_t tgt_min_pq, uint16_t tgt_max_pq,
+			  struct dovi_dm_lut_ipcore *lut);
+
+/*
+ * Pack/unpack HDMI 2.1 Dolby Vision VSEM (Vendor-Specific Extended Metadata)
+ * 31-byte EMP packets (matching vsem_unpack at 0x9cc):
+ *   - payload_in: Data Set starting with 6-byte header + DM payload (CRC-32 is
+ *     appended automatically by pack and verified over DS[6..len-1] by unpack).
+ *   - Returns total byte length written (multiple of 31 for pack, or unpacked
+ *     Data Set length excluding 7-byte EMP header for unpack), or <0 on error.
+ */
+int dovi_vsem_pack(const uint8_t *ds_payload, size_t ds_len,
+		   uint8_t *emp_out, size_t emp_cap);
+int dovi_vsem_unpack(const uint8_t *emp_in, size_t emp_len,
+		     uint8_t *ds_out, size_t ds_cap);
 
 /* Run full Dolby Vision control path and synthesize all Core 1/2/3 registers */
 int dovi_control_path(const struct dovi_ctrl_input *in,

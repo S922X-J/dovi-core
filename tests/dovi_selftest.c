@@ -407,11 +407,92 @@ static void test_pq_and_8bit_promotion(void)
 	assert(cfg.rpu_el_bit_depth == 8);
 }
 
+static void test_vsem_trims_and_g2l(void)
+{
+	/* 1. BT.1886 and HLG g_2_l LUT checks */
+	uint32_t g2l[256];
+	dovi_fill_g2l_lut(DOVI_G2L_SDR_BT1886, g2l);
+	assert(g2l[0] == 1311u);
+	assert(g2l[255] == 26214400u);
+	for (int i = 0; i < 255; i++)
+		assert(g2l[i] <= g2l[i + 1]);
+
+	dovi_fill_g2l_lut(DOVI_G2L_HLG_1000, g2l);
+	assert(g2l[0] == 0u);
+	assert(g2l[255] == 262144000u);
+	for (int i = 0; i < 255; i++)
+		assert(g2l[i] <= g2l[i + 1]);
+
+	/* 2. HDMI 2.1 VSEM / EMP multi-packet pack + unpack + CRC rejection */
+	uint8_t ds[80];
+	ds[0] = 0x46u; ds[1] = 0xd0u; ds[2] = 0x00u; /* Dolby OUI */
+	ds[3] = 0x01u; ds[4] = 0x00u; ds[5] = 0x00u;
+	for (size_t i = 6; i < sizeof(ds); i++)
+		ds[i] = (uint8_t)(i * 7u + 3u);
+
+	uint8_t emp[31 * 8];
+	int emp_len = dovi_vsem_pack(ds, sizeof(ds), emp, sizeof(emp));
+	/* total_ds = 84 -> pkt0(21) + pkt1(28) + pkt2(28) + pkt3(7) = 4 packets = 124 bytes */
+	assert(emp_len == 4 * 31);
+	assert(emp[0] == 0x7fu && emp[1] == 0x80u && emp[2] == 0);
+	assert(emp[3 * 31 + 1] == 0x40u && emp[3 * 31 + 2] == 3);
+
+	uint8_t ds_rt[128];
+	int rt_len = dovi_vsem_unpack(emp, (size_t)emp_len, ds_rt, sizeof(ds_rt));
+	assert(rt_len == (int)sizeof(ds));
+	assert(memcmp(ds, ds_rt, sizeof(ds)) == 0);
+
+	/* Corrupt 1 payload byte -> unpack must reject CRC */
+	emp[31 + 10] ^= 0x01u;
+	assert(dovi_vsem_unpack(emp, (size_t)emp_len, ds_rt, sizeof(ds_rt)) < 0);
+
+	/* 3. L1 + L3 offset + L8 creative trim extraction & LUT modulation */
+	struct dovi_dm_data dm;
+	memset(&dm, 0, sizeof(dm));
+	dm.source_min_pq = 0;
+	dm.source_max_pq = 3696;
+	dm.num_ext_blocks = 3;
+	/* L1: min=10, max=3500, avg=1500 */
+	dm.ext_blocks[0].level = 1; dm.ext_blocks[0].length = 6;
+	dm.ext_blocks[0].payload[1] = 10;
+	dm.ext_blocks[0].payload[2] = (uint8_t)(3500 >> 8); dm.ext_blocks[0].payload[3] = (uint8_t)(3500 & 0xff);
+	dm.ext_blocks[0].payload[4] = (uint8_t)(1500 >> 8); dm.ext_blocks[0].payload[5] = (uint8_t)(1500 & 0xff);
+	/* L3: min_off=+5 (2053), max_off=-100 (1948), avg_off=0 (2048) */
+	dm.ext_blocks[1].level = 3; dm.ext_blocks[1].length = 6;
+	dm.ext_blocks[1].payload[0] = (uint8_t)(2053 >> 8); dm.ext_blocks[1].payload[1] = (uint8_t)(2053 & 0xff);
+	dm.ext_blocks[1].payload[2] = (uint8_t)(1948 >> 8); dm.ext_blocks[1].payload[3] = (uint8_t)(1948 & 0xff);
+	dm.ext_blocks[1].payload[4] = (uint8_t)(2048 >> 8); dm.ext_blocks[1].payload[5] = (uint8_t)(2048 & 0xff);
+	/* L8: idx=27 (1000 nits), slope=2300, offset=2128, power=2200, sat_gain=1600 */
+	dm.ext_blocks[2].level = 8; dm.ext_blocks[2].length = 13;
+	dm.ext_blocks[2].payload[0] = 27;
+	dm.ext_blocks[2].payload[1] = (uint8_t)(2300 >> 8); dm.ext_blocks[2].payload[2] = (uint8_t)(2300 & 0xff);
+	dm.ext_blocks[2].payload[3] = (uint8_t)(2128 >> 8); dm.ext_blocks[2].payload[4] = (uint8_t)(2128 & 0xff);
+	dm.ext_blocks[2].payload[5] = (uint8_t)(2200 >> 8); dm.ext_blocks[2].payload[6] = (uint8_t)(2200 & 0xff);
+	dm.ext_blocks[2].payload[7] = (uint8_t)(2048 >> 8); dm.ext_blocks[2].payload[8] = (uint8_t)(2048 & 0xff);
+	dm.ext_blocks[2].payload[9] = (uint8_t)(1600 >> 8); dm.ext_blocks[2].payload[10] = (uint8_t)(1600 & 0xff);
+
+	struct dovi_trim_params trim;
+	dovi_extract_trim_params(&dm, 3030, &trim);
+	assert(trim.has_trim);
+	assert(trim.src_min_pq == 15);
+	assert(trim.src_max_pq == 3400);
+	assert(trim.trim_slope == 2300);
+	assert(trim.trim_sat_gain == 1600);
+
+	struct dovi_dm_lut_ipcore lut_base, lut_trim;
+	dovi_fill_tm_lut(trim.src_min_pq, trim.src_max_pq, 20, 3030, &lut_base);
+	dovi_fill_tm_lut_ext(&trim, 20, 3030, &lut_trim);
+	/* Trims must alter midtone I and chroma scale S relative to untrimmed curve */
+	assert(lut_trim.tm_lut_i[128] != lut_base.tm_lut_i[128]);
+	assert(lut_trim.tm_lut_s[128] != lut_base.tm_lut_s[128]);
+}
+
 int main(void)
 {
 	test_mel_and_caching();
 	test_profile5_mmr_and_ext_blocks();
 	test_pq_and_8bit_promotion();
+	test_vsem_trims_and_g2l();
 	printf("dovi_selftest: all checks passed\n");
 	return 0;
 }

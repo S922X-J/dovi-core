@@ -863,6 +863,341 @@ void dovi_fill_tm_lut(uint16_t src_min_pq, uint16_t src_max_pq,
 	}
 }
 
+/*
+ * Clean-room 33-point ITU-R BT.1886 (0.005..100 nits, gamma 2.4) and
+ * ITU-R BT.2100 HLG (0..1000 nits, system gamma 1.2) Q18 anchor tables.
+ */
+static const uint32_t bt1886_q18_anchors[33] = {
+	1311u, 16945u, 56837u, 126587u, 230512u, 372228u,
+	554888u, 781320u, 1054097u, 1375596u, 1748028u, 2173471u,
+	2653888u, 3191139u, 3787000u, 4443167u, 5161269u, 5942872u,
+	6789487u, 7702574u, 8683546u, 9733773u, 10854586u, 12047278u,
+	13313111u, 14653312u, 16069079u, 17561585u, 19131972u, 20781362u,
+	22510851u, 24321512u, 26214400u,
+};
+
+static const uint32_t hlg_1000_q18_anchors[33] = {
+	0u, 17125u, 90387u, 239180u, 477066u, 815009u,
+	1262401u, 1827552u, 2517969u, 3340539u, 4301644u, 5407256u,
+	6662995u, 8074182u, 9645878u, 11382915u, 13289922u, 15496920u,
+	18195118u, 21497451u, 25543196u, 30504126u, 36592085u, 44068342u,
+	53255116u, 64549793u, 78442460u, 95537529u, 116580401u, 142490359u,
+	174401126u, 213710893u, 262144000u,
+};
+
+void dovi_fill_g2l_lut(enum dovi_g2l_mode mode, uint32_t g_2_l[256])
+{
+	if (!g_2_l)
+		return;
+
+	const uint32_t *anchors = NULL;
+	if (mode == DOVI_G2L_SDR_BT1886)
+		anchors = bt1886_q18_anchors;
+	else if (mode == DOVI_G2L_HLG_1000)
+		anchors = hlg_1000_q18_anchors;
+
+	if (!anchors) {
+		memset(g_2_l, 0, 256u * sizeof(uint32_t));
+		return;
+	}
+
+	for (uint32_t i = 0; i < 256u; i++) {
+		/* Map i in [0..255] onto 32 segments [0..32] */
+		uint32_t scaled = i * 32u;
+		uint32_t idx = scaled / 255u;
+		uint32_t rem = scaled % 255u;
+		if (idx >= 32u) {
+			g_2_l[i] = anchors[32];
+		} else {
+			uint32_t a = anchors[idx];
+			uint32_t b = anchors[idx + 1u];
+			g_2_l[i] = a + (uint32_t)(((uint64_t)(b - a) * rem + 127u) / 255u);
+		}
+	}
+}
+
+static uint16_t clamp_pq12(int32_t v)
+{
+	if (v < 0)
+		return 0u;
+	if (v > 4095)
+		return 4095u;
+	return (uint16_t)v;
+}
+
+/* Map CMv4.0 L8 target_display_index to approximate 12-bit target max PQ */
+static uint16_t l8_target_idx_to_pq(uint8_t idx)
+{
+	switch (idx) {
+	case 1:  return 2081u; /* 100 nits */
+	case 18: return 2851u; /* 600 nits */
+	case 27: return 3079u; /* 1000 nits */
+	case 37: return 3388u; /* 2000 nits */
+	case 48: return 3696u; /* 4000 nits */
+	default: return 3079u;
+	}
+}
+
+void dovi_extract_trim_params(const struct dovi_dm_data *dm,
+			      uint16_t target_max_pq,
+			      struct dovi_trim_params *out)
+{
+	if (!out)
+		return;
+
+	memset(out, 0, sizeof(*out));
+	out->src_min_pq = dm ? dm->source_min_pq : 0u;
+	out->src_max_pq = dm ? dm->source_max_pq : 3079u;
+	out->src_avg_pq = (uint16_t)((out->src_min_pq + out->src_max_pq) / 2u);
+	out->trim_slope = 2048u;
+	out->trim_offset = 2048u;
+	out->trim_power = 2048u;
+	out->trim_chroma_wt = 2048u;
+	out->trim_sat_gain = 2048u;
+	out->has_trim = false;
+
+	if (!dm)
+		return;
+
+	/* Pass 1: L1 dynamic range and L3 offset */
+	int32_t l3_min_off = 0, l3_max_off = 0, l3_avg_off = 0;
+	for (uint32_t i = 0; i < dm->num_ext_blocks; i++) {
+		const struct dovi_dm_ext_block *blk = &dm->ext_blocks[i];
+		if (blk->level == 1 && blk->length >= 6) {
+			out->src_min_pq = get_be16(&blk->payload[0]);
+			out->src_max_pq = get_be16(&blk->payload[2]);
+			out->src_avg_pq = get_be16(&blk->payload[4]);
+		} else if (blk->level == 3 && blk->length >= 6) {
+			l3_min_off = (int32_t)get_be16(&blk->payload[0]) - 2048;
+			l3_max_off = (int32_t)get_be16(&blk->payload[2]) - 2048;
+			l3_avg_off = (int32_t)get_be16(&blk->payload[4]) - 2048;
+		}
+	}
+	out->src_min_pq = clamp_pq12((int32_t)out->src_min_pq + l3_min_off);
+	out->src_max_pq = clamp_pq12((int32_t)out->src_max_pq + l3_max_off);
+	out->src_avg_pq = clamp_pq12((int32_t)out->src_avg_pq + l3_avg_off);
+
+	/* Pass 2: Choose closest L2 or L8 trim to target_max_pq (preferring L8 if equidistant) */
+	uint32_t best_dist = UINT32_MAX;
+	for (uint32_t i = 0; i < dm->num_ext_blocks; i++) {
+		const struct dovi_dm_ext_block *blk = &dm->ext_blocks[i];
+		if (blk->level == 2 && blk->length >= 14) {
+			uint16_t tpq = get_be16(&blk->payload[0]);
+			uint32_t dist = (tpq > target_max_pq) ? (tpq - target_max_pq)
+							      : (target_max_pq - tpq);
+			if (dist < best_dist) {
+				best_dist = dist;
+				out->trim_slope     = get_be16(&blk->payload[2]);
+				out->trim_offset    = get_be16(&blk->payload[4]);
+				out->trim_power     = get_be16(&blk->payload[6]);
+				out->trim_chroma_wt = get_be16(&blk->payload[8]);
+				out->trim_sat_gain  = get_be16(&blk->payload[10]);
+				out->has_trim = true;
+			}
+		} else if (blk->level == 8 && blk->length >= 13) {
+			uint16_t tpq = l8_target_idx_to_pq(blk->payload[0]);
+			uint32_t dist = (tpq > target_max_pq) ? (tpq - target_max_pq)
+							      : (target_max_pq - tpq);
+			if (dist <= best_dist) {
+				best_dist = dist;
+				out->trim_slope     = get_be16(&blk->payload[1]);
+				out->trim_offset    = get_be16(&blk->payload[3]);
+				out->trim_power     = get_be16(&blk->payload[5]);
+				out->trim_chroma_wt = get_be16(&blk->payload[7]);
+				out->trim_sat_gain  = get_be16(&blk->payload[9]);
+				out->has_trim = true;
+			}
+		}
+	}
+}
+
+void dovi_fill_tm_lut_ext(const struct dovi_trim_params *trim,
+			  uint16_t tgt_min_pq, uint16_t tgt_max_pq,
+			  struct dovi_dm_lut_ipcore *lut)
+{
+	if (!lut)
+		return;
+	if (!trim) {
+		dovi_fill_identity_lut(lut);
+		return;
+	}
+
+	dovi_fill_tm_lut(trim->src_min_pq, trim->src_max_pq,
+			 tgt_min_pq, tgt_max_pq, lut);
+
+	if (!trim->has_trim)
+		return;
+
+	/*
+	 * Apply bounded L2/L8 creative trims in PQ domain:
+	 *   - slope_q12: 2048 -> 1.0 (±25% range around midpoint)
+	 *   - off_pq:    (trim_offset - 2048) / 8 PQ units
+	 *   - power_k:   midtone gamma bow around midpoint
+	 *   - sat_q12:   chroma scale multiplier from trim_sat_gain
+	 */
+	int32_t slope_delta = (int32_t)trim->trim_slope - 2048;   /* [-2048..2047] */
+	int32_t off_pq      = ((int32_t)trim->trim_offset - 2048) / 8;
+	int32_t power_delta = (int32_t)trim->trim_power - 2048;
+	int32_t sat_delta   = (int32_t)trim->trim_sat_gain - 2048;
+
+	int32_t slope_q12 = 4096 + (slope_delta / 2);             /* [0.75..1.25] */
+	int32_t sat_q12   = 4096 + (sat_delta / 2);
+	if (sat_q12 < 1024)
+		sat_q12 = 1024;
+	if (sat_q12 > 6144)
+		sat_q12 = 6144;
+
+	int32_t mid = ((int32_t)tgt_min_pq + (int32_t)tgt_max_pq) / 2;
+	int32_t span = (int32_t)tgt_max_pq - (int32_t)tgt_min_pq;
+	if (span <= 0)
+		span = 1;
+
+	for (uint32_t i = 0; i < 256u; i++) {
+		uint16_t y_pair[2] = {
+			(uint16_t)(lut->tm_lut_i[i] & 0x7fffu),
+			(uint16_t)((lut->tm_lut_i[i] >> 15) & 0x7fffu),
+		};
+		uint16_t s_pair[2] = {
+			(uint16_t)(lut->tm_lut_s[i] & 0x7fffu),
+			(uint16_t)((lut->tm_lut_s[i] >> 15) & 0x7fffu),
+		};
+
+		for (int k = 0; k < 2; k++) {
+			int32_t y = (int32_t)y_pair[k];
+			/* Slope + offset around midpoint */
+			int32_t adj = mid + (int32_t)(((int64_t)(y - mid) * slope_q12) >> 12) + off_pq;
+			/* Parabolic midtone power lift/dip: u*(1-u) peaks at 0.25 at midtone */
+			if (power_delta != 0 && y > (int32_t)tgt_min_pq && y < (int32_t)tgt_max_pq) {
+				int64_t u_q10 = ((int64_t)(y - (int32_t)tgt_min_pq) << 10) / span;
+				int64_t bow_q10 = (u_q10 * (1024LL - u_q10)) >> 10; /* [0..256] */
+				adj += (int32_t)((bow_q10 * power_delta) >> 12);
+			}
+			if (adj < (int32_t)tgt_min_pq)
+				adj = (int32_t)tgt_min_pq;
+			if (adj > (int32_t)tgt_max_pq)
+				adj = (int32_t)tgt_max_pq;
+			y_pair[k] = (uint16_t)adj;
+
+			uint32_t sc = (uint32_t)(((uint64_t)s_pair[k] * (uint32_t)sat_q12) >> 12);
+			if (sc > 0x1fffu)
+				sc = 0x1fffu;
+			s_pair[k] = (uint16_t)sc;
+		}
+		lut->tm_lut_i[i] = pack_lut_pair(y_pair[0], y_pair[1]);
+		lut->tm_lut_s[i] = pack_lut_pair(s_pair[0], s_pair[1]);
+	}
+}
+
+/* -------------------------------------------------------------------------
+ * HDMI 2.1 Dolby Vision VSEM / EMP packetizer & unpacker
+ * (exact wire format verified against vsem_unpack at 0x9cc..0xae8)
+ * ------------------------------------------------------------------------- */
+int dovi_vsem_pack(const uint8_t *ds_payload, size_t ds_len,
+		   uint8_t *emp_out, size_t emp_cap)
+{
+	if (!ds_payload || !emp_out || ds_len < 6u || ds_len > 3900u)
+		return -1;
+
+	/* Append 4-byte BE MPEG-2 CRC-32 over ds_payload[6..ds_len-1] */
+	size_t total_ds = ds_len + 4u;
+	uint32_t crc = dovi_rpu_crc32(ds_payload + 6u, ds_len - 6u, 0u);
+
+	/* First packet carries 21 data-set bytes; each continuation packet carries 28 */
+	size_t num_pkts = 1u;
+	if (total_ds > 21u)
+		num_pkts += (total_ds - 21u + 27u) / 28u;
+	if (num_pkts > 255u || num_pkts * 31u > emp_cap)
+		return -1;
+
+	/* Linearize data set + CRC into temporary scratch */
+	uint8_t full_ds[4096];
+	memcpy(full_ds, ds_payload, ds_len);
+	full_ds[ds_len + 0u] = (uint8_t)(crc >> 24);
+	full_ds[ds_len + 1u] = (uint8_t)((crc >> 16) & 0xffu);
+	full_ds[ds_len + 2u] = (uint8_t)((crc >> 8) & 0xffu);
+	full_ds[ds_len + 3u] = (uint8_t)(crc & 0xffu);
+
+	size_t ds_off = 0u;
+	for (size_t p = 0; p < num_pkts; p++) {
+		uint8_t *pkt = emp_out + p * 31u;
+		memset(pkt, 0, 31u);
+		pkt[0] = 0x7fu; /* HDMI EMP packet type */
+		pkt[1] = (uint8_t)(((p == 0u) ? 0x80u : 0x00u) |
+				   ((p + 1u == num_pkts) ? 0x40u : 0x00u));
+		pkt[2] = (uint8_t)p;
+
+		if (p == 0u) {
+			/* PB0..PB6: 7-byte EMP header */
+			pkt[3] = 0x84u; /* New=1, VFR=1 */
+			pkt[4] = 0x00u;
+			pkt[5] = 0x00u; /* Organization_ID = 0 (Vendor-Specific) */
+			pkt[6] = 0x00u; /* Data_Set_Tag MSB */
+			pkt[7] = 0x00u; /* Data_Set_Tag LSB */
+			pkt[8] = (uint8_t)(total_ds >> 8);
+			pkt[9] = (uint8_t)(total_ds & 0xffu);
+
+			size_t chunk = (total_ds < 21u) ? total_ds : 21u;
+			memcpy(pkt + 10u, full_ds, chunk);
+			ds_off = chunk;
+		} else {
+			size_t rem = total_ds - ds_off;
+			size_t chunk = (rem < 28u) ? rem : 28u;
+			memcpy(pkt + 3u, full_ds + ds_off, chunk);
+			ds_off += chunk;
+		}
+	}
+
+	return (int)(num_pkts * 31u);
+}
+
+int dovi_vsem_unpack(const uint8_t *emp_in, size_t emp_len,
+		     uint8_t *ds_out, size_t ds_cap)
+{
+	if (!emp_in || !ds_out || emp_len < 31u)
+		return -1;
+
+	/* First packet must have First bit (0x80) set in HB1 */
+	if ((emp_in[1] & 0x80u) == 0u)
+		return -1;
+
+	uint16_t total_ds = (uint16_t)(((uint16_t)emp_in[8] << 8) | emp_in[9]);
+	if (total_ds < 10u || total_ds > 4040u)
+		return -1;
+	size_t payload_len = (size_t)total_ds - 4u;
+	if (payload_len > ds_cap)
+		return -1;
+
+	uint8_t full_ds[4096];
+	size_t copied = (total_ds < 21u) ? (size_t)total_ds : 21u;
+	memcpy(full_ds, emp_in + 10u, copied);
+
+	bool found_last = (emp_in[1] & 0x40u) != 0u;
+	size_t pkt_idx = 1u;
+
+	while (!found_last && copied < total_ds) {
+		if ((pkt_idx + 1u) * 31u > emp_len)
+			return -1;
+		const uint8_t *pkt = emp_in + pkt_idx * 31u;
+		found_last = (pkt[1] & 0x40u) != 0u;
+		size_t rem = (size_t)total_ds - copied;
+		size_t chunk = (rem < 28u) ? rem : 28u;
+		memcpy(full_ds + copied, pkt + 3u, chunk);
+		copied += chunk;
+		pkt_idx++;
+	}
+
+	if (!found_last || copied < total_ds)
+		return -1;
+
+	/* Verify MPEG-2 CRC-32 over full_ds[6..total_ds-1] == 0 (matches 0xa78..0xab4) */
+	uint32_t rem_crc = dovi_rpu_crc32(full_ds + 6u, (size_t)total_ds - 6u, 0u);
+	if (rem_crc != 0u)
+		return -1;
+
+	memcpy(ds_out, full_ds, payload_len);
+	return (int)payload_len;
+}
+
 /* -------------------------------------------------------------------------
  * End-to-end Dolby Vision control path
  * ------------------------------------------------------------------------- */
@@ -1006,22 +1341,10 @@ int dovi_control_path(const struct dovi_ctrl_input *in,
 		}
 	}
 
-	/* 6. Synthesize Core 1 DM LUT */
+	/* 6. Synthesize Core 1 DM LUT (+ g_2_l for SDR/HLG inputs) */
 	if (tv_led || (in->dst_format == DOVI_FORMAT_HDR10 && in->dovi2hdr10_nomapping)) {
 		dovi_fill_identity_lut(&out->dm_lut1);
 	} else {
-		uint16_t s_min = dm ? dm->source_min_pq : 0u;
-		uint16_t s_max = dm ? dm->source_max_pq : 3079u;
-		/* Refine source range from L1 if present */
-		if (dm) {
-			for (uint32_t i = 0; i < dm->num_ext_blocks; i++) {
-				if (dm->ext_blocks[i].level == 1 && dm->ext_blocks[i].length >= 6) {
-					s_min = get_be16(&dm->ext_blocks[i].payload[0]);
-					s_max = get_be16(&dm->ext_blocks[i].payload[2]);
-					break;
-				}
-			}
-		}
 		uint16_t t_min = out->vsvdb.valid ? out->vsvdb.t_min_pq : 0u;
 		uint16_t t_max;
 		if (in->dst_format == DOVI_FORMAT_SDR || in->dst_format == DOVI_FORMAT_SDR10)
@@ -1029,7 +1352,18 @@ int dovi_control_path(const struct dovi_ctrl_input *in,
 		else
 			t_max = out->vsvdb.valid ? out->vsvdb.t_max_pq : 3079u;
 
-		dovi_fill_tm_lut(s_min, s_max, t_min, t_max, &out->dm_lut1);
+		struct dovi_trim_params trim;
+		dovi_extract_trim_params(dm, t_max, &trim);
+		dovi_fill_tm_lut_ext(&trim, t_min, t_max, &out->dm_lut1);
+	}
+
+	if (in->src_format == DOVI_FORMAT_SDR || in->src_format == DOVI_FORMAT_SDR10 ||
+	    in->src_format == DOVI_FORMAT_SDR_2020) {
+		out->dm_reg1.eotf = 0u; /* Gamma LUT */
+		dovi_fill_g2l_lut(DOVI_G2L_SDR_BT1886, out->dm_lut1.g_2_l);
+	} else if (in->src_format == DOVI_FORMAT_HLG) {
+		out->dm_reg1.eotf = 0u; /* Gamma LUT */
+		dovi_fill_g2l_lut(DOVI_G2L_HLG_1000, out->dm_lut1.g_2_l);
 	}
 
 	/* 7. Synthesize Core 2 (OSD/Graphics) DM defaults */
@@ -1063,6 +1397,7 @@ int dovi_control_path(const struct dovi_ctrl_input *in,
 		out->dm_reg2.c2d_coeff5 = packed[4];
 		out->dm_reg2.vdr_res = (gw & 0x1fffu) | ((gh & 0x1fffu) << 13);
 		dovi_fill_identity_lut(&out->dm_lut2);
+		dovi_fill_g2l_lut(DOVI_G2L_SDR_BT1886, out->dm_lut2.g_2_l);
 	}
 
 	/* 8. Synthesize Core 3 DM registers (dm_reg_ipcore3) & operating mode */

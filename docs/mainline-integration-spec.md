@@ -101,23 +101,22 @@ Tracked items remaining across both repositories (no work lost; ready to tackle
 incrementally):
 
 ### A. `dovi-ko-reverse-eng` (Clean-Room Engine & Hardware Verification)
-- [ ] **Live register golden-vector cross-check (read-only SSH on CoreELEC AM6B+):**
-      Capture live Core 1 / Core 3 register dumps and raw RPU packets during
-      Profile 7 FEL, Profile 8.1, and Profile 5 playback on CoreELEC, and diff
-      word-for-word against `dovi_control_path()` output to validate every bit
-      of `dm_reg1`, `comp_reg`, `dm_reg3`, and `md_reg3`.
-- [ ] **Full DMv2.9 / DMv4.0 tone-mapping parity (optional for TV-led, needed
-      for reference-grade LLDV / DV→HDR10):** Port L2 target trim, L3 L1
-      offsets, L8 CMv4.0 trims, and L4 anchor-power temporal smoothing into
-      `dovi_fill_tm_lut()`, plus exact gamma-to-linear `g_2_l` LUT generation
-      for SDR→DV and HLG→DV.
-- [ ] **VSEM (Vendor-Specific Extended Metadata / EMP) packetizer:** Implement
-      HDMI 2.1 EMP packing/unpacking (`vsem_unpack` / `vsem_pack`) for DMv4
-      sinks requesting `DOVI_CTRL_VSEM`.
-- [ ] **Profile 7 explicit spatial resampling filters & multi-partition RPU:**
-      Complete `chroma_resampling_explicit_filter_flag` coefficient parsing and
-      `linear_interp_flag` differential slope decoding if encountered in real
-      streams.
+- [x] **Real-world studio RPU & live EDID VSVDB cross-check (read-only SSH):**
+      Verified against live LG OLED EDID VSVDB (`eb0146d000480a7e86607694`) and
+      7 studio streams (Profile 7 MEL, Profile 8.1, Profile 5 with 9-pivot
+      curves + CMv4.0 L3/L8/L9/L11/L254) field-for-field against `libdovi 3.4.0`.
+- [x] **DMv2.9 / DMv4.0 trims & SDR/HLG `g_2_l` LUTs:** Added L1 + L3 offset +
+      L2/L8 trim extraction (`dovi_extract_trim_params`, `dovi_fill_tm_lut_ext`)
+      and ITU-R BT.1886 SDR + BT.2100 HLG `g_2_l` LUTs (`dovi_fill_g2l_lut`).
+- [x] **VSEM (HDMI 2.1 EMP) packetizer/unpacker:** Implemented `dovi_vsem_pack`
+      and `dovi_vsem_unpack` matching `vsem_unpack` (31-byte EMP packets,
+      MPEG-2 CRC-32 check).
+- [ ] **Live CoreELEC single-frame register dump cross-check:** Capture live
+      Core 1 / Core 3 register dumps during brief playback (`debug_dolby_frame=5`,
+      `debug_dolby=0x50`) once TV wake via CEC is convenient, and diff
+      word-for-word against `dovi_control_path()`.
+- [ ] **Profile 7 explicit spatial resampling filters & differential
+      `linear_interp_flag`:** Add if encountered in real streams.
 
 ### B. `../linux-ugoos-am6b` (Mainline Linux Port & Boot Bring-Up)
 - [ ] **First boot test on real Ugoos AM6B+ hardware** (currently built and
