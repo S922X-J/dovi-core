@@ -1255,13 +1255,10 @@ pub fn build_output_dm(in_dm: Option<&DmData>, out_dm: &mut DmData) {
 
     let n = (out_dm.num_ext_blocks as usize).min(MAX_EXT_BLOCKS);
     let mut l1_idx: Option<usize> = None;
-    let mut has_l254 = false;
     for i in 0..n {
-        if out_dm.ext_blocks[i].level == 1 && l1_idx.is_none() {
+        if out_dm.ext_blocks[i].level == 1 {
             l1_idx = Some(i);
-        }
-        if out_dm.ext_blocks[i].level == 254 {
-            has_l254 = true;
+            break;
         }
     }
 
@@ -1293,19 +1290,6 @@ pub fn build_output_dm(in_dm: Option<&DmData>, out_dm: &mut DmData) {
         l1.payload[4] = (avg_pq >> 8) as u8;
         l1.payload[5] = (avg_pq & 0xff) as u8;
         out_dm.ext_blocks[0] = l1;
-    }
-
-    if !has_l254 && (out_dm.num_ext_blocks as usize) < MAX_EXT_BLOCKS {
-        let idx = out_dm.num_ext_blocks as usize;
-        let mut blk = DmExtBlock {
-            length: 2,
-            level: 254,
-            payload: [0; MAX_EXT_PAYLOAD],
-        };
-        blk.payload[0] = 0x00; // dm_mode = 0
-        blk.payload[1] = 0x02; // dm_version_index = 2
-        out_dm.ext_blocks[idx] = blk;
-        out_dm.num_ext_blocks += 1;
     }
 }
 

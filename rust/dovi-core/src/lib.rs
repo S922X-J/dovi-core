@@ -486,7 +486,7 @@ mod tests {
 
     #[test]
     fn output_dm_and_md_reg3_edge_cases() {
-        // None input -> default IPT DM + leading synthesized L1 + appended L254
+        // None input -> default IPT DM + leading synthesized L1 (no unsolicited L254)
         let mut out_dm = DmData::default();
         build_output_dm(None, &mut out_dm);
         assert_eq!(out_dm.signal_eotf, 0xffff);
@@ -497,22 +497,20 @@ mod tests {
         assert_eq!(out_dm.source_min_pq, 0);
         assert_eq!(out_dm.source_max_pq, 3079);
         assert_eq!(out_dm.source_diagonal, 42);
-        assert_eq!(out_dm.num_ext_blocks, 2);
+        assert_eq!(out_dm.num_ext_blocks, 1);
         assert_eq!(out_dm.ext_blocks[0].level, 1);
         assert_eq!(out_dm.ext_blocks[0].length, 6);
         // min=0, max=3079 (0x0c07), avg=1539 (0x0603)
         assert_eq!(&out_dm.ext_blocks[0].payload[..6], &[0x00, 0x00, 0x0c, 0x07, 0x06, 0x03]);
-        assert_eq!(out_dm.ext_blocks[1].level, 254);
-        assert_eq!(out_dm.ext_blocks[1].length, 2);
-        assert_eq!(&out_dm.ext_blocks[1].payload[..2], &[0x00, 0x02]);
 
         let mut dm_bytes = [0u8; 509];
         let dm_len = dm_to_bytes(&out_dm, &mut dm_bytes).unwrap();
-        assert_eq!(dm_len, 89); // 71 + (5+6) L1 + (5+2) L254
+        assert_eq!(dm_len, 82); // 71 + (5+6) L1
+        assert_eq!(dm_bytes[70], 1);
 
         let mut md = MdRegIpcore3::default();
         pack_md_core3(&dm_bytes[..dm_len], &mut md).unwrap();
-        assert_eq!(md.size, 23); // 1 + ceil(88/4)
+        assert_eq!(md.size, 22); // 1 + ceil(81/4)
         assert_eq!(md.raw_metadata[0], ((dm_len as u32) << 8) | (dm_bytes[0] as u32));
         // Golden MD_REG3_001 (col-0 8194 = 0x2002 -> LE32 0x0302_2000) and MD_REG3_008..013 (inv CT(0.02))
         assert_eq!(md.raw_metadata[1] & 0xffff_ff00, 0x0302_2000);
@@ -524,14 +522,31 @@ mod tests {
         assert_eq!(md.raw_metadata[13], 0x00ff_ffb8);
         assert_eq!(md.raw_metadata[16], 0x0001_0102); // Golden CORE3_MD_REG3_016 (IPT, 4:2:2, Full)
 
-        // Existing L1 + L254 must not be duplicated
+        // Existing L1 must not be duplicated
         let mut out_dm2 = DmData::default();
         build_output_dm(Some(&out_dm), &mut out_dm2);
-        assert_eq!(out_dm2.num_ext_blocks, 2);
+        assert_eq!(out_dm2.num_ext_blocks, 1);
         assert_eq!(out_dm2.ext_blocks[0].level, 1);
-        assert_eq!(out_dm2.ext_blocks[1].level, 254);
 
-        // Existing L1 at index > 0 is rotated to index 0 while preserving order
+        // Native CMv4.0 L254 is preserved when present in input DM
+        let mut cm4_in = DmData {
+            num_ext_blocks: 1,
+            ..DmData::default()
+        };
+        cm4_in.ext_blocks[0] = DmExtBlock {
+            length: 2,
+            level: 254,
+            payload: [0; 64],
+        };
+        cm4_in.ext_blocks[0].payload[0] = 0x00;
+        cm4_in.ext_blocks[0].payload[1] = 0x02;
+        let mut cm4_out = DmData::default();
+        build_output_dm(Some(&cm4_in), &mut cm4_out);
+        assert_eq!(cm4_out.num_ext_blocks, 2);
+        assert_eq!(cm4_out.ext_blocks[0].level, 1);
+        assert_eq!(cm4_out.ext_blocks[1].level, 254);
+
+        // Existing L1 at index > 0 is rotated to index 0 while preserving order (no synthetic L254)
         let mut rot_in = DmData {
             num_ext_blocks: 2,
             ..DmData::default()
@@ -549,11 +564,10 @@ mod tests {
         rot_in.ext_blocks[1].payload[2] = 0x0a;
         let mut rot_out = DmData::default();
         build_output_dm(Some(&rot_in), &mut rot_out);
-        assert_eq!(rot_out.num_ext_blocks, 3);
+        assert_eq!(rot_out.num_ext_blocks, 2);
         assert_eq!(rot_out.ext_blocks[0].level, 1);
         assert_eq!(rot_out.ext_blocks[0].payload[2], 0x0a);
         assert_eq!(rot_out.ext_blocks[1].level, 6);
-        assert_eq!(rot_out.ext_blocks[2].level, 254);
 
         // Full 64-block DM without L1 or L254 must not overflow
         let mut full_dm = DmData {

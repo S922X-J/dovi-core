@@ -749,6 +749,10 @@ class TestRustParity(unittest.TestCase):
                     rmd = DoviMdReg3()
                     self.assertEqual(self.rlib.dovi_rs_pack_md_core3(rdm_bytes, rlen, ctypes.byref(rmd)), 0)
                     self.assertEqual(rmd.raw_metadata[16], 0x00010102, f"{tag}: CORE3_MD_REG3_016")
+                    if rpu_tag == "no-rpu":
+                        self.assertEqual(rlen, 82, f"{tag}: single-L1 CMv2.9 dm_bytes_len")
+                        self.assertEqual(rdm_bytes[70], 1, f"{tag}: single-L1 CMv2.9 num_ext_blocks")
+                        self.assertEqual(rmd.size, 22, f"{tag}: single-L1 CMv2.9 md_reg3.size")
                     self.assertEqual(bytes(rmd), bytes(cout.md_reg3), f"{tag}: md_reg3")
 
         # 2. Differential parity on dovi_build_output_dm + dm_to_bytes + pack_md_core3
@@ -757,6 +761,8 @@ class TestRustParity(unittest.TestCase):
         r_out_dm = DoviDmData()
         self.clib.dovi_build_output_dm(None, ctypes.byref(c_out_dm))
         self.assertEqual(self.rlib.dovi_rs_build_output_dm(None, ctypes.byref(r_out_dm)), 0)
+        self.assertEqual(r_out_dm.num_ext_blocks, 1)
+        self.assertEqual(r_out_dm.ext_blocks[0].level, 1)
         self._assert_dm_equal(r_out_dm, c_out_dm, "output_dm(NULL)")
 
         rng = random.Random(2026121102)
@@ -775,15 +781,15 @@ class TestRustParity(unittest.TestCase):
             in_dm.source_diagonal = rng.randint(20, 100)
 
             if trial == 0:
-                nblk = 64  # boundary: full ext_blocks without L1/L254
+                nblk = 64  # boundary: full ext_blocks without L1
             elif trial == 1:
-                nblk = 1  # existing L254 (no L1 -> synthesize leading L1)
+                nblk = 1  # existing native L254 preserved (no L1 -> synthesize leading L1)
             elif trial == 2:
                 nblk = 64  # test clamping when num_ext_blocks > 64 (with L1 at idx 63)
             elif trial == 3:
                 nblk = 3  # existing L1 at index 2 -> rotated to index 0
             elif trial == 4:
-                nblk = 63  # room for leading L1 only (no room for L254)
+                nblk = 63  # room for leading L1 (fills all 64 blocks)
             else:
                 nblk = rng.randint(0, 8)
             in_dm.num_ext_blocks = 100 if trial == 2 else nblk
@@ -823,6 +829,10 @@ class TestRustParity(unittest.TestCase):
             self.assertEqual(
                 self.rlib.dovi_rs_build_output_dm(ctypes.byref(in_dm), ctypes.byref(r_out_dm)), 0
             )
+            if trial == 1:
+                self.assertEqual(r_out_dm.num_ext_blocks, 2)
+                self.assertEqual(r_out_dm.ext_blocks[0].level, 1)
+                self.assertEqual(r_out_dm.ext_blocks[1].level, 254)
             self._assert_dm_equal(r_out_dm, c_out_dm, f"output_dm trial={trial}")
 
             c_bytes = (ctypes.c_uint8 * 509)()
