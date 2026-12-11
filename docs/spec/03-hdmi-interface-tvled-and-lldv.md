@@ -66,8 +66,8 @@ Otherwise (VSVDB v0 22-byte, VSVDB v1 15-byte, VSVDB v1 12-byte with `low_latenc
 1. **Direct Byte MMIO on G12A/G12B (`[VERIFIED-HW]`, `meson_dw_hdmi.c:246-273`):**
    - Unlike GXBB/GXL (which use indirect `ADDR_PORT`/`DATA_PORT` bridges), G12A/G12B map `dw-hdmi` registers as **direct 8-bit MMIO bytes at `0xff600000 + reg_offset`** (`readb`/`writeb`):
      - `HDMI_TX_INVID0` (`0x0200` / `0xff600200`), `HDMI_MC_FLOWCTRL` (`0x4004` / `0xff604004`), `HDMI_CSC_CFG` (`0x4100` / `0xff604100`)
-     - `HDMI_FC_AVICONF0..3` (`0x1019..0x101c` / `0xff601019..0xff60101c`)
-     - `HDMI_FC_VSDSIZE` (`0x1028` / `0xff601028`), `HDMI_FC_VSDIEEEID0..2` (`0x1029..0x102b` / `0xff601029..0xff60102b`, holding `[0]=PB1=0x46, [1]=PB2=0xd0, [2]=PB3=0x00`), `HDMI_FC_VSDPAYLOAD0..23` (`0x1032..0x1049` / `0xff601032..0xff601049`)
+     - `HDMI_FC_AVICONF3` (`0x1017` / `0xff601017`), `HDMI_FC_AVICONF0..2` (`0x1019..0x101b` / `0xff601019..0xff60101b`), `HDMI_FC_AVIVID` (`0x101c` / `0xff60101c`)
+     - `HDMI_FC_VSDIEEEID0` (`0x1029` / `0xff601029`, `PB1 = 0x46`), `HDMI_FC_VSDSIZE` (`0x102a` / `0xff60102a`, `HB2 = 0x1b`), `HDMI_FC_VSDIEEEID1..2` (`0x1030..0x1031` / `0xff601030..0xff601031`, `PB2 = 0xd0, PB3 = 0x00`; `0x102b..0x102f` reserved), `HDMI_FC_VSDPAYLOAD0..23` (`0x1032..0x1049` / `0xff601032..0xff601049`)
      - `HDMI_FC_DATAUTO0..2` (`0x10b3..0x10b5` / `0xff6010b3..0xff6010b5`)
      - `HDMI_FC_PACKET_TX_EN` (`0x10e3` / `0xff6010e3`: `BIT(4) = VSD_ENABLE [0x10]`, `BIT(7) = DRM_ENABLE [0x80]`)
 2. **Every-Frame Dynamic VSIF Scheduling (`[OBSERVED-KO]`, `hdmi_tx_hw.c:2548-2552`):**
