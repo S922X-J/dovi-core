@@ -1,0 +1,191 @@
+# Part 3: HDMI Interface — VSVDB, VSIF/VSEM, TV-LED Tunneling, LLDV, and HDR10
+
+**Provenance Key:** `[VERIFIED-HW]` live-verified on Ugoos AM6B+ (`S922X-J` / `G12B`) + LG OLED; `[OBSERVED-KO]` directly observed in `dovi.ko` (`5.15_2.6_dovi_patched_fix_fel.ko`) disassembly and `amdv_hw.c`; `[INFERRED]` clean-room reconstruction or silicon hypothesis.
+
+---
+
+## 3.1 Sink EDID VSVDB Parsing (Versions 0, 1, and 2) `[VERIFIED-HW]` / `[OBSERVED-KO]`
+
+Dolby Vision sinks advertise capabilities in a CTA-861 Extended Vendor-Specific Video Data Block (VSVDB):
+- **Header (`buf[0..4]`):**
+  - `buf[0]`: `(tag=7 << 5) | (blk_len - 1)` -> `(buf[0] & 0xe0) == 0xe0`, `blk_len = (buf[0] & 0x1f) + 1` (`12 <= blk_len <= 32`).
+  - `buf[1]`: `0x01` (Extended Tag Code: Vendor-Specific Video Data Block).
+  - `buf[2..4]`: `0x46, 0xd0, 0x00` (Dolby Laboratories IEEE OUI `0x00D046`, little-endian).
+- **Common Byte `buf[5]`:**
+  - `version = (buf[5] >> 5) & 0x07` (`0`, `1`, or `2`).
+  - `dm_raw = (buf[5] >> 2) & 0x07` -> `dm_version = (dm_raw == 0) ? 2 : (dm_raw == 1) ? 3 : 4`.
+  - `supports_2160p60 = (version == 2) ? true : ((buf[5] & 0x01) != 0)`.
+
+### Per-Version Capability, PQ Luminance, and Q26 Primary Decoding (`commit_reg` `0x12bc..0x15a4`) `[VERIFIED-HW]` / `[OBSERVED-KO]`
+
+Display chromaticity coordinates are decoded into signed **Q26** fixed-point (`1.0 = 2^26 = 0x04000000`), defaulting to D65 white (`wx = 0x0140346e`, `wy = 0x0150e560`) and BT.2020 primaries when unparsed:
+
+| Version & Size | Transport & Capability Flags | `t_min_pq` / `t_max_pq` (`0..4095`) | Q26 Primaries (`rx, ry, gx, gy, bx, by, wx, wy`) | Provenance |
+| --- | --- | --- | --- | --- |
+| **v2 (`12 B`)** | `yuv422_12b = buf[5].0`<br/>`backlight_ctrl = buf[5].1`<br/>`global_dimming = buf[6].2`<br/>`v2_interface = buf[7][1:0]`<br/>`10b_12b_444 = (buf[8].0<<1)\|buf[9].0`<br/>`std_mode = v2_interface in {2,3}`<br/>`low_latency = true` | `t_min_pq = ((buf[6] >> 3) & 0x1f) * 20`<br/>`t_max_pq = 2055 + ((buf[7] >> 3) & 0x1f) * 65` | `rx = (((buf[10]>>3)&0x1f)<<18) \| 0x02800000`<br/>`ry = (((buf[11]>>3)&0x1f)<<18) \| 0x01000000`<br/>`gx = ((buf[8]>>1)&0x7f) << 18`<br/>`gy = (((buf[9]>>1)&0x7f)<<18) \| 0x02000000`<br/>`bx = ((buf[10]&0x07)<<18) \| 0x00800000`<br/>`by = ((buf[11]&0x07)<<18) \| 0x00200000`<br/>`wx, wy = D65` | `[VERIFIED-HW]` |
+| **v1 (`12 B`)** | `yuv422_12b = buf[5].0`<br/>`global_dimming = buf[6].0`<br/>`std_mode = true`<br/>`low_latency = buf[8].0` | `tmin_c = (buf[7]>>1)&0x7f`<br/>`tmax_c = (buf[6]>>1)&0x7f`<br/>`Tmax = min(100 + 50*tmax_c, 10000)` nits -> `l_to_pq12(Tmax<<18)`<br/>`Tmin_q18 = (tmin_c^2 * 2^18) / 127^2` -> `l_to_pq12(Tmin_q18)` | `ry_b = ((buf[11]&7)<<2) \| ((buf[10]&1)<<1) \| (buf[9]&1)`<br/>`rx = (((buf[11]>>3)&0x1f)<<18) \| 0x02800000`<br/>`ry = (ry_b << 18) \| 0x01000000`<br/>`gx = ((buf[9]>>1)&0x7f) << 18`<br/>`gy = (((buf[10]>>1)&0x7f)<<18) \| 0x02000000`<br/>`bx = (((buf[8]>>5)&7)<<18) \| 0x00800000`<br/>`by = (((buf[8]>>2)&7)<<18) \| 0x00200000` | `[OBSERVED-KO]` |
+| **v1 (`15 B`)** | Same as v1 `12 B`, except `low_latency = false` | Same `Tmin` / `Tmax` nit formulas as v1 `12 B` | `rx..by = round(buf[9..14] * 2^26 / 256)`<br/>`wx, wy = D65` | `[OBSERVED-KO]` |
+| **v0 (`22 B`)** | `yuv422_12b = buf[5].0`<br/>`global_dimming = buf[5].2`<br/>`std_mode = true`<br/>`low_latency = false` | `t_min_pq = (buf[18]>>4) \| (buf[19]<<4)`<br/>`t_max_pq = (buf[18]&0xf) \| (buf[20]<<4)` | `4` groups `(k = 0..3 -> R, G, B, W)` at `b = 6 + 3k`:<br/>`x = ((buf[b]>>4)<<14) \| (buf[b+1]<<18)`<br/>`y = ((buf[b]&0xf)<<14) \| (buf[b+2]<<18)` | `[OBSERVED-KO]` |
+
+*(VSVDB v2 `v2_interface` codes: `0` = LLDV YUV422 only; `1` = LLDV YUV422 + 10/12b RGB/YUV444; `2` = Standard TV-LED + LLDV YUV422; `3` = Standard TV-LED + LLDV YUV422 + 10/12b 4:4:4.)*
+
+---
+
+## 3.2 HDMI Vendor-Specific InfoFrames (31B Dolby VSIF & 28B HDMI 1.4b VSIF) `[VERIFIED-HW]` / `[OBSERVED-KO]`
+
+### VSIF Format Selection (`get_dolby_control_data` `0xec8`) `[OBSERVED-KO]`
+
+`dovi_build_vsif()` emits the **31-byte Dolby OUI VSIF** whenever:
+```text
+param.lowlatency != 0
+|| (vsvdb.valid && (vsvdb.version == 2
+                    || (vsvdb.version == 1 && vsvdb.length == 12 && vsvdb.low_latency)))
+```
+Otherwise (VSVDB v0 22-byte, VSVDB v1 15-byte, VSVDB v1 12-byte with `low_latency == 0`, or missing VSVDB in TV-LED mode), it emits the **28-byte legacy HDMI 1.4b VSIF** (`OUI 0x000C03`).
+
+### Exact VSIF Wire Packet Layout `[VERIFIED-HW]` / `[OBSERVED-KO]`
+
+| Byte | InfoFrame Slot | 31-Byte Dolby VSIF (`OUI 0x00D046`) | 28-Byte Legacy HDMI 1.4b VSIF (`OUI 0x000C03`) |
+| ---: | --- | --- | --- |
+| `0` | `HB0` | `0x81` (Vendor-Specific InfoFrame) | `0x81` |
+| `1` | `HB1` | `0x01` (Version `1`) | `0x01` |
+| `2` | `HB2` | `0x1b` (Payload length `= 27`) | `0x18` (Payload length `= 24`) |
+| `3` | `PB0` (Checksum) | `0 - (sum(byte[0..30 \ {3}]) & 0xff)` | `0 - (sum(byte[0..27 \ {3}]) & 0xff)` (`0x57` when `PB4..24 == 0`) |
+| `4..6` | `PB1..PB3` (OUI) | `0x46, 0xd0, 0x00` (`0x00D046` LE) | `0x03, 0x0c, 0x00` (`0x000C03` LE) |
+| `7` | `PB4` | `[7:5] = src_dm_version & 7`<br/>`bit 1 = dolby_vision_signal` (`1`)<br/>`bit 0 = low_latency` (`0`=TV-LED, `1`=LLDV) | `0x00` (`HDMI_Video_Format = 0`) |
+| `8` | `PB5` | `bit 7 = backlight_ctrl_md_present`<br/>`bit 6 = auxi_md_present` (`L255`)<br/>`bit 5 = l11_md_present` (`L11`)<br/>`[3:0] = (eff_tmax_pq >> 8) & 0x0f` | `0x00` |
+| `9` | `PB6` | `eff_tmax_pq & 0xff` | `0x00` |
+| `10..12` | `PB7..PB9` | `L255`: `auxi_runmode, auxi_runversion, auxi_debug0` (`0` if absent) | `0x00, 0x00, 0x00` |
+| `13..16` | `PB10..PB13` | `L11`: `content_type, intended_white_point, l11_byte2, l11_byte3` (`0` if absent) | `0x00 .. 0x00` |
+| `17..end` | `PB14..PB27/24` | `0x00` reserved padding through byte `30` | `0x00` reserved padding through byte `27` |
+
+### HDMI InfoFrame Coordination Rules (`dw-hdmi`) `[VERIFIED-HW]`
+
+1. **DRM InfoFrame Mutual Exclusion:** When Dolby Vision VSIF transmission is active (`TV-LED` or `LLDV`), the CTA-861.3 HDR10 Dynamic Range and Mastering InfoFrame (`0x87`) **must be disabled/suppressed**. Sending both simultaneously causes LG/Sony/Panasonic sinks to flap between HDR10 and Dolby Vision.
+2. **AVI InfoFrame Alignment:**
+   - **TV-LED:** `RGB 4:4:4`, **Full Quantization Range**, `ITU-R BT.2020` colorimetry.
+   - **LLDV YUV422:** `YCbCr 4:2:2`, `ITU-R BT.2020` colorimetry.
+3. **Hotplug Reconnect:** Clear cached `vsi_sent` state on HPD disconnect so identical VSIF bytes are re-written into `dw-hdmi` packet RAM after sink hotplug.
+
+---
+
+## 3.3 TV-LED `mode=5` RGB8 Tunneling, `GenerateOutputMd`, and `md_reg3` `[VERIFIED-HW]`
+
+### Hardware RGB8 Tunneling Architecture `[VERIFIED-HW]`
+
+In Standard ("TV-LED") Dolby Vision (`CORE3_REG_START + 1 = 5`, `CORE3_SWAP_CTRL6 = 0x10000000`):
+- **Pixel Payload:** Core 3 OMap outputs **12-bit full-range `2%`-crosstalk IPT** (`rgb2yuv = k_lms_to_ipt_q12`, `off = 0, 0x800, 0x800`) tunneled across an **8-bit full-range RGB 4:4:4** (`MEDIA_BUS_FMT_RGB888_1X24`) HDMI link.
+- **Silicon Metadata Embedding:** Core 3 hardware takes the unpacked DM byte sequence from `md_reg3` (`0x3624..`), computes the HDMI baseband DM packetization, CRC, scrambling, and pixel-LSB embedding directly in RTL.
+- **Bit-Exactness Requirement:** Every downstream stage (`VPP_MATRIX_CTRL = 0`, `VPU_HDMI_FMT_CTRL = 0x08` disabling 12->10 rounding, `VPU_HDMI_DITH_CNTL[4] = 0` disabling 10->8 dithering, `dw-hdmi` CSC bypassed) **must** pass all 24 RGB bits unmodified; any rounding or dithering destroys the LSB-tunneled metadata and drops the TV out of Dolby Vision.
+
+### Why `GenerateOutputMd` (`dovi_build_output_dm`) Is Mandatory `[VERIFIED-HW]`
+
+In `dovi.ko` v2.6 (`GenerateOutputMd` at `0x7878..0x7c40`), `md_reg3` **never** transmits an input Profile 7/8 RPU's `dm_data` header verbatim:
+- An input Profile 7/8 RPU advertises `signal_color_space = 0` (`YCbCr`), `10-bit`, `SMPTE` range, and BT.2020 `ycc_to_rgb_coef`.
+- Because Core 3 `mode=5` has *already* converted blended video + OSD1 into **12-bit full-range `2%`-CT IPT**, transmitting raw YCbCr `dm_data` in `md_reg3` causes the TV to apply a BT.2020 YCbCr->RGB matrix to IPT pixels (producing severe green/magenta corruption).
+
+`dovi_build_output_dm(in_dm, out_dm)` synthesizes the output IPT DM record:
+1. **Preserve Dynamic Scene Metadata:** If `in_dm != NULL`, copy `affected_dm_metadata_id`, `current_dm_metadata_id`, `scene_refresh_flag`, `source_min_pq`, `source_max_pq`, `source_diagonal`, and `ext_blocks[0..num_ext_blocks-1]`; if `in_dm == NULL` (e.g. OSD-only console), initialize `source_min_pq = 0`, `source_max_pq = 3079`, `source_diagonal = 42`, `num_ext_blocks = 0`.
+2. **Override Wire Signal Descriptor to 12-Bit Full-Range `2%`-CT IPT:**
+   - `signal_eotf = 0xffff`, `signal_eotf_param0 = 0`, `signal_eotf_param1 = 0`, `signal_eotf_param2 = 0`
+   - `signal_bit_depth = 12`, `signal_color_space = 2` (`IPT`), `signal_chroma_format = 0`, `signal_full_range_flag = 1`
+   - `ycc_to_rgb_coef[0..8]` = `{8192, 799, 1681, 8192, -933, 1091, 8192, 267, -5545}` (`Q13` `Inv(k_lms_to_ipt_q12)`)
+   - `ycc_to_rgb_offset[0..2]` = `{0x00000000, 0x08000000, 0x08000000}` (`Q28`)
+   - `rgb_to_lms_coef[0..8]` = `{15729, 328, 328, 328, 15729, 328, 328, 328, 15729}` (`Q14` `CT(0.02)`)
+3. **Ensure CMv4.0 `L254` Presence:** If no block in `ext_blocks[]` has `level == 254` and `num_ext_blocks < 64`, append `{ level = 254, length = 2, payload = { 0x00, 0x02 } }` (`dm_mode = 0, dm_version_index = 2`).
+
+### Core 3 `md_reg3` Word Framing (`dovi_pack_md_core3`, `dmKs2dmreg_core3` `0x3918..0x3950`) `[VERIFIED-HW]`
+
+Given serialized `dm_bytes[0 .. dm_len - 1]` from `dovi_rpu_to_dm_bytes(&out_dm)` (`1 <= dm_len <= 509`):
+- `raw_metadata[0] = ((uint32_t)dm_len << 8) | (uint32_t)dm_bytes[0]`
+- For `w = 0 .. ceil((dm_len - 1) / 4) - 1`:
+  - `raw_metadata[1 + w]` packs `dm_bytes[1 + 4w .. 1 + 4w + 3]` in **little-endian** byte order (`byte[1+4w]` in bits `[7:0]`, zero-padded past `dm_len - 1`).
+- `md_reg3.size = 1 + ((dm_len - 1 + 3) / 4)`.
+- Hardware commit writes `raw_metadata[0 .. size - 1]` to `DOLBY_CORE3_REG_START + 0x24 + i` (`0x3624 + i`) and zero-fills trailing words up to `i = 128` (`129` words minimum) before strobing `0x3603 = 1`.
+
+---
+
+## 3.4 Low-Latency Dolby Vision (LLDV YUV422 and LLDV RGB444) `[OBSERVED-KO]`
+
+> **Live Hardware Status:** Register, matrix, and VSIF synthesis are `[OBSERVED-KO]` (verified bit-exact against `dovi.ko` `0x19cc..0x19f8`, `amcsc.c:2952-3010`, and `amdv_hw.c:3087-3132`); live AM6B+ -> LG OLED display verification is pending.
+
+In LLDV, source hardware performs FEL composition, tone mapping (`dm_lut1` mapped to `vsvdb.t_min_pq .. vsvdb.t_max_pq` with `L1/L2/L3/L8` trims), and gamut mapping into **BT.2020 PQ**, while signaling Dolby Vision via the 31-byte Dolby VSIF (`PB4.bit0 = 1`, `PB4.bit1 = 1`) with **no `md_reg3` pixel-LSB tunneling**:
+
+| LLDV Sub-Mode | Sink VSVDB Gate | HDMI Bus Format | Core 3 Mode & `DIAG_CTRL` | VPP Post-Matrix |
+| --- | --- | --- | --- | --- |
+| **LLDV YUV422** (Standard) | `vsvdb.low_latency == true` | `MEDIA_BUS_FMT_UYVY12_1X24` (12-bit YCbCr 4:2:2, fits 4K60 in HDMI 2.0 600 MHz) | `0x3601 = 2`, `0x36f8 = 0x20`, `ipt_scale = 0x0db0`, `ipt_off1 = 0x0100`, Q15 BT.2020 `rgb2yuv` | **Enabled** (`VPP_DOLBY_CTRL = 0xca`, `VPP_MATRIX_CTRL = 1`, `VPP_MATRIX_CLIP 0x1d58 = 0x40`, GBR->YUV Q12) |
+| **LLDV RGB444** (Optional) | `v2_interface in {1,3}` and `supports_10b_12b_444 != 0` | `MEDIA_BUS_FMT_RGB101010_1X30` or `RGB121212_1X36` | `0x3601 = 2`, `0x36f8 = 0x03`, `ipt_scale = 0x0fff`, `ipt_off1 = 0`, Q0 identity `rgb2yuv` | **Bypassed** (`VPP_DOLBY_CTRL = 0x08`, `VPP_MATRIX_CTRL = 0`) |
+
+---
+
+## 3.5 HDMI 2.1 Dolby Vision VSEM (31-Byte EMP Packetization) `[OBSERVED-KO]`
+
+For HDMI 2.1 Extended Metadata Packet (EMP) transport (`dovi_vsem_pack` / `dovi_vsem_unpack`, verified against `vsem_unpack` at `0x9cc..0xae8`), a Data Set `ds_payload[0 .. ds_len - 1]` (`6 <= ds_len <= 3900`, consisting of a 6-byte Data Set header followed by DM bytes) is appended with a 4-byte big-endian **MPEG-2 CRC-32 computed strictly over `ds_payload[6 .. ds_len - 1]`** (`total_ds = ds_len + 4`) and segmented into `N = 1 + ceil(max(total_ds - 21, 0) / 28)` 31-byte packets (`N <= 255`):
+
+| Packet | Bytes `0..2` (`HB0..HB2`) | Bytes `3..9` (`PB0..PB6`) | Bytes `10..30` (`PB7..PB27`) |
+| --- | --- | --- | --- |
+| **First (`p = 0`)** | `0x7f`, `0x80 \| (N==1 ? 0x40 : 0)`, `0x00` | `0x84` (`New=1, VFR=1`), `0x00`, `0x00` (`Org_ID=0`), `0x00, 0x00` (`Tag=0`), `BE16(total_ds)` | First `min(total_ds, 21)` bytes of `full_ds` (`0`-padded) |
+| **Cont. (`p >= 1`)** | `0x7f`, `(p+1==N ? 0x40 : 0)`, `p` | Next `min(rem, 28)` bytes of `full_ds` across bytes `3..30` (`PB0..PB27`, `0`-padded) | *(included in `PB0..PB27`)* |
+
+On unpack, `dovi_rpu_crc32(full_ds + 6, total_ds - 6, 0)` **must** evaluate to `0x00000000`.
+
+---
+
+## 3.6 HDR10 Fallback and CTA-861.3 DRM InfoFrame `[OBSERVED-KO]`
+
+When `dst_format == DOVI_FORMAT_HDR10` (`get_info_frame` at `0x55c`), `dovi_build_hdr10_infoframe()` synthesizes the 29-byte CTA-861.3 payload (`30` wire bytes once the InfoFrame checksum is inserted at byte `3` by `dw-hdmi`):
+- **Header:** `type_code = 0x87`, `version = 0x01`, `length = 0x1a` (`26`), `data_byte1 = 0x02` (`SMPTE ST 2084`), `data_byte2 = 0x00` (Static Metadata Descriptor Type 1).
+- **Primaries (`0.00002` chromaticity units, `0..50000`):** Taken from `hdr10_in` if provided, else scaled from `vsvdb` Q26 via `(q26 * 50000 + 2^25) >> 26` (fallback BT.2020 `R=(35400,14600), G=(8500,39850), B=(6550,2300), W=(15635,16450)`), packed in **CTA-861.3 `G, B, R, W` order** (`LE16` each).
+- **Mastering Luminance & Light Levels (`LE16` each):**
+  - Derived from DM `source_max_pq` / `source_min_pq`: `max_lum = pq12_to_l(source_max_pq) >> 18` (`1` cd/m² units), `min_lum = (pq12_to_l(source_min_pq) * 10000) >> 18` (`0.0001` cd/m² units).
+  - Overridden by DM **Level 6** (`max_lum, min_lum, MaxCLL, MaxFALL`) whenever present and non-zero.
+
+---
+
+## 3.7 Concrete HDMI Byte and Word Test Vectors `[VERIFIED-HW]` / `[OBSERVED-KO]`
+
+### Vector 3A: Live LG OLED EDID VSVDB v2 (`12 Bytes`) `[VERIFIED-HW]`
+
+Captured live from an LG OLED connected to Ugoos AM6B+:
+- **Raw Bytes:** `eb 01 46 d0 00 48 0a 7e 86 60 76 94`
+- **Decoded Fields:** `version = 2`, `length = 12`, `dm_version = 4`, `v2_interface = 2` (`std_mode = true`, `low_latency = true`), `supports_2160p60 = true`, `supports_yuv422_12bit = false`, `supports_backlight_ctrl = false`, `supports_global_dimming = false`, `supports_10b_12b_444 = 0`, `t_min_pq = 20`, `t_max_pq = 3030` (`0x0bd6`).
+- **Decoded Q26 Primaries:** `rx = 0x02b80000` (`0.6796875`), `ry = 0x01480000` (`0.3203125`), `gx = 0x010c0000` (`0.26171875`), `gy = 0x02c00000` (`0.6875`), `bx = 0x00980000` (`0.1484375`), `by = 0x00300000` (`0.046875`), `wx = 0x0140346e`, `wy = 0x0150e560`.
+
+### Vector 3B: VSIF Wire Packets for LG OLED (`dm_version = 4, eff_tmax_pq = 3030`) `[VERIFIED-HW]` / `[OBSERVED-KO]`
+
+- **31-Byte TV-LED Dolby VSIF (`[VERIFIED-HW]`, triggered LG OLED Dolby Vision badge in `IMG_0691.HEIC`):**
+  ```text
+  81 01 1b ea 46 d0 00 82 0b d6 00 00 00 00 00 00
+  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  ```
+- **31-Byte LLDV Dolby VSIF (`[OBSERVED-KO]`, `PB4 = 0x83`, checksum `0xe9`):**
+  ```text
+  81 01 1b e9 46 d0 00 83 0b d6 00 00 00 00 00 00
+  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  ```
+- **28-Byte Legacy HDMI 1.4b TV-LED VSIF (`[OBSERVED-KO]`, for VSVDB v0 / non-LL v1):**
+  ```text
+  81 01 18 57 03 0c 00 00 00 00 00 00 00 00 00 00
+  00 00 00 00 00 00 00 00 00 00 00 00
+  ```
+
+### Vector 3C: Synthesized 78-Byte TV-LED Output IPT DM and 21-Word `md_reg3` `[VERIFIED-HW]`
+
+Default TV-LED output IPT DM (`in_dm = NULL`, `min_pq = 0, max_pq = 3079 [0x0c07], diag = 42 [0x002a]`, auto-appended `L254 {0x00, 0x02}`):
+- **`dm_bytes[0..77]` (`78` bytes = `0x4e`):**
+  ```text
+  00 00 20 00 03 1f 06 91 20 00 fc 5b 04 43 20 00
+  01 0b ea 57 00 00 00 00 08 00 00 00 08 00 00 00
+  3d 71 01 48 01 48 01 48 3d 71 01 48 01 48 01 48
+  3d 71 ff ff 00 00 00 00 00 00 00 00 0c 02 00 01
+  00 00 0c 07 00 2a 01 00 00 00 02 fe 00 02
+  ```
+- **`md_reg3.raw_metadata[0..20]` (`size = 21`, written to `0x3624..0x3638`):**
+  ```text
+  [0]  0x00004e00  [1]  0x03002000  [2]  0x2091061f  [3]  0x045bfc00
+  [4]  0x01002043  [5]  0x0057ea0b  [6]  0x08000000  [7]  0x08000000
+  [8]  0x3d000000  [9]  0x01480171  [10] 0x3d480148  [11] 0x01480171
+  [12] 0x3d480148  [13] 0x00ffff71  [14] 0x00000000  [15] 0x0c000000
+  [16] 0x00010002  [17] 0x00070c00  [18] 0x0000012a  [19] 0x00fe0200
+  [20] 0x00000002  (followed by 0x00000000 in [21..128])
+  ```
