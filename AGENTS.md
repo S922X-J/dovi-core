@@ -30,10 +30,15 @@ modern mainline Linux alongside `../linux-ugoos-am6b`.
   `artifacts/`. Never commit vendor binaries or apply an open-source license to
   proprietary binaries.
 - Record source URL/origin and SHA-256 when adding new binary artifacts.
-- Hardware access to the AM6B+ is currently **SSH-only to running CoreELEC**
-  (no UART or physical SD swap). Read-only SSH inspection is fine; do not load
-  untested modules, modify boot files, flash partitions, or risk disrupting the
-  device without explicit approval.
+- Hardware access to the AM6B+ (`root@10.11.0.22`, CoreELEC USB stick with a
+  verified backup under `artifacts/coreelec-usb-backup-2026-12-10/` and one-shot
+  auto-reverting `/flash/cfgload` + 90s watchdog for mainline `uInitrd` tests):
+  - SSH inspection and non-destructive testing on the running AM6B+ (CoreELEC or
+    mainline `initramfs`) may be run directly without prompting the user. Prefer
+    plain single `ssh` / `scp` commands (avoid `&&` chains or `$(...)`) so CLI
+    prefix auto-approval sticks.
+  - Still ask before modifying eMMC, flashing partitions, or altering CoreELEC's
+    core boot/system files (`kernel.img`, `dtb.img`, `SYSTEM`, `sda2`).
 
 ## Environment & Verification
 

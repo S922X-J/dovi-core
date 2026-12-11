@@ -13,7 +13,7 @@
         let pkgs = nixpkgs.legacyPackages.${system};
         in {
           default = pkgs.mkShell {
-            packages = with pkgs; [ git ripgrep python313 uv file llvm ];
+            packages = with pkgs; [ git ripgrep python313 uv file llvm rustc cargo ];
             UV_PYTHON = "${pkgs.python313}/bin/python3";
             UV_PYTHON_DOWNLOADS = "never";
           };

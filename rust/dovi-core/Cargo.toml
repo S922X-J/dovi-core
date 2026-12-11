@@ -1,0 +1,15 @@
+[package]
+name = "dovi-core"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-2.0-only OR MIT"
+description = "Clean-room #![no_std] Dolby Vision RPU bitstream parser, VSVDB/VSIF/VSEM codec, and fixed-point TM-LUT synthesizer"
+
+[lib]
+name = "dovi_core"
+crate-type = ["rlib", "cdylib"]
+
+[features]
+default = ["c-ffi"]
+std = []
+c-ffi = ["std"]
