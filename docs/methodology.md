@@ -141,10 +141,12 @@ hardware:
    `{15686,349,349}` (row sum 16384) must be the inverse of Core 3's
    `CT(0.02)·CT(0.04)⁻¹` `{17129,-373,-373}`. Applying either one twice is the
    2%/4% crosstalk double-application bug caught in review.
-3. **Packing round-trip.** Re-pack the coefficients into the register words
-   and compare against the blob's constants: `rgb2yuv_coeff1..5` =
-   `0x06660666, 0x47480333, 0x0656b262, 0x05b70ce4, 0x000ced65` for Q12
-   `LMS→IPT`, shift 12.
+3. **Packing round-trip.** Pack the Q12 `LMS→IPT` table (shift 12) into
+   register words in both C and Rust and check that they agree:
+   `rgb2yuv_coeff1..5` =
+   `0x06660666, 0x47480333, 0x0656b262, 0x05b70ce4, 0x000ced65`. These words
+   are derived from the table. Comparing them with an immediate in the blob
+   needs its own `.ko` offset citation.
 
 ### 2.5 Cross-check blob ↔ GPL vendor driver ↔ mainline
 
@@ -155,7 +157,7 @@ hardware:
 | Which address is right? | `meson_registers.h:499`: `0x1d64` is `VPP_MATRIX_COEF22`, so `VPP_MATRIX_CLIP` is `0x1d58` |
 | SoC-specific constants | `amdv_hw.c:2811-2815`: `CORE2A_SWAP_CTRL5` = `0xa8000000` on `is_aml_g12()`, `0xf8000000` on TXLX |
 | Mainline defaults to undo | `meson_viu.c:429`: OSD1 RGB→YUV matrix enabled, which turns `fbcon` black into green before Core 2A |
-| HDMI side | `hdmi_tx_hw.c:145`: modes 2/3/4 are `MUTE_TYPE_YUV`, so Core 3 converts to YUV internally when `DIAG_CTRL=0` |
+| HDMI side | `amdv.c:1756-1770` (`get_mute_type`): modes 2/3/4 are `MUTE_TYPE_YUV`, and `hdmi_tx_hw.c:145` is the YUV-only feed. Together with `VPP_MATRIX_CTRL=0` in these modes, this implies Core 3 converts to YUV internally when `DIAG_CTRL=0` [INFERRED] |
 
 Three address and semantics errors (`0x1d64` vs `0x1d58`, `SWAP_CTRL6`
 `0x36e6` vs `0x36f7`, Core 3 `mode=0` vs `2` for LLDV) entered a first audit
@@ -310,8 +312,8 @@ ssh root@10.11.0.22 'echo 1 > /sys/class/vtconsole/vtcon1/bind'
 `meson-dw-hdmi` stays loaded because the component framework rebinds it.
 Record the module's SHA-256 (e.g. `4fe53b0e…`) next to every observation. A
 display test cycle takes under a minute with no reboot and no cfgload change.
-Each reload is also an unbind/bind test, which is how the missing
-`meson_dovi_fini()` leak was found.
+Each reload also exercises the driver's unbind/bind and teardown paths
+(`meson_dovi_fini()`, wired in `0057`).
 
 ### 4.5 Register diffing over `/dev/mem`
 
@@ -323,8 +325,11 @@ Each reload is also an unbind/bind test, which is how the missing
   [VERIFIED-HW] on G12B the whole `VPP_WRAP_OSD1_MATRIX_*` block
   (`0x3d60..0x3d6d`) reads back `0`, even straight after a write. The driver
   saved `0x3d6d = 0` and "restored" it, which left the SDR console green after
-  DV exit. Treat a read-back of 0 as "unknown, possibly write-only", and
-  restore known mainline defaults instead of the read-back value.
+  DV exit. Why it reads 0 is [INFERRED]. It could be write-only, a
+  read-as-zero shadow, or a clock gate; vendor `osd_hw.c` lists the register
+  in its backup/dump array, so true write-only is not established. Treat a
+  read-back of 0 as unknown, and restore known mainline defaults instead of
+  the read-back value.
 - Do the same for registers mainline never initializes (`0x3968`, `0x1d69`).
   Stale DV values survive `insmod` and get captured as the "saved" state.
 
@@ -339,16 +344,22 @@ answers which block is wrong:
 | VD1 → Core 1A | NV12 3840×2160: 7 SMPTE bars plus an 8-step grey ramp with `U=V=128` | composer, `dm_reg1`, `dm_lut1`, VD1 format/range |
 | Both → Core 3 → HDMI | Sink's DV badge on or off | `dm_reg3`, `md_reg3`, VSIF, bus format |
 
-[VERIFIED-HW] (`IMG_0691.HEIC`, TV-LED, `meson-drm.ko` `4fe53b0e`, 721
-VSYNC-paced 4K60 frames, 0 dmesg errors): the LG showed its DV badge, the
-console was black with crisp white text, and the badge border and swatches
-were correct. That proves Core 2A + Core 3 + `md_reg3` + VSIF tunnelling. The
-grey ramp, which should be neutral throughout, came out
-green→blue→bright-green→red→yellow. A colour that changes with luma on a
-`U=V=128` ramp cannot come from a static matrix error downstream, which
-**isolates the fault to VD1 → Core 1A** (composer, `dm_reg1` or `dm_lut1`).
-That fault is under investigation; the cause is [INFERRED] until
-register-diffed.
+[VERIFIED-HW] Two TV-LED runs with `meson-drm.ko` `4fe53b0e` and
+`/tmp/p7_fel.bin`:
+
+- 12 s run: 721 VSYNC-paced 4K60 frames, 0 dmesg errors, black console with
+  crisp white text, and colour bars that were visibly off.
+- 20 s run, photographed as `IMG_0691.HEIC`: the LG showed its DV badge, and
+  the OSD1 badge border and swatches rendered correctly. The grey ramp, which
+  should be neutral throughout, came out
+  green→blue→bright-green→red→yellow.
+
+The strongest isolation argument is that OSD1 goes through the same
+Core 3 → HDMI path (`dm_reg3`, `md_reg3`, VSIF) and renders correctly. That
+proves Core 2A + Core 3 tunnelling and **isolates the fault to VD1 → Core 1A**
+(composer, `dm_reg1`, `dm_lut1` or the VD1 input format). The luma-dependent
+hue on a `U=V=128` ramp backs this up, but it is not proof on its own: Core 3
+has non-linear stages. The Core 1A cause is [INFERRED] until register-diffed.
 
 Before each photo, note the mode, RPU file, module hash and register snapshot.
 After it, write down only what the photo shows, kept apart from the
@@ -390,8 +401,10 @@ Rules that worked:
 ### 5.2 Linux kernel rules (`Documentation/process/coding-assistants.rst`, `generated-content.rst`)
 
 - **AI agents MUST NOT add `Signed-off-by:`.** Only the human submitter, after
-  reviewing the patch, certifies the DCO. Agent commits in both repos carry no
-  `Signed-off-by:`.
+  reviewing the patch, certifies the DCO. Current status: `dovi-ko-reverse-eng`
+  agent commits and patches `0056`/`0059`/`0061` comply. `0055`, `0057`,
+  `0058` and `0062`–`0066` still carry `Signed-off-by:` without
+  `Assisted-by:`, and still need to be fixed.
 - Add `Assisted-by: AGENT_NAME:MODEL_VERSION [TOOL1] [TOOL2]` to every patch
   with meaningful tool-generated content. List analysis tools (sparse,
   coccinelle, smatch) but not git, gcc or make. Never strip the tag before
