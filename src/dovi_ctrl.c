@@ -1342,6 +1342,8 @@ int dovi_control_path(const struct dovi_ctrl_input *in,
 		struct dovi_rpu_ext_config_fixpt_main comp_cfg;
 		if (dovi_rpu_to_comp_cfg(in->rpu, &comp_cfg) != DOVI_RPU_OK)
 			return -1;
+		if (!in->el_enabled)
+			comp_cfg.disable_residual_flag = 1u;
 		if (dovi_pack_composer_regs(&comp_cfg, width, height, &out->comp_reg) != 0)
 			return -1;
 		out->el_active = in->el_enabled && !comp_cfg.disable_residual_flag;

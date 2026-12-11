@@ -753,6 +753,58 @@ static void test_vsem_trims_and_g2l(void)
 			assert(got_y == exp_y);
 		}
 	}
+	/* 5. Inactive EL must force disable_residual_flag and zero EL NLQ regs */
+	{
+		struct dovi_rpu_parsed fel;
+		memset(&fel, 0, sizeof(fel));
+		fel.has_mapping = true;
+		fel.has_dm = true;
+		fel.header.coefficient_log2_denom = 14u;
+		fel.header.bl_bit_depth_minus8 = 2u;
+		fel.header.el_bit_depth_minus8 = 2u;
+		fel.header.vdr_bit_depth_minus8 = 4u;
+		fel.header.disable_residual_flag = false;
+		for (int c = 0; c < 3; c++) {
+			fel.mapping.num_pivots[c] = 2u;
+			fel.mapping.pred_pivot_value[c][0] = 0u;
+			fel.mapping.pred_pivot_value[c][1] = 1023u;
+			fel.mapping.poly_order[c][0] = 1u;
+			fel.mapping.poly_coef_int[c][0][1] = 1;
+			fel.mapping.nlq_offset[c] = 512u;
+			fel.mapping.vdr_in_max_int[c] = 1;
+			fel.mapping.linear_deadzone_slope[c] = 8192u;
+		}
+		fel.dm.signal_bit_depth = 12u;
+		fel.dm.signal_color_space = DOVI_CS_YUV;
+		fel.dm.source_max_pq = 3079u;
+
+		struct dovi_ctrl_input cin;
+		struct dovi_ctrl_output out_el, out_noel;
+		memset(&cin, 0, sizeof(cin));
+		cin.src_format = DOVI_FORMAT_DOVI;
+		cin.dst_format = DOVI_FORMAT_DOVI;
+		cin.video_width = 3840u;
+		cin.video_height = 2160u;
+		cin.rpu = &fel;
+
+		cin.el_enabled = true;
+		assert(dovi_control_path(&cin, &out_el) == 0);
+		assert(out_el.el_active);
+		assert(out_el.comp_reg.el_nlq_offset_y == 512u);
+		assert(out_el.comp_reg.el_coefficient_y[0] == 8192u);
+
+		cin.el_enabled = false;
+		assert(dovi_control_path(&cin, &out_noel) == 0);
+		assert(!out_noel.el_active);
+		assert(out_noel.comp_reg.el_nlq_offset_y == 0u);
+		assert(out_noel.comp_reg.el_nlq_offset_u == 0u);
+		assert(out_noel.comp_reg.el_nlq_off_v == 0u);
+		for (int k = 0; k < 3; k++) {
+			assert(out_noel.comp_reg.el_coefficient_y[k] == 0u);
+			assert(out_noel.comp_reg.el_coefficient_u[k] == 0u);
+			assert(out_noel.comp_reg.el_coefficient_v[k] == 0u);
+		}
+	}
 }
 
 int main(void)

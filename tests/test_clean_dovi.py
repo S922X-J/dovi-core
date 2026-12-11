@@ -598,6 +598,20 @@ class CleanDoviTests(unittest.TestCase):
         self.assertEqual(cout.vsif_len, 31)
         # PB4: [7:5]=src_dm_version(3), bit1=DV_signal(1), bit0=low_latency(0) -> 0x62
         self.assertEqual(cout.vsif_buf[7] & 0x03, 0x02)
+
+        # When el_enabled=False on a FEL RPU, EL NLQ registers must be zeroed
+        cin.el_enabled = False
+        cout_noel = DoviCtrlOutput()
+        self.assertEqual(
+            self.lib.dovi_control_path(ctypes.byref(cin), ctypes.byref(cout_noel)), 0
+        )
+        self.assertFalse(cout_noel.el_active)
+        self.assertEqual(cout_noel.comp_reg.el_nlq_offset_y, 0)
+        self.assertEqual(cout_noel.comp_reg.el_nlq_offset_u, 0)
+        self.assertEqual(cout_noel.comp_reg.el_nlq_off_v, 0)
+        self.assertEqual(list(cout_noel.comp_reg.el_coefficient_y), [0, 0, 0])
+        self.assertEqual(list(cout_noel.comp_reg.el_coefficient_u), [0, 0, 0])
+        self.assertEqual(list(cout_noel.comp_reg.el_coefficient_v), [0, 0, 0])
         self.assertEqual(cout.vsif_buf[7] >> 5, cout.vsvdb.dm_version)
         self.assertEqual(cout.vsif_buf[7], (3 << 5) | 0x02)
         self.assertEqual(sum(cout.vsif_buf[: cout.vsif_len]) & 0xFF, 0)
