@@ -492,7 +492,7 @@ mod tests {
         assert_eq!(out_dm.signal_eotf, 0xffff);
         assert_eq!(out_dm.signal_bit_depth, 12);
         assert_eq!(out_dm.signal_color_space, 2);
-        assert_eq!(out_dm.signal_chroma_format, 0);
+        assert_eq!(out_dm.signal_chroma_format, 1); // 4:2:2 HDMI RGB8 tunnel
         assert_eq!(out_dm.signal_full_range_flag, 1);
         assert_eq!(out_dm.source_min_pq, 0);
         assert_eq!(out_dm.source_max_pq, 3079);
@@ -522,6 +522,7 @@ mod tests {
         assert_eq!(md.raw_metadata[11], 0xfea4_feb8);
         assert_eq!(md.raw_metadata[12], 0x42a4_fea4);
         assert_eq!(md.raw_metadata[13], 0x00ff_ffb8);
+        assert_eq!(md.raw_metadata[16], 0x0001_0102); // Golden CORE3_MD_REG3_016 (IPT, 4:2:2, Full)
 
         // Existing L1 + L254 must not be duplicated
         let mut out_dm2 = DmData::default();

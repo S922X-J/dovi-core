@@ -748,6 +748,7 @@ class TestRustParity(unittest.TestCase):
                     )
                     rmd = DoviMdReg3()
                     self.assertEqual(self.rlib.dovi_rs_pack_md_core3(rdm_bytes, rlen, ctypes.byref(rmd)), 0)
+                    self.assertEqual(rmd.raw_metadata[16], 0x00010102, f"{tag}: CORE3_MD_REG3_016")
                     self.assertEqual(bytes(rmd), bytes(cout.md_reg3), f"{tag}: md_reg3")
 
         # 2. Differential parity on dovi_build_output_dm + dm_to_bytes + pack_md_core3

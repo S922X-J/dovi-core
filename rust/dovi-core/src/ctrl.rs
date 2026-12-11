@@ -1247,7 +1247,7 @@ pub fn build_output_dm(in_dm: Option<&DmData>, out_dm: &mut DmData) {
     out_dm.signal_eotf_param2 = 0;
     out_dm.signal_bit_depth = 12;
     out_dm.signal_color_space = ColorSpace::Ipt as u8;
-    out_dm.signal_chroma_format = 0;
+    out_dm.signal_chroma_format = 1; // 4:2:2 for 12-bit HDMI RGB8 tunnel (CORE3_MD_REG3_016 = 0x00010102)
     out_dm.signal_full_range_flag = 1;
     out_dm.ycc_to_rgb_coef = K_OUT_DM_IPT_TO_LMS_Q13;
     out_dm.ycc_to_rgb_offset = [0x0000_0000, 0x0800_0000, 0x0800_0000];
