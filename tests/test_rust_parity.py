@@ -11,6 +11,7 @@ import unittest
 from pathlib import Path
 
 from tests.test_clean_dovi import (
+    DoviCompCfg,
     DoviComposerReg,
     DoviCtrlInput,
     DoviDmData,
@@ -213,6 +214,14 @@ class TestRustParity(unittest.TestCase):
             ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(DoviMdReg3)
         ]
         cls.clib.dovi_pack_md_core3.restype = ctypes.c_int
+        cls.clib.dovi_rpu_to_comp_cfg.argtypes = [
+            ctypes.POINTER(DoviRpuParsed), ctypes.POINTER(DoviCompCfg)
+        ]
+        cls.clib.dovi_rpu_to_comp_cfg.restype = ctypes.c_int
+        cls.clib.dovi_pack_composer_regs.argtypes = [
+            ctypes.POINTER(DoviCompCfg), ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(DoviComposerReg)
+        ]
+        cls.clib.dovi_pack_composer_regs.restype = ctypes.c_int
         cls.clib.dovi_control_path.argtypes = [
             ctypes.POINTER(DoviCtrlInput), ctypes.POINTER(DoviCtrlOutputWithDiag)
         ]
@@ -278,6 +287,23 @@ class TestRustParity(unittest.TestCase):
             ctypes.POINTER(DoviDmReg3), ctypes.POINTER(RustVppPostMatrix)
         ]
         cls.rlib.dovi_rs_vpp_gbr_post_matrix.restype = ctypes.c_int
+        cls.rlib.dovi_rs_rpu_to_comp_cfg.argtypes = [
+            ctypes.POINTER(DoviRpuParsed), ctypes.POINTER(DoviCompCfg)
+        ]
+        cls.rlib.dovi_rs_rpu_to_comp_cfg.restype = ctypes.c_int
+        cls.rlib.dovi_rs_pack_composer_regs.argtypes = [
+            ctypes.POINTER(DoviCompCfg), ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(DoviComposerReg)
+        ]
+        cls.rlib.dovi_rs_pack_composer_regs.restype = ctypes.c_int
+        cls.rlib.dovi_rs_synthesize_composer.argtypes = [
+            ctypes.POINTER(DoviRpuParsed),
+            ctypes.c_uint32,
+            ctypes.c_uint32,
+            ctypes.c_bool,
+            ctypes.POINTER(DoviComposerReg),
+            ctypes.POINTER(ctypes.c_bool),
+        ]
+        cls.rlib.dovi_rs_synthesize_composer.restype = ctypes.c_int
 
     def test_pq12_exhaustive_4096_parity(self) -> None:
         for pq in range(4096):
@@ -700,6 +726,132 @@ class TestRustParity(unittest.TestCase):
                 rc_r = self.rlib.dovi_rs_pack_md_core3(r_bytes, rlen, ctypes.byref(r_md))
                 self.assertEqual(rc_r, rc_c)
                 self.assertEqual(bytes(r_md), bytes(c_md))
+
+    def test_composer_and_inactive_el_parity(self) -> None:
+        # 1. Direct C vs Rust parity on dovi_rpu_to_comp_cfg + dovi_pack_composer_regs
+        #    covering real Profile 7 FEL RPU + 8->10-bit BL/EL negative-slope promotion + 50 random configs
+        rpus: list[tuple[str, DoviRpuParsed]] = []
+        fel_path = _resolve_fel_vector()
+        if fel_path.exists():
+            raw = fel_path.read_bytes()
+            fbuf = (ctypes.c_uint8 * len(raw))(*raw)
+            fel = DoviRpuParsed()
+            self.assertEqual(self.clib.dovi_rpu_parse(None, fbuf, len(raw), 3, ctypes.byref(fel)), 0)
+            rpus.append(("profile7-fel", fel))
+
+        # 8-bit BL + 8-bit EL with negative slope
+        r8 = DoviRpuParsed()
+        r8.has_mapping = True
+        r8.header.vdr_bit_depth_minus8 = 4
+        r8.header.bl_bit_depth_minus8 = 0
+        r8.header.el_bit_depth_minus8 = 0
+        r8.header.coefficient_log2_denom = 14
+        r8.header.disable_residual_flag = False
+        for c in range(3):
+            r8.mapping.num_pivots[c] = 2
+            r8.mapping.pred_pivot_value[c][0] = 0
+            r8.mapping.pred_pivot_value[c][1] = 255
+            r8.mapping.poly_order[c][0] = 1
+            r8.mapping.poly_coef_int[c][0][1] = 1
+            r8.mapping.nlq_offset[c] = 128
+            r8.mapping.linear_deadzone_slope_int[c] = -1
+            r8.mapping.linear_deadzone_slope[c] = 4096
+            r8.mapping.vdr_in_max[c] = 4194304
+            r8.mapping.linear_deadzone_threshold[c] = 2048
+        rpus.append(("8bit-neg-el", r8))
+
+        rng = random.Random(2026121103)
+        for idx in range(50):
+            rr = DoviRpuParsed()
+            rr.has_mapping = True
+            rr.header.vdr_bit_depth_minus8 = rng.choice([2, 4])
+            rr.header.bl_bit_depth_minus8 = rng.choice([0, 2])
+            rr.header.el_bit_depth_minus8 = rng.choice([0, 2])
+            rr.header.coefficient_log2_denom = rng.randint(0, 20)
+            rr.header.disable_residual_flag = bool(rng.getrandbits(1))
+            for c in range(3):
+                rr.mapping.mapping_idc[c] = 0 if c == 0 else rng.choice([0, 1])
+                np = rng.randint(2, 9 if c == 0 else 5)
+                rr.mapping.num_pivots[c] = np
+                for p in range(np):
+                    rr.mapping.pred_pivot_value[c][p] = rng.randint(0, 255 if rr.header.bl_bit_depth_minus8 == 0 else 1023)
+                for pi in range(min(np - 1, 8 if c == 0 else 4)):
+                    rr.mapping.poly_order[c][pi] = rng.randint(0, 2)
+                    for k in range(3):
+                        rr.mapping.poly_coef_int[c][pi][k] = rng.randint(-16, 16)
+                        rr.mapping.poly_coef[c][pi][k] = rng.randint(0, (1 << rr.header.coefficient_log2_denom) - 1) if rr.header.coefficient_log2_denom else 0
+                if c > 0 and rr.mapping.mapping_idc[c] == 1:
+                    rr.mapping.mmr_order[c - 1] = rng.randint(1, 3)
+                    for k in range(22):
+                        rr.mapping.mmr_coef_int[c - 1][k] = rng.randint(-8, 8)
+                        rr.mapping.mmr_coef[c - 1][k] = rng.randint(0, 16383)
+                rr.mapping.nlq_offset[c] = rng.randint(0, 255 if rr.header.el_bit_depth_minus8 == 0 else 1023)
+                rr.mapping.linear_deadzone_slope_int[c] = rng.randint(-4, 4)
+                rr.mapping.linear_deadzone_slope[c] = rng.randint(0, 16383)
+                rr.mapping.vdr_in_max[c] = rng.randint(0, 4194304)
+                rr.mapping.linear_deadzone_threshold[c] = rng.randint(0, 4096)
+            rpus.append((f"rand-{idx}", rr))
+
+        for label, rpu_obj in rpus:
+            c_cfg = DoviCompCfg()
+            r_cfg = DoviCompCfg()
+            rc_c = self.clib.dovi_rpu_to_comp_cfg(ctypes.byref(rpu_obj), ctypes.byref(c_cfg))
+            rc_r = self.rlib.dovi_rs_rpu_to_comp_cfg(ctypes.byref(rpu_obj), ctypes.byref(r_cfg))
+            self.assertEqual(rc_r, rc_c, f"{label}: rpu_to_comp_cfg rc")
+            self.assertEqual(bytes(r_cfg), bytes(c_cfg), f"{label}: comp_cfg bytes")
+
+            c_reg = DoviComposerReg()
+            r_reg = DoviComposerReg()
+            rc_c = self.clib.dovi_pack_composer_regs(ctypes.byref(c_cfg), 3840, 2160, ctypes.byref(c_reg))
+            rc_r = self.rlib.dovi_rs_pack_composer_regs(ctypes.byref(r_cfg), 3840, 2160, ctypes.byref(r_reg))
+            self.assertEqual(rc_r, rc_c, f"{label}: pack_composer_regs rc")
+            self.assertEqual(bytes(r_reg), bytes(c_reg), f"{label}: comp_reg bytes")
+
+        # 2. Inactive EL (el_enabled=False) vs Active EL (el_enabled=True) parity against C dovi_control_path
+        if self.has_c_output_dm:
+            for label, rpu_obj in rpus[:2]:
+                for el_en in (False, True):
+                    cin = DoviCtrlInput(
+                        src_format=0,
+                        dst_format=0,
+                        video_width=3840,
+                        video_height=2160,
+                        vout_width=3840,
+                        vout_height=2160,
+                        use_ll_flag=False,
+                        ll_rgb_desired=False,
+                        el_enabled=el_en,
+                        el_halfsize=el_en,
+                        dovi2hdr10_nomapping=False,
+                        rpu=ctypes.pointer(rpu_obj),
+                        hdr10_in=None,
+                        vsvdb=None,
+                        vsvdb_len=0,
+                        osd_width=1920,
+                        osd_height=1080,
+                    )
+                    cout = DoviCtrlOutputWithDiag()
+                    self.assertEqual(self.clib.dovi_control_path(ctypes.byref(cin), ctypes.byref(cout)), 0)
+
+                    r_reg = DoviComposerReg()
+                    r_el_active = ctypes.c_bool(False)
+                    self.assertEqual(
+                        self.rlib.dovi_rs_synthesize_composer(
+                            ctypes.byref(rpu_obj), 3840, 2160, el_en,
+                            ctypes.byref(r_reg), ctypes.byref(r_el_active),
+                        ),
+                        0,
+                    )
+                    self.assertEqual(r_el_active.value, cout.el_active, f"{label}/el={el_en}: el_active")
+                    self.assertEqual(bytes(r_reg), bytes(cout.comp_reg), f"{label}/el={el_en}: comp_reg")
+                    if not el_en:
+                        self.assertFalse(r_el_active.value)
+                        self.assertEqual(r_reg.el_nlq_offset_y, 0)
+                        self.assertEqual(r_reg.el_nlq_offset_u, 0)
+                        self.assertEqual(r_reg.el_nlq_off_v, 0)
+                        self.assertEqual(list(r_reg.el_coefficient_y), [0, 0, 0])
+                        self.assertEqual(list(r_reg.el_coefficient_u), [0, 0, 0])
+                        self.assertEqual(list(r_reg.el_coefficient_v), [0, 0, 0])
 
 
 if __name__ == "__main__":

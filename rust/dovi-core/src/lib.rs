@@ -48,11 +48,15 @@ mod tests {
     use crate::bitstream::{strip_emulation, BitReader};
     use crate::crc32::crc32_mpeg2;
     use crate::ctrl::{
-        build_output_dm, compute_vpp_gbr_post_matrix, pack_md_core3, synthesize_core3,
-        synthesize_core3_tv_led_bypass, Core3OpMode, MdRegIpcore3, SignalFormat,
+        build_output_dm, compute_vpp_gbr_post_matrix, pack_composer_regs, pack_md_core3,
+        rpu_to_comp_cfg, synthesize_composer, synthesize_core3, synthesize_core3_tv_led_bypass,
+        ComposerRegIpcore, Core3OpMode, MdRegIpcore3, RpuExtConfigFixptMain, SignalFormat,
         CORE3_DIAG_LLDV_RGB444, CORE3_DIAG_LLDV_YUV422, CORE3_DIAG_NONE,
     };
-    use crate::rpu::{dm_to_bytes, parse_rpu, DmData, DmExtBlock, ParseOptions, RpuParser, MAX_EXT_BLOCKS};
+    use crate::rpu::{
+        dm_to_bytes, parse_rpu, DmData, DmExtBlock, ParseOptions, RpuParsed, RpuParser,
+        MAX_EXT_BLOCKS,
+    };
     use crate::tm_lut::{
         extract_trim_params, fill_g2l_lut, fill_identity_lut, fill_tm_lut_ext, l_to_pq12,
         pq12_to_l, DmLut, G2lMode, TrimParams,
@@ -427,5 +431,66 @@ mod tests {
         assert_eq!(md.size, 128);
         let too_big = [0x5au8; 510];
         assert_eq!(pack_md_core3(&too_big, &mut md), Err(Error::Overflow));
+    }
+
+    #[test]
+    fn composer_inactive_el_zeros_nlq_and_8bit_promotion() {
+        // Synthetic FEL-like RPU with non-zero NLQ parameters
+        let mut rpu = RpuParsed::default();
+        rpu.has_mapping = true;
+        rpu.header.vdr_bit_depth_minus8 = 4; // 12-bit
+        rpu.header.bl_bit_depth_minus8 = 2; // 10-bit
+        rpu.header.el_bit_depth_minus8 = 2; // 10-bit
+        rpu.header.coefficient_log2_denom = 14;
+        rpu.header.disable_residual_flag = false;
+        for c in 0..3 {
+            rpu.mapping.num_pivots[c] = 2;
+            rpu.mapping.pred_pivot_value[c][1] = 1023;
+            rpu.mapping.poly_order[c][0] = 1;
+            rpu.mapping.poly_coef_int[c][0][1] = 1;
+            rpu.mapping.nlq_offset[c] = 512;
+            rpu.mapping.linear_deadzone_slope[c] = 8192;
+            rpu.mapping.vdr_in_max[c] = 4_194_304;
+            rpu.mapping.linear_deadzone_threshold[c] = 4096;
+        }
+
+        // Active EL: NLQ offsets & coeffs populated
+        let mut reg_on = ComposerRegIpcore::default();
+        let active = synthesize_composer(&rpu, 3840, 2160, true, &mut reg_on).unwrap();
+        assert!(active);
+        assert_eq!(reg_on.el_nlq_offset_y, 512);
+        assert_eq!(reg_on.el_nlq_offset_u, 512);
+        assert_eq!(reg_on.el_nlq_off_v, 512);
+        assert_eq!(reg_on.el_coefficient_y, [8192, 4_194_304, 4096]);
+        assert_eq!(reg_on.el_coefficient_u, [8192, 4_194_304, 4096]);
+        assert_eq!(reg_on.el_coefficient_v, [8192, 4_194_304, 4096]);
+
+        // Inactive EL: disable_residual_flag forced -> all NLQ offsets & coeffs zeroed
+        let mut reg_off = ComposerRegIpcore::default();
+        let active_off = synthesize_composer(&rpu, 3840, 2160, false, &mut reg_off).unwrap();
+        assert!(!active_off);
+        assert_eq!(reg_off.el_nlq_offset_y, 0);
+        assert_eq!(reg_off.el_nlq_offset_u, 0);
+        assert_eq!(reg_off.el_nlq_off_v, 0);
+        assert_eq!(reg_off.el_coefficient_y, [0, 0, 0]);
+        assert_eq!(reg_off.el_coefficient_u, [0, 0, 0]);
+        assert_eq!(reg_off.el_coefficient_v, [0, 0, 0]);
+
+        // 8->10-bit BL & EL promotion with negative slope sign-preservation
+        let mut cfg8 = RpuExtConfigFixptMain::default();
+        rpu.header.bl_bit_depth_minus8 = 0;
+        rpu.header.el_bit_depth_minus8 = 0;
+        rpu.mapping.pred_pivot_value[0][1] = 255;
+        rpu.mapping.nlq_offset[0] = 128;
+        rpu.mapping.linear_deadzone_slope_int[0] = -1;
+        rpu.mapping.linear_deadzone_slope[0] = 0;
+        rpu_to_comp_cfg(&rpu, &mut cfg8).unwrap();
+        let mut reg8 = ComposerRegIpcore::default();
+        pack_composer_regs(&cfg8, 1920, 1080, &mut reg8).unwrap();
+        assert_eq!(reg8.bit_depth, 10 | (10 << 4) | (12 << 8));
+        assert_eq!(reg8.bl_pivot[0], 0 | (1023 << 10));
+        assert_eq!(reg8.el_nlq_offset_y, 512);
+        // -1.0 in Q14 = -16384; arithmetic >> 2 = -4096 -> 24-bit 2's complement 0x00ff_f000
+        assert_eq!(reg8.el_coefficient_y[0], 0x00ff_f000);
     }
 }

@@ -7,7 +7,10 @@
 
 use core::mem::size_of;
 
-use crate::rpu::{DmData, DmExtBlock, MAX_EXT_BLOCKS, MAX_EXT_PAYLOAD};
+use crate::rpu::{
+    DmData, DmExtBlock, RpuParsed, MAX_EXT_BLOCKS, MAX_EXT_PAYLOAD, MAX_MMR_COEFFS, MAX_PIVOTS,
+    MAX_POLY_PIECES,
+};
 use crate::Error;
 
 /// Signal format identifiers matching `enum dovi_signal_format` in `include/dovi_abi.h`.
@@ -158,6 +161,142 @@ pub struct VppPostMatrix {
     pub clip_bits: u32,
 }
 
+/// Fixed-point composer config matching `struct dovi_rpu_ext_config_fixpt_main` (1,800 bytes / `0x708`).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RpuExtConfigFixptMain {
+    pub rpu_vdr_bit_depth: u32,
+    pub rpu_bl_bit_depth: u32,
+    pub rpu_el_bit_depth: u32,
+    pub coefficient_log2_denom: u32,
+    pub num_pivots: [u32; 3],
+    pub pivot_value: [[u32; MAX_PIVOTS]; 3],
+    pub mapping_idc: [u32; 3],
+    pub poly_order: [[u32; MAX_POLY_PIECES]; 3],
+    pub poly_coef_int: [[[i32; 3]; MAX_POLY_PIECES]; 3],
+    pub poly_coef: [[[u32; 3]; MAX_POLY_PIECES]; 3],
+    pub mmr_order: [u32; 2],
+    pub mmr_coef_int: [[i32; MAX_MMR_COEFFS]; 2],
+    pub mmr_coef: [[u32; MAX_MMR_COEFFS]; 2],
+    pub nlq_method_idc: u8,
+    pub disable_residual_flag: u8,
+    pub el_spatial_resampling_filter_flag: u8,
+    pub bl_video_full_range_flag: u8,
+    pub nlq_offset: [u32; 3],
+    pub nlq_coeff_int: [[i32; 3]; 3],
+    pub nlq_coeff: [[u32; 3]; 3],
+    pub spatial_resampling_filter_flag: u32,
+    pub spatial_resampling_explicit_filter_flag: u32,
+    pub spatial_filter_reserved: u32,
+    pub spatial_filter_mode: [u32; 8],
+    pub spatial_filter_extra: [u32; 2],
+    pub spatial_filter_coeff: [i32; 120],
+}
+
+impl Default for RpuExtConfigFixptMain {
+    fn default() -> Self {
+        Self {
+            rpu_vdr_bit_depth: 0,
+            rpu_bl_bit_depth: 0,
+            rpu_el_bit_depth: 0,
+            coefficient_log2_denom: 0,
+            num_pivots: [0; 3],
+            pivot_value: [[0; MAX_PIVOTS]; 3],
+            mapping_idc: [0; 3],
+            poly_order: [[0; MAX_POLY_PIECES]; 3],
+            poly_coef_int: [[[0; 3]; MAX_POLY_PIECES]; 3],
+            poly_coef: [[[0; 3]; MAX_POLY_PIECES]; 3],
+            mmr_order: [0; 2],
+            mmr_coef_int: [[0; MAX_MMR_COEFFS]; 2],
+            mmr_coef: [[0; MAX_MMR_COEFFS]; 2],
+            nlq_method_idc: 0,
+            disable_residual_flag: 0,
+            el_spatial_resampling_filter_flag: 0,
+            bl_video_full_range_flag: 0,
+            nlq_offset: [0; 3],
+            nlq_coeff_int: [[0; 3]; 3],
+            nlq_coeff: [[0; 3]; 3],
+            spatial_resampling_filter_flag: 0,
+            spatial_resampling_explicit_filter_flag: 0,
+            spatial_filter_reserved: 0,
+            spatial_filter_mode: [0; 8],
+            spatial_filter_extra: [0; 2],
+            spatial_filter_coeff: [0; 120],
+        }
+    }
+}
+
+/// Core 1 Composer hardware registers matching `struct dovi_composer_reg_ipcore` (692 bytes / `0x2b4`).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ComposerRegIpcore {
+    pub composer_mode: u32,
+    pub vdr_resolution: u32,
+    pub bit_depth: u32,
+    pub coefficient_log2_denominator: u32,
+    pub bl_num_pivots_y: u32,
+    pub bl_pivot: [u32; 5],
+    pub bl_order: u32,
+    pub bl_coefficient_y: [[u32; 3]; 8],
+    pub el_nlq_offset_y: u32,
+    pub el_coefficient_y: [u32; 3],
+    pub mapping_idc_u: u32,
+    pub bl_num_pivots_u: u32,
+    pub bl_pivot_u: [u32; 3],
+    pub bl_order_u: u32,
+    pub bl_coefficient_u: [[u32; 3]; 4],
+    pub mmr_coefficient_u: [[u32; 2]; 22],
+    pub mmr_order_u: u32,
+    pub el_nlq_offset_u: u32,
+    pub el_coefficient_u: [u32; 3],
+    pub mapping_idc_v: u32,
+    pub bl_num_pivots_v: u32,
+    pub bl_pivot_v: [u32; 3],
+    pub bl_order_v: u32,
+    pub bl_coefficient_v: [[u32; 3]; 4],
+    pub mmr_coefficient_v: [[u32; 2]; 22],
+    pub mmr_order_v: u32,
+    pub el_nlq_off_v: u32,
+    pub el_coefficient_v: [u32; 3],
+}
+
+impl Default for ComposerRegIpcore {
+    fn default() -> Self {
+        Self {
+            composer_mode: 0,
+            vdr_resolution: 0,
+            bit_depth: 0,
+            coefficient_log2_denominator: 0,
+            bl_num_pivots_y: 0,
+            bl_pivot: [0; 5],
+            bl_order: 0,
+            bl_coefficient_y: [[0; 3]; 8],
+            el_nlq_offset_y: 0,
+            el_coefficient_y: [0; 3],
+            mapping_idc_u: 0,
+            bl_num_pivots_u: 0,
+            bl_pivot_u: [0; 3],
+            bl_order_u: 0,
+            bl_coefficient_u: [[0; 3]; 4],
+            mmr_coefficient_u: [[0; 2]; 22],
+            mmr_order_u: 0,
+            el_nlq_offset_u: 0,
+            el_coefficient_u: [0; 3],
+            mapping_idc_v: 0,
+            bl_num_pivots_v: 0,
+            bl_pivot_v: [0; 3],
+            bl_order_v: 0,
+            bl_coefficient_v: [[0; 3]; 4],
+            mmr_coefficient_v: [[0; 2]; 22],
+            mmr_order_v: 0,
+            el_nlq_off_v: 0,
+            el_coefficient_v: [0; 3],
+        }
+    }
+}
+
+const _: () = assert!(size_of::<RpuExtConfigFixptMain>() == 0x708);
+const _: () = assert!(size_of::<ComposerRegIpcore>() == 0x2b4);
 const _: () = assert!(size_of::<DmRegIpcore3>() == 0x68);
 const _: () = assert!(size_of::<MdRegIpcore3>() == 0x804);
 
@@ -580,4 +719,261 @@ pub fn compute_vpp_gbr_post_matrix(dm_reg3: &DmRegIpcore3) -> VppPostMatrix {
         pre_offset2: 0,
         clip_bits: 0x0000_0040, // VPP_MATRIX_CLIP (0x1d58) bits [7:5] = 2 (>>12)
     }
+}
+
+#[inline]
+const fn pack_fixed_30(int_part: i32, frac_part: u32, denom: u32) -> u32 {
+    let val = ((int_part as i64 as u64).wrapping_shl(denom)) | (frac_part as u64);
+    (val & 0x3fff_ffff) as u32
+}
+
+#[inline]
+const fn pack_fixed_24(int_part: i32, frac_part: u32, denom: u32) -> u32 {
+    let val = ((int_part as i64 as u64).wrapping_shl(denom)) | (frac_part as u64);
+    (val & 0x00ff_ffff) as u32
+}
+
+#[inline]
+const fn pack_fixed_40(int_part: i32, frac_part: u32, denom: u32) -> [u32; 2] {
+    let val = ((int_part as i64 as u64).wrapping_shl(denom)) | (frac_part as u64);
+    [(val & 0xffff_ffff) as u32, ((val >> 32) & 0xff) as u32]
+}
+
+/// Converts a parsed RPU into the exact 1,800-byte composer config ABI struct,
+/// matching `dovi_rpu_to_comp_cfg` in `src/dovi_rpu.c`.
+pub fn rpu_to_comp_cfg(rpu: &RpuParsed, cfg: &mut RpuExtConfigFixptMain) -> Result<(), Error> {
+    if !rpu.has_mapping {
+        return Err(Error::InvalidArgs);
+    }
+
+    *cfg = RpuExtConfigFixptMain::default();
+
+    let hdr = &rpu.header;
+    let m = &rpu.mapping;
+
+    cfg.rpu_vdr_bit_depth = (hdr.vdr_bit_depth_minus8 as u32) + 8;
+    cfg.rpu_bl_bit_depth = (hdr.bl_bit_depth_minus8 as u32) + 8;
+    cfg.rpu_el_bit_depth = (hdr.el_bit_depth_minus8 as u32) + 8;
+    cfg.coefficient_log2_denom = hdr.coefficient_log2_denom;
+
+    for cmp in 0..3 {
+        let mut np = m.num_pivots[cmp];
+        if m.mapping_idc[cmp] == 0 && np <= 1 {
+            np = 2;
+        }
+        if np as usize > MAX_PIVOTS {
+            return Err(Error::OutOfRange);
+        }
+
+        cfg.num_pivots[cmp] = np;
+        cfg.mapping_idc[cmp] = m.mapping_idc[cmp];
+
+        for p in 0..(np as usize) {
+            cfg.pivot_value[cmp][p] = m.pred_pivot_value[cmp][p];
+        }
+
+        if m.mapping_idc[cmp] == 0 {
+            let pieces = if np > 0 { (np - 1) as usize } else { 0 };
+            for pi in 0..pieces.min(MAX_POLY_PIECES) {
+                cfg.poly_order[cmp][pi] = m.poly_order[cmp][pi];
+                for k in 0..3 {
+                    cfg.poly_coef_int[cmp][pi][k] = m.poly_coef_int[cmp][pi][k];
+                    cfg.poly_coef[cmp][pi][k] = m.poly_coef[cmp][pi][k];
+                }
+            }
+        } else if m.mapping_idc[cmp] == 1 && cmp > 0 {
+            let uv = cmp - 1;
+            cfg.mmr_order[uv] = m.mmr_order[uv];
+            for k in 0..MAX_MMR_COEFFS {
+                cfg.mmr_coef_int[uv][k] = m.mmr_coef_int[uv][k];
+                cfg.mmr_coef[uv][k] = m.mmr_coef[uv][k];
+            }
+        }
+    }
+
+    cfg.nlq_method_idc = m.nlq_method_idc as u8;
+    cfg.disable_residual_flag = if hdr.disable_residual_flag { 1 } else { 0 };
+    cfg.el_spatial_resampling_filter_flag = if hdr.el_spatial_resampling_filter_flag { 1 } else { 0 };
+    cfg.bl_video_full_range_flag = if hdr.bl_video_full_range_flag { 1 } else { 0 };
+
+    if !hdr.disable_residual_flag {
+        for cmp in 0..3 {
+            cfg.nlq_offset[cmp] = m.nlq_offset[cmp];
+            // Exact order in ABI: [0]=slope, [1]=vdr_in_max, [2]=threshold
+            cfg.nlq_coeff_int[cmp][0] = m.linear_deadzone_slope_int[cmp];
+            cfg.nlq_coeff[cmp][0] = m.linear_deadzone_slope[cmp];
+            cfg.nlq_coeff_int[cmp][1] = m.vdr_in_max_int[cmp];
+            cfg.nlq_coeff[cmp][1] = m.vdr_in_max[cmp];
+            cfg.nlq_coeff_int[cmp][2] = m.linear_deadzone_threshold_int[cmp];
+            cfg.nlq_coeff[cmp][2] = m.linear_deadzone_threshold[cmp];
+        }
+    }
+
+    cfg.spatial_resampling_filter_flag = if hdr.spatial_resampling_filter_flag { 1 } else { 0 };
+    cfg.spatial_resampling_explicit_filter_flag =
+        if hdr.chroma_resampling_explicit_filter_flag { 1 } else { 0 };
+
+    Ok(())
+}
+
+/// Packs composer config into Core 1 composer hardware registers,
+/// matching `dovi_pack_composer_regs` in `src/dovi_ctrl.c`.
+pub fn pack_composer_regs(
+    in_cfg: &RpuExtConfigFixptMain,
+    width: u32,
+    height: u32,
+    reg: &mut ComposerRegIpcore,
+) -> Result<(), Error> {
+    let mut cfg = *in_cfg;
+    let denom = cfg.coefficient_log2_denom;
+    if denom > 23 {
+        return Err(Error::OutOfRange);
+    }
+
+    // Hardware composer holds at most 9 Y pivots (8 pieces) and 5 U/V pivots (4 pieces)
+    if cfg.num_pivots[0] > 9 {
+        cfg.num_pivots[0] = 9;
+    }
+    if cfg.num_pivots[1] > 5 {
+        cfg.num_pivots[1] = 5;
+    }
+    if cfg.num_pivots[2] > 5 {
+        cfg.num_pivots[2] = 5;
+    }
+
+    // Promote 8-bit BL to 10-bit (pivots <<= 2, last pivot += 3)
+    if cfg.rpu_bl_bit_depth == 8 {
+        cfg.rpu_bl_bit_depth = 10;
+        for c in 0..3 {
+            let np = cfg.num_pivots[c] as usize;
+            if np == 0 || np > 9 {
+                return Err(Error::OutOfRange);
+            }
+            for p in 0..np {
+                cfg.pivot_value[c][p] = cfg.pivot_value[c][p].wrapping_shl(2);
+            }
+            cfg.pivot_value[c][np - 1] = cfg.pivot_value[c][np - 1].wrapping_add(3);
+        }
+    }
+
+    // Promote 8-bit EL to 10-bit (nlq_offset <<= 2, arithmetic slope >>= 2)
+    if cfg.rpu_el_bit_depth == 8 {
+        cfg.rpu_el_bit_depth = 10;
+        let frac_mask = (1u64 << denom) - 1;
+        for c in 0..3 {
+            cfg.nlq_offset[c] = cfg.nlq_offset[c].wrapping_shl(2);
+            let raw = ((cfg.nlq_coeff_int[c][0] as i64 as u64).wrapping_shl(denom))
+                | ((cfg.nlq_coeff[c][0] as u64) & frac_mask);
+            let shifted = ((raw as i64) >> 2) as u64;
+            let i_part = ((shifted as i64) >> denom) as i32;
+            cfg.nlq_coeff_int[c][0] = i_part;
+            cfg.nlq_coeff[c][0] = (shifted & frac_mask) as u32;
+        }
+    }
+
+    *reg = ComposerRegIpcore::default();
+    reg.composer_mode = 0;
+    reg.vdr_resolution = (width & 0x1fff) | ((height & 0x1fff) << 13);
+    reg.bit_depth = (cfg.rpu_bl_bit_depth & 0xf)
+        | ((cfg.rpu_el_bit_depth & 0xf) << 4)
+        | ((cfg.rpu_vdr_bit_depth & 0xf) << 8);
+    reg.coefficient_log2_denominator = denom;
+
+    // Y component
+    reg.bl_num_pivots_y = cfg.num_pivots[0];
+    for i in 0..4 {
+        reg.bl_pivot[i] =
+            (cfg.pivot_value[0][2 * i] & 0x3ff) | ((cfg.pivot_value[0][2 * i + 1] & 0x3ff) << 10);
+    }
+    reg.bl_pivot[4] = cfg.pivot_value[0][8] & 0x3ff;
+
+    let mut y_order = 0u32;
+    for pi in 0..8 {
+        y_order |= (cfg.poly_order[0][pi] & 0x3) << (2 * pi);
+        for k in 0..3 {
+            reg.bl_coefficient_y[pi][k] =
+                pack_fixed_30(cfg.poly_coef_int[0][pi][k], cfg.poly_coef[0][pi][k], denom);
+        }
+    }
+    reg.bl_order = y_order;
+
+    // U component
+    reg.mapping_idc_u = cfg.mapping_idc[1];
+    reg.bl_num_pivots_u = cfg.num_pivots[1];
+    for i in 0..2 {
+        reg.bl_pivot_u[i] =
+            (cfg.pivot_value[1][2 * i] & 0x3ff) | ((cfg.pivot_value[1][2 * i + 1] & 0x3ff) << 10);
+    }
+    reg.bl_pivot_u[2] = cfg.pivot_value[1][4] & 0x3ff;
+
+    let mut u_order = 0u32;
+    for pi in 0..4 {
+        u_order |= (cfg.poly_order[1][pi] & 0x3) << (2 * pi);
+        for k in 0..3 {
+            reg.bl_coefficient_u[pi][k] =
+                pack_fixed_30(cfg.poly_coef_int[1][pi][k], cfg.poly_coef[1][pi][k], denom);
+        }
+    }
+    reg.bl_order_u = u_order;
+    reg.mmr_order_u = cfg.mmr_order[0];
+    for k in 0..22 {
+        reg.mmr_coefficient_u[k] = pack_fixed_40(cfg.mmr_coef_int[0][k], cfg.mmr_coef[0][k], denom);
+    }
+
+    // V component
+    reg.mapping_idc_v = cfg.mapping_idc[2];
+    reg.bl_num_pivots_v = cfg.num_pivots[2];
+    for i in 0..2 {
+        reg.bl_pivot_v[i] =
+            (cfg.pivot_value[2][2 * i] & 0x3ff) | ((cfg.pivot_value[2][2 * i + 1] & 0x3ff) << 10);
+    }
+    reg.bl_pivot_v[2] = cfg.pivot_value[2][4] & 0x3ff;
+
+    let mut v_order = 0u32;
+    for pi in 0..4 {
+        v_order |= (cfg.poly_order[2][pi] & 0x3) << (2 * pi);
+        for k in 0..3 {
+            reg.bl_coefficient_v[pi][k] =
+                pack_fixed_30(cfg.poly_coef_int[2][pi][k], cfg.poly_coef[2][pi][k], denom);
+        }
+    }
+    reg.bl_order_v = v_order;
+    reg.mmr_order_v = cfg.mmr_order[1];
+    for k in 0..22 {
+        reg.mmr_coefficient_v[k] = pack_fixed_40(cfg.mmr_coef_int[1][k], cfg.mmr_coef[1][k], denom);
+    }
+
+    // EL NLQ registers
+    if cfg.disable_residual_flag == 0 {
+        reg.el_nlq_offset_y = cfg.nlq_offset[0];
+        reg.el_nlq_offset_u = cfg.nlq_offset[1];
+        reg.el_nlq_off_v = cfg.nlq_offset[2];
+        for k in 0..3 {
+            reg.el_coefficient_y[k] = pack_fixed_24(cfg.nlq_coeff_int[0][k], cfg.nlq_coeff[0][k], denom);
+            reg.el_coefficient_u[k] = pack_fixed_24(cfg.nlq_coeff_int[1][k], cfg.nlq_coeff[1][k], denom);
+            reg.el_coefficient_v[k] = pack_fixed_24(cfg.nlq_coeff_int[2][k], cfg.nlq_coeff[2][k], denom);
+        }
+    }
+
+    Ok(())
+}
+
+/// Synthesizes Core 1 composer registers from a parsed RPU, forcing
+/// `disable_residual_flag = 1` when `el_enabled == false` so Core 1A EL NLQ
+/// offsets and coefficients are zeroed when VD2 EL is inactive (matching
+/// `dovi_control_path` in `src/dovi_ctrl.c`). Returns `el_active`.
+pub fn synthesize_composer(
+    rpu: &RpuParsed,
+    width: u32,
+    height: u32,
+    el_enabled: bool,
+    reg: &mut ComposerRegIpcore,
+) -> Result<bool, Error> {
+    let mut comp_cfg = RpuExtConfigFixptMain::default();
+    rpu_to_comp_cfg(rpu, &mut comp_cfg)?;
+    if !el_enabled {
+        comp_cfg.disable_residual_flag = 1;
+    }
+    pack_composer_regs(&comp_cfg, width, height, reg)?;
+    Ok(el_enabled && comp_cfg.disable_residual_flag == 0)
 }

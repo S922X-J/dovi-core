@@ -7,11 +7,12 @@ use core::slice;
 use crate::bitstream::strip_emulation;
 use crate::crc32::crc32_mpeg2;
 use crate::ctrl::{
-    build_output_dm, compute_vpp_gbr_post_matrix, pack_md_core3, synthesize_core3,
-    synthesize_core3_tv_led_bypass, Core3Config, DmRegIpcore3, MdRegIpcore3, SignalFormat,
-    VppPostMatrix,
+    build_output_dm, compute_vpp_gbr_post_matrix, pack_composer_regs, pack_md_core3,
+    rpu_to_comp_cfg, synthesize_composer, synthesize_core3, synthesize_core3_tv_led_bypass,
+    ComposerRegIpcore, Core3Config, DmRegIpcore3, MdRegIpcore3, RpuExtConfigFixptMain,
+    SignalFormat, VppPostMatrix,
 };
-use crate::rpu::{dm_to_bytes, parse_rpu, DmData, ParseOptions};
+use crate::rpu::{dm_to_bytes, parse_rpu, DmData, ParseOptions, RpuParsed};
 use crate::tm_lut::{fill_g2l_lut, fill_tm_lut_ext, l_to_pq12, pq12_to_l, DmLut, G2lMode, TrimParams};
 use crate::vsvdb::{build_vsif, parse_vsvdb, vsem_pack, vsem_unpack, VsifParam, VsvdbInfo};
 
@@ -314,4 +315,57 @@ pub unsafe extern "C" fn dovi_rs_vpp_gbr_post_matrix(
     }
     *out = compute_vpp_gbr_post_matrix(&*dm_reg3);
     0
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn dovi_rs_rpu_to_comp_cfg(
+    rpu: *const RpuParsed,
+    cfg: *mut RpuExtConfigFixptMain,
+) -> i32 {
+    if rpu.is_null() || cfg.is_null() {
+        return crate::Error::InvalidArgs.to_errno();
+    }
+    match rpu_to_comp_cfg(&*rpu, &mut *cfg) {
+        Ok(()) => 0,
+        Err(e) => e.to_errno(),
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn dovi_rs_pack_composer_regs(
+    cfg: *const RpuExtConfigFixptMain,
+    width: u32,
+    height: u32,
+    reg: *mut ComposerRegIpcore,
+) -> i32 {
+    if cfg.is_null() || reg.is_null() {
+        return -1;
+    }
+    match pack_composer_regs(&*cfg, width, height, &mut *reg) {
+        Ok(()) => 0,
+        Err(_) => -1,
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn dovi_rs_synthesize_composer(
+    rpu: *const RpuParsed,
+    width: u32,
+    height: u32,
+    el_enabled: bool,
+    reg: *mut ComposerRegIpcore,
+    out_el_active: *mut bool,
+) -> i32 {
+    if rpu.is_null() || reg.is_null() {
+        return -1;
+    }
+    match synthesize_composer(&*rpu, width, height, el_enabled, &mut *reg) {
+        Ok(el_active) => {
+            if !out_el_active.is_null() {
+                *out_el_active = el_active;
+            }
+            0
+        }
+        Err(_) => -1,
+    }
 }
