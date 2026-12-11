@@ -64,7 +64,7 @@ Critical `dovi.ko` (`0xf04`/`0xf08`) + vendor `amdv.c:6810-6812` + `hdmi_tx_main
 | `13..16` | `PB10..PB13` | `L11`: `content_type, intended_white_point, l11_byte2, l11_byte3` (`0` if absent) | `0x00 .. 0x00` |
 | `17..end` | `PB14..PB27/24` | `0x00` reserved padding through byte `30` | `0x00` reserved padding through byte `27` |
 
-- **Live Hardware Status:** CoreELEC Golden-Oracle 677-register snapshots (`tv-led.json`, `tv-led-fel.json`, `lldv-yuv422.json`, `hdr10.json`, `[VERIFIED-HW]`) verified `dw-hdmi` VSD/AVI/DRM framing, Core 3 `dm_reg3`/`md_reg3`, and the 8-bit VPU tunnel pin shift (`VPU_HDMI_DITH_CNTL = 0x10`, `VPU_HDMI_FMT_CTRL = 0x408`, `VPU_HDMI_SETTING = 0x8e`) bit-for-bit on live Ugoos AM6B+ silicon; Gate-3 mainline `7.2.11` visual re-verification with the unified Gate-2 fixes is next.
+- **Live Hardware Status:** CoreELEC Golden-Oracle 677-register snapshots (`tv-led.json`, `tv-led-fel.json`, `lldv-yuv422.json`, `hdr10.json`) and Gate-4 Test 1 on the live LG OLED (`[VERIFIED-HW]`) verified Dolby Vision banner trigger via the 8-bit VPU tunnel shift (`0x8e/0x408/0x10`) + `PB4..PB6 = 02 00 00` + `md_reg3`, and isolated two TV-LED wire invariants documented below: G12A/G12B's YUV444-wired VPU->`dw-hdmi` bus (`TX_INVID0 = 0x09`, `MEDIA_BUS_FMT_YUV8_1X24` passthrough with RGB Full AVI override) and `dm_bytes[62] = 1` (`signal_chroma_format = 4:2:2` -> `md_reg3[16] = 0x00010102`).
 
 ### HDMI InfoFrame Coordination & G12A/G12B `dw-hdmi` Auto-Transmission (`0xff600000`) `[VERIFIED-HW]` / `[OBSERVED-KO]`
 
@@ -88,7 +88,10 @@ Critical `dovi.ko` (`0xf04`/`0xf08`) + vendor `amdv.c:6810-6812` + `hdmi_tx_main
    - When a custom VSIF is already active (`was_custom && (FC_DATAUTO0 & BIT(3))`), `dw-hdmi` updates `FC_VSDIEEEID0` / `FC_VSDSIZE` / `FC_VSDIEEEID1..2` / `FC_VSDPAYLOAD0..23` **in place** without clearing `FC_DATAUTO0[3]`, and reconfigures `AVI` or suppresses/restores `DRM` InfoFrames strictly on mode transitions (non-Dolby <-> Dolby or TV-LED `low_latency=0` <-> LLDV `low_latency=1`).
 4. **DRM InfoFrame Mutual Exclusion, AVI Quantization Range, & CTA-861 VIC Fallback (`[VERIFIED-HW]` / `[OBSERVED-KO]`):**
    - When Dolby Vision VSIF transmission is active (`TV-LED` or `LLDV`), the CTA-861.3 HDR10 DRM InfoFrame (`0x87`, `FC_PACKET_TX_EN[7]`) **must be disabled/suppressed** (`[VERIFIED-HW]`: sending both causes LG/Sony/Panasonic sinks to flap between HDR10 and Dolby Vision).
-   - **AVI Colorimetry & Quantization Range (`hdmi_tx_main.c:1188-1243`, `[VERIFIED-HW]` / `[OBSERVED-KO]`):** Both Dolby modes set `ITU-R BT.2020` extended colorimetry (`FC_AVICONF1 = 0xe8`), with **TV-LED (`low_latency = 0`)** signaling **`FULL` RGB Quantization Range** while explicitly keeping `ycc_quantization_range = LIMITED` (`FC_AVICONF3 = 0x00`, `[VERIFIED-HW]` in `tv-led.json`, not `0x04`), and **LLDV (`low_latency = 1`)** signaling **`LIMITED` Quantization Range** (`FC_AVICONF3 = 0x00`, `[VERIFIED-HW]` in `lldv-yuv422.json`).
+   - **G12A/G12B YUV444-Hardwired VPU -> `dw-hdmi` Bus & AVI Colorimetry/Quantization (`hdmi_tx_hw.c:145, 6880-6918`, `hdmi_tx_main.c:1188-1243`, `[VERIFIED-HW]`):**
+     - Amlogic G12A/G12B wires the 36-bit VPU -> `dw-hdmi` bus **exclusively to `dw-hdmi`'s YUV input mapping** (`TX_INVID0 = 0x09` 8b YUV444, `0x0b` 10b YUV444, `0x0d` 12b YUV444; `0x12/0x14/0x16` YUV422)—**never** `dw-hdmi` RGB (`0x01/0x03/0x05`, whose pins read tied-off `0x000000` black on G12B `[VERIFIED-HW]` in Gate-4 Test 1!).
+     - Therefore, **TV-LED (`low_latency = 0`)** negotiates **`MEDIA_BUS_FMT_YUV8_1X24 -> MEDIA_BUS_FMT_YUV8_1X24`** zero-CSC passthrough (`TX_INVID0 = 0x09`, `VP_PR_CD = 0x00`, `VP_CONF = 0x46`, `MC_FLOWCTRL = 0x00`) and overrides **only the AVI InfoFrame** to `RGB 4:4:4` (`FC_AVICONF0 = 0x60`), `ITU-R BT.2020` (`FC_AVICONF1 = 0xe8`), **`FULL` RGB Quantization Range** (`FC_AVICONF2 = 0x68`), and `ycc_quantization_range = LIMITED` (`FC_AVICONF3 = 0x00`) (`[VERIFIED-HW]` in `coreelec-golden/tv-led.json`). (Likewise, `LLDV_RGB444` on G12A/G12B must use `YUV10_1X30`/`YUV12_1X36` zero-CSC passthrough `TX_INVID0 = 0x0b/0x0d` with an RGB `LIMITED` AVI override rather than `TX_INVID0 = 0x03/0x05`.)
+     - **LLDV (`low_latency = 1`)** sets `ITU-R BT.2020` (`FC_AVICONF1 = 0xe8`) and **`LIMITED` Quantization Range** (`FC_AVICONF3 = 0x00`, `[VERIFIED-HW]` in `lldv-yuv422.json`).
    - When `dw-hdmi` emits a driver HDR10 DRM InfoFrame (`0x87`, `custom_hdr_drm_active` or `hdr_output_metadata`) with `colorspace == DEFAULT` and no Dolby VSIF active, `AVI` InfoFrame **must** likewise default to `ITU-R BT.2020` (`FC_AVICONF1 = 0xe8, FC_AVICONF2 = 0x60`) rather than falling back to BT.709.
    - Because custom Dolby VSIF occupies the single `dw-hdmi` VSD slot at 4K24/25/30 (displacing the HDMI 1.4b `HDMI_VIC` VSIF), `AVI` InfoFrame **must** populate the CTA-861 `VIC` via `drm_match_cea_mode()` (e.g. VIC `93/94/95/98`).
 
@@ -99,9 +102,9 @@ Critical `dovi.ko` (`0xf04`/`0xf08`) + vendor `amdv.c:6810-6812` + `hdmi_tx_main
 ### Hardware RGB8 Tunneling Architecture `[VERIFIED-HW]` / `[OBSERVED-KO]`
 
 In Standard ("TV-LED") Dolby Vision (`CORE3_REG_START + 1 = 5`, `CORE3_SWAP_CTRL6 = 0x10000000`, `[VERIFIED-HW]`):
-- **Pixel Payload (`[11:4]` Bus Placement):** Core 3 OMap converts blended 12-bit `4%`-CT `ICtCp_DM` into **12-bit full-range `2%`-crosstalk IPT** (`rgb2yuv = k_lms_to_ipt_q12`, `off = 0, 0x800, 0x800`) and packs the resulting 24-bit RGB8 tunnel bytes into the **upper 8 bits `[11:4]`** of each 12-bit VPP component lane (`[3:0] = 0`).
+- **Pixel Payload (`[11:4]` Bus Placement & `YUV8_1X24` DWC Passthrough):** Core 3 OMap converts blended 12-bit `4%`-CT `ICtCp_DM` into **12-bit 4:2:2 full-range `2%`-crosstalk IPT** (`rgb2yuv = k_lms_to_ipt_q12`, `off = 0, 0x800, 0x800`) tunneled inside 24-bit RGB8 bytes placed in the **upper 8 bits `[11:4]`** of each 12-bit VPP component lane (`[3:0] = 0`). On Amlogic G12A/G12B, those 24 tunnel bits cross into `dw-hdmi` over the **8-bit YUV444 VPU->DWC bus (`MEDIA_BUS_FMT_YUV8_1X24`, `TX_INVID0 = 0x09`, `MC_FLOWCTRL = 0x00`)** while AVI advertises **8-bit full-range RGB 4:4:4** (`FC_AVICONF0..3 = 0x60, 0xe8, 0x68, 0x00`).
 - **Silicon Metadata Embedding:** Core 3 hardware takes the unpacked DM byte sequence from `md_reg3` (`0x3624..`), computes the HDMI baseband DM packetization, CRC, scrambling, and pixel-LSB embedding directly in RTL.
-- **8-Bit VPU Tunnel Pin-Shift Rule (`[VERIFIED-HW]` in `coreelec-golden/tv-led.json`):** Because Core 3 `OPMODE = 5` places each 8-bit tunnel byte `B` in `[11:4]` with `[3:0] = 0`, VPU **must** use the normal **8-bit HDMI formatter path** (`VPU_HDMI_SETTING = 0x8e`, `VPU_HDMI_FMT_CTRL = 0x408` [`BIT(10) = 1`], **`VPU_HDMI_DITH_CNTL = 0x10` [`BIT(4) = 1`]**) with `VPP_MATRIX_CTRL = 0` and `dw-hdmi` CSC bypassed (`MC_FLOWCTRL = 0x00`). When `[3:0] == 0`, `12->10` rounding and `2x2` Bayer dithering (`((B << 2) + d) >> 2 == B` for `d in {0..3}`) are **100% bit-exact identity**, and `VPU_HDMI_DITH_CNTL` `BIT(4) = 1` shifts `[9:2]` onto `dw-hdmi`'s 8-bit `TX_INVID0` pins! Clearing `BIT(4)` (the `>8-bit` deep-color path) leaves `[7:0]` unshifted (`(B << 2) & 0xff`), shifting every tunnel byte left by 2 bits and destroying the HDMI metadata CRC and luma MSBs (the exact root cause of `IMG_0692.HEIC` raw non-detunneled display!).
+- **8-Bit VPU Tunnel Pin-Shift Rule (`[VERIFIED-HW]` on LG OLED in Gate-4 Test 1):** Because Core 3 `OPMODE = 5` places each 8-bit tunnel byte `B` in `[11:4]` with `[3:0] = 0`, VPU **must** use the normal **8-bit HDMI formatter path** (`VPU_HDMI_SETTING = 0x8e`, `VPU_HDMI_FMT_CTRL = 0x408` [`BIT(10) = 1`], **`VPU_HDMI_DITH_CNTL = 0x10` [`BIT(4) = 1`]**) with `VPP_MATRIX_CTRL = 0` and `dw-hdmi` CSC bypassed (`MC_FLOWCTRL = 0x00`). When `[3:0] == 0`, `12->10` rounding and `2x2` Bayer dithering (`((B << 2) + d) >> 2 == B` for `d in {0..3}`) are **100% bit-exact identity**, and `VPU_HDMI_DITH_CNTL` `BIT(4) = 1` shifts `[9:2]` onto `dw-hdmi`'s 8-bit `TX_INVID0 = 0x09` pins! Clearing `BIT(4)` leaves `[7:0]` unshifted (`(B << 2) & 0xff`), shifting every tunnel byte left by 2 bits and destroying the HDMI metadata CRC.
 
 ### Why `GenerateOutputMd` (`dovi_build_output_dm`), Inverse `CT(0.02)^{-1}`, and Leading `L1` Are Mandatory `[VERIFIED-HW]` / `[OBSERVED-KO]` / `[INFERRED]`
 
@@ -111,9 +114,9 @@ In `dovi.ko` v2.6 (`GenerateOutputMd` at `0x7878..0x7e8c`, `CommitSigEnv2KsOMap`
 
 `dovi_build_output_dm(in_dm, out_dm)` synthesizes the output IPT DM record (`<= 509` serialized bytes):
 1. **Preserve Dynamic Scene Metadata:** If `in_dm != NULL`, copy `affected_dm_metadata_id`, `current_dm_metadata_id`, `scene_refresh_flag`, `source_min_pq`, `source_max_pq`, `source_diagonal`, and `ext_blocks[0..num_ext_blocks-1]`; if `in_dm == NULL` (e.g. OSD-only console), initialize `source_min_pq = 0`, `source_max_pq = 3079`, `source_diagonal = 42`, `num_ext_blocks = 0`.
-2. **Override Wire Signal Descriptor to 12-Bit Full-Range `2%`-CT IPT (`[VERIFIED-HW]` in `coreelec-golden/tv-led.json`):**
+2. **Override Wire Signal Descriptor to 12-Bit 4:2:2 Full-Range `2%`-CT IPT (`[VERIFIED-HW]` in `coreelec-golden/tv-led.json` & `tv-led-fel.json`):**
    - `signal_eotf = 0xffff`, `signal_eotf_param0 = 0`, `signal_eotf_param1 = 0`, `signal_eotf_param2 = 0`
-   - `signal_bit_depth = 12`, `signal_color_space = 2` (`IPT`), `signal_chroma_format = 0`, `signal_full_range_flag = 1`
+   - `signal_bit_depth = 12`, `signal_color_space = 2` (`IPT`), **`signal_chroma_format = 1` (`4:2:2`**, `dm_bytes[62] = 0x01` per `GenerateOutputMd` `0x7bd8..0x7bf4` -> `md_reg3[16] = 0x00010102`; writing `0` = `4:2:0` is invalid on the HDMI 12-bit 4:2:2-in-RGB8 tunnel!), `signal_full_range_flag = 1`
    - `ycc_to_rgb_coef[0..8]` = **`{8194, 799, 1681, 8194, -933, 1091, 8194, 267, -5545}`** (`Q13` `InvM33(k_lms_to_ipt_q12)`; column 0 is `8194 = 0x2002` because row 0 of `k_lms_to_ipt_q12` sums to `4095`)
    - `ycc_to_rgb_offset[0..2]` = `{0x00000000, 0x08000000, 0x08000000}` (`Q28`)
    - `rgb_to_lms_coef[0..8]` = **`{17080, -348, -348, -348, 17080, -348, -348, -348, 17080}`** (`Q14` **`CT(655/32768)^{-1}`**, `0x42b8` / `0xfea4` — **negative** off-diagonals inverting the wire's `2%` crosstalk!)
@@ -145,7 +148,7 @@ In LLDV, source hardware performs FEL composition, tone mapping (`dm_lut1` mappe
 | LLDV Sub-Mode | Sink VSVDB Gate | HDMI Bus Format | Core 3 Mode & `DIAG_CTRL` | VPP Post-Matrix |
 | --- | --- | --- | --- | --- |
 | **LLDV YUV422** (Standard) | `vsvdb.low_latency == true` | `MEDIA_BUS_FMT_UYVY12_1X24` (12-bit YCbCr 4:2:2, `1.0x` TMDS = `594 MHz` @ 4K60) | `0x3601 = 2`, `0x36f8 = 0x20`, `ipt_scale = 0x0db0`, `ipt_off1 = 0x0100`, Q15 BT.2020 `rgb2yuv` | **Enabled** (`VPP_DOLBY_CTRL = (old & ~0xce) \| BIT(14) \| 0xca` [`0x40ca`], `VPP_MATRIX_CTRL = 1`, **`VPP_MATRIX_CLIP 0x1dde = 0x40`**, GBR->YUV Q12) |
-| **LLDV RGB444** (Optional) | `v2_interface in {1,3}` and `supports_10b_12b_444 != 0` | `MEDIA_BUS_FMT_RGB101010_1X30` or `RGB121212_1X36` | `0x3601 = 2`, `0x36f8 = 0x03`, `ipt_scale = 0x0fff`, `ipt_off1 = 0`, Q0 identity `rgb2yuv` | **Bypassed** (`VPP_DOLBY_CTRL = (old & ~0xce) \| BIT(14) \| 0x08` [`0x4008`], `VPP_MATRIX_CTRL = 0`) |
+| **LLDV RGB444** (Optional) | `v2_interface in {1,3}` and `supports_10b_12b_444 != 0` | `MEDIA_BUS_FMT_YUV10_1X30` / `YUV12_1X36` on G12B (`TX_INVID0 = 0x0b/0x0d` zero-CSC + RGB Limited AVI override) | `0x3601 = 2`, `0x36f8 = 0x03`, `ipt_scale = 0x0fff`, `ipt_off1 = 0`, Q0 identity `rgb2yuv` | **Bypassed** (`VPP_DOLBY_CTRL = (old & ~0xce) \| BIT(14) \| 0x08` [`0x4008`], `VPP_MATRIX_CTRL = 0`) |
 
 - **TMDS Bandwidth & `dw-hdmi` 12-Bit 4:2:2 Passthrough (`UYVY12_1X24`):**
   - 12-bit YCbCr 4:2:2 (`MEDIA_BUS_FMT_UYVY12_1X24`) carries 24 bits per pixel clock (`1.0x` TMDS character rate = `594 MHz` at `3840x2160p60`, fitting inside HDMI 2.0's `600 MHz` limit), whereas 12-bit 4:4:4 (`MEDIA_BUS_FMT_YUV12_1X36` / `RGB121212_1X36`) requires `1.5x = 891 MHz > 600 MHz` and cannot run at 4K60 over HDMI 2.0.
@@ -211,13 +214,13 @@ Captured live from an LG OLED connected to Ugoos AM6B+:
 
 ### Vector 3C: Synthesized 89-Byte TV-LED Output IPT DM (Inverse `CT(0.02)^{-1}` + Leading `L1` + `L254`) and 23-Word `md_reg3` `[VERIFIED-HW]` / `[OBSERVED-KO]` / `[INFERRED]`
 
-Default TV-LED output IPT DM (`in_dm = NULL`, `min_pq = 0, max_pq = 3079 [0x0c07], avg_pq = 1539 [0x0603], diag = 42 [0x002a]`, `ycc_to_rgb_coef` col-0 `8194 [0x2002]`, `rgb_to_lms_coef = CT(0.02)^{-1}` `{17080 [0x42b8], -348 [0xfea4]}`, synthesized leading `L1 {0x0000, 0x0c07, 0x0603}` + trailing `L254 {0x00, 0x02}`; `[1..14]` matrix/EOTF words `[VERIFIED-HW]` bit-for-bit against CoreELEC Golden `tv-led.json` `CORE3_MD_REG3_001..014`, leading-`L1` structure `[OBSERVED-KO]`, fallback `avg_pq = (min_pq + max_pq)/2` `[INFERRED]`):
+Default TV-LED output IPT DM (`in_dm = NULL`, `min_pq = 0, max_pq = 3079 [0x0c07], avg_pq = 1539 [0x0603], diag = 42 [0x002a]`, `ycc_to_rgb_coef` col-0 `8194 [0x2002]`, `rgb_to_lms_coef = CT(0.02)^{-1}` `{17080 [0x42b8], -348 [0xfea4]}`, `signal_chroma_format = 1` [`4:2:2`, `dm_bytes[62] = 0x01`], synthesized leading `L1 {0x0000, 0x0c07, 0x0603}` + trailing `L254 {0x00, 0x02}`; `[1..16]` words `[VERIFIED-HW]` bit-for-bit against CoreELEC Golden `tv-led.json` `CORE3_MD_REG3_001..016`, leading-`L1` structure `[OBSERVED-KO]`, fallback `avg_pq = (min_pq + max_pq)/2` `[INFERRED]`):
 - **`dm_bytes[0..88]` (`89` bytes = `0x59`):**
   ```text
   00 00 20 02 03 1f 06 91 20 02 fc 5b 04 43 20 02
   01 0b ea 57 00 00 00 00 08 00 00 00 08 00 00 00
   42 b8 fe a4 fe a4 fe a4 42 b8 fe a4 fe a4 fe a4
-  42 b8 ff ff 00 00 00 00 00 00 00 00 0c 02 00 01
+  42 b8 ff ff 00 00 00 00 00 00 00 00 0c 02 01 01
   00 00 0c 07 00 2a 02 00 00 00 06 01 00 00 0c 07
   06 03 00 00 00 02 fe 00 02
   ```
@@ -227,6 +230,6 @@ Default TV-LED output IPT DM (`in_dm = NULL`, `min_pq = 0, max_pq = 3079 [0x0c07
   [4]  0x01022043  [5]  0x0057ea0b  [6]  0x08000000  [7]  0x08000000
   [8]  0x42000000  [9]  0xfea4feb8  [10] 0x42a4fea4  [11] 0xfea4feb8
   [12] 0x42a4fea4  [13] 0x00ffffb8  [14] 0x00000000  [15] 0x0c000000
-  [16] 0x00010002  [17] 0x00070c00  [18] 0x0000022a  [19] 0x00010600
+  [16] 0x00010102  [17] 0x00070c00  [18] 0x0000022a  [19] 0x00010600
   [20] 0x06070c00  [21] 0x00000003  [22] 0x0200fe02  (0x00000000 in [23..128])
   ```

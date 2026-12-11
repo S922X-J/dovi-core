@@ -145,8 +145,8 @@ When `vdr_dm_metadata_present_flag == 1`, the fixed DM payload is read immediate
 | `signal_eotf_param0..1` | `2 * u(16)` | EOTF parameters 0 and 1 (`0` for PQ) |
 | `signal_eotf_param2` | `u(32)` | EOTF parameter 2 (`0` in RPU DM) |
 | `signal_bit_depth` | `u(5)` | Source container bit depth (`10` or `12`) |
-| `signal_color_space` | `u(2)` | `0` = YCbCr, `1` = RGB, `2` = IPT (`IPTPQc2` P5) |
-| `signal_chroma_format` | `u(2)` | `0` = 4:2:0 / 4:2:2, `1` = 4:4:4 |
+| `signal_color_space` | `u(2)` | `0` = YCbCr, `1` = RGB, `2` = IPT (`IPTPQc2` P5 / TV-LED tunnel) |
+| `signal_chroma_format` | `u(2)` | `0` = 4:2:0, `1` = 4:2:2 (used on HDMI TV-LED RGB8 tunnel), `2` = 4:4:4 |
 | `signal_full_range_flag` | `u(2)` | `0` = SMPTE narrow, `1` = Full, `2` = SDI |
 | `source_min_pq` | `u(12)` | 12-bit PQ mastering minimum `[0..4095]` |
 | `source_max_pq` | `u(12)` | 12-bit PQ mastering maximum `[0..4095]` |
