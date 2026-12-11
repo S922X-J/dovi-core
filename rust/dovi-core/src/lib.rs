@@ -9,6 +9,7 @@
 
 pub mod bitstream;
 pub mod crc32;
+pub mod ctrl;
 pub mod rpu;
 pub mod tm_lut;
 pub mod vsvdb;
@@ -46,7 +47,12 @@ impl Error {
 mod tests {
     use crate::bitstream::{strip_emulation, BitReader};
     use crate::crc32::crc32_mpeg2;
-    use crate::rpu::{dm_to_bytes, parse_rpu, ParseOptions, RpuParser};
+    use crate::ctrl::{
+        build_output_dm, compute_vpp_gbr_post_matrix, pack_md_core3, synthesize_core3,
+        synthesize_core3_tv_led_bypass, Core3OpMode, MdRegIpcore3, SignalFormat,
+        CORE3_DIAG_LLDV_RGB444, CORE3_DIAG_LLDV_YUV422, CORE3_DIAG_NONE,
+    };
+    use crate::rpu::{dm_to_bytes, parse_rpu, DmData, DmExtBlock, ParseOptions, RpuParser, MAX_EXT_BLOCKS};
     use crate::tm_lut::{
         extract_trim_params, fill_g2l_lut, fill_identity_lut, fill_tm_lut_ext, l_to_pq12,
         pq12_to_l, DmLut, G2lMode, TrimParams,
@@ -60,12 +66,29 @@ mod tests {
     ];
 
     // Real Profile 7 FEL 140-byte RPU vector (with HEVC Annex-B 00 00 00 01 7c 01 19 prefix)
-    fn sample_p7_fel_rpu() -> std::vec::Vec<u8> {
-        let path = concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../artifacts/dovi-ko-reverse-eng-fmw/oracle/derivatives/resume-20261014/first-candidate.bin"
-        );
-        std::fs::read(path).expect("retained sample Profile 7 FEL RPU vector should exist")
+    fn sample_p7_fel_rpu() -> Option<std::vec::Vec<u8>> {
+        let rel = "artifacts/dovi-ko-reverse-eng-fmw/oracle/derivatives/resume-20261014/first-candidate.bin";
+        let repo_root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let direct = repo_root.join(rel);
+        if let Ok(bytes) = std::fs::read(&direct) {
+            return Some(bytes);
+        }
+        // Resolve main repository root when running inside a git worktree.
+        if let Ok(git_file) = std::fs::read_to_string(repo_root.join(".git")) {
+            if let Some(gitdir) = git_file.trim().strip_prefix("gitdir:") {
+                let gitdir_path = std::path::Path::new(gitdir.trim());
+                if let Some(main_root) = gitdir_path
+                    .parent()
+                    .and_then(|p| p.parent())
+                    .and_then(|p| p.parent())
+                {
+                    if let Ok(bytes) = std::fs::read(main_root.join(rel)) {
+                        return Some(bytes);
+                    }
+                }
+            }
+        }
+        None
     }
 
     #[test]
@@ -104,7 +127,9 @@ mod tests {
 
     #[test]
     fn parse_real_profile7_fel_and_negative_cases() {
-        let raw = sample_p7_fel_rpu();
+        let Some(raw) = sample_p7_fel_rpu() else {
+            return;
+        };
         let mut parser = RpuParser::new();
         let rpu = parser.parse(&raw, ParseOptions::STRICT).unwrap();
 
@@ -227,10 +252,180 @@ mod tests {
         assert_eq!(g2l[0], 1311);
         assert_eq!(g2l[255], 26_214_400);
 
-        // Smoke test extract_trim_params on real RPU
-        let raw = sample_p7_fel_rpu();
-        let rpu = parse_rpu(&raw, ParseOptions::STRICT).unwrap();
-        let extracted = extract_trim_params(Some(&rpu.dm), 3079);
-        assert!(extracted.src_max_pq >= extracted.src_min_pq);
+        // Smoke test extract_trim_params on real RPU if retained vector is present
+        if let Some(raw) = sample_p7_fel_rpu() {
+            let rpu = parse_rpu(&raw, ParseOptions::STRICT).unwrap();
+            let extracted = extract_trim_params(Some(&rpu.dm), 3079);
+            assert!(extracted.src_max_pq >= extracted.src_min_pq);
+        }
+    }
+
+    #[test]
+    fn core3_dm_reg3_all_modes_and_vpp_matrix() {
+        // 1. TV-LED mode 5 (v2.6 standard IPT OMap)
+        let tv5 = synthesize_core3(SignalFormat::Dovi, false, false);
+        assert_eq!(tv5.core3_op_mode, Core3OpMode::YccTunnelRgb8 as i32);
+        assert_eq!(tv5.core3_diag_ctrl, CORE3_DIAG_NONE);
+        assert!(!tv5.core3_bypass_omap);
+        assert!(!tv5.dovi_ll_enable);
+        assert_eq!(tv5.dm_reg3.d2c_coeff1, 0x0c7c_7fff);
+        assert_eq!(tv5.dm_reg3.d2c_coeff2, 0x7fff_1a45);
+        assert_eq!(tv5.dm_reg3.d2c_coeff3, 0x110d_f16d);
+        assert_eq!(tv5.dm_reg3.d2c_coeff4, 0x042d_7fff);
+        assert_eq!(tv5.dm_reg3.d2c_coeff5, 0x000f_a95c);
+        assert_eq!(tv5.dm_reg3.b2a_coeff1, 0xfe8b_42e9);
+        assert_eq!(tv5.dm_reg3.b2a_coeff2, 0xfe8b_fe8b);
+        assert_eq!(tv5.dm_reg3.b2a_coeff3, 0xfe8b_42e9);
+        assert_eq!(tv5.dm_reg3.b2a_coeff4, 0xfe8b_fe8b);
+        assert_eq!(tv5.dm_reg3.b2a_coeff5, 0x000e_42e9);
+        assert_eq!(tv5.dm_reg3.eotf_param1, 0);
+        assert_eq!(tv5.dm_reg3.eotf_param2, 0x9c40_0000);
+        assert_eq!(tv5.dm_reg3.ipt_scale, 0x0000_0fff);
+        assert_eq!(tv5.dm_reg3.ipt_off1, 0x0000_0000);
+        assert_eq!(tv5.dm_reg3.ipt_off2, 0x0000_0800);
+        assert_eq!(tv5.dm_reg3.ipt_off3, 0x0000_0800);
+        assert_eq!(tv5.dm_reg3.output_range1, 0x0000_fff0);
+        assert_eq!(tv5.dm_reg3.output_range2, 0x0000_0000);
+        assert_eq!(tv5.dm_reg3.rgb2yuv_coeff_reg1, 0x0666_0666);
+        assert_eq!(tv5.dm_reg3.rgb2yuv_coeff_reg2, 0x4748_0333);
+        assert_eq!(tv5.dm_reg3.rgb2yuv_coeff_reg3, 0x0656_b262);
+        assert_eq!(tv5.dm_reg3.rgb2yuv_coeff_reg4, 0x05b7_0ce4);
+        assert_eq!(tv5.dm_reg3.rgb2yuv_coeff_reg5, 0x000c_ed65);
+        assert_eq!(tv5.dm_reg3.rgb2yuv_off0, 0x0000_0000);
+        assert_eq!(tv5.dm_reg3.rgb2yuv_off1, 0x0000_0800);
+        assert_eq!(tv5.dm_reg3.rgb2yuv_off2, 0x0000_0800);
+
+        // 2. TV-LED mode 1 (legacy OMap bypass)
+        let tv1 = synthesize_core3_tv_led_bypass();
+        assert_eq!(tv1.core3_op_mode, Core3OpMode::IptTunnelRgb8 as i32);
+        assert!(tv1.core3_bypass_omap);
+        assert_eq!(tv1.core3_diag_ctrl, CORE3_DIAG_NONE);
+        assert_eq!(tv1.dm_reg3.ipt_scale, 0x0000_0fff);
+        assert_eq!(tv1.dm_reg3.output_range1, 0);
+        assert_eq!(tv1.dm_reg3.rgb2yuv_coeff_reg1, 0);
+
+        // 3. LLDV YUV422 (mode=2, DIAG_CTRL=0x20) + exact VPP GBR->YUV post-matrix
+        let ll_yuv = synthesize_core3(SignalFormat::DoviLl, true, false);
+        assert_eq!(ll_yuv.core3_op_mode, Core3OpMode::Hdr10Rgb10 as i32);
+        assert_eq!(ll_yuv.core3_diag_ctrl, CORE3_DIAG_LLDV_YUV422);
+        assert!(ll_yuv.dovi_ll_enable);
+        assert_eq!(ll_yuv.dm_reg3.ipt_scale, 0x0000_0db0);
+        assert_eq!(ll_yuv.dm_reg3.ipt_off1, 0x0000_0100);
+        assert_eq!(ll_yuv.dm_reg3.output_range1, 0x0001_0000);
+        assert_eq!(ll_yuv.dm_reg3.rgb2yuv_coeff_reg1, 0x4a42_1cc5);
+        assert_eq!(ll_yuv.dm_reg3.rgb2yuv_coeff_reg2, 0xf05b_067e);
+        assert_eq!(ll_yuv.dm_reg3.rgb2yuv_coeff_reg3, 0x3803_d7a0);
+        assert_eq!(ll_yuv.dm_reg3.rgb2yuv_coeff_reg4, 0xcc7d_3803);
+        assert_eq!(ll_yuv.dm_reg3.rgb2yuv_coeff_reg5, 0x000f_fb7e);
+        assert_eq!(ll_yuv.dm_reg3.rgb2yuv_off0, 0x0000_0100);
+        assert_eq!(ll_yuv.dm_reg3.rgb2yuv_off1, 0x0000_0800);
+        assert_eq!(ll_yuv.dm_reg3.rgb2yuv_off2, 0x0000_0800);
+
+        let vpp = compute_vpp_gbr_post_matrix(&ll_yuv.dm_reg3);
+        assert_eq!(vpp.coef00_01, 0x0948_00d0);
+        assert_eq!(vpp.coef02_10, 0x0398_1af4);
+        assert_eq!(vpp.coef11_12, 0x0700_1e0c);
+        assert_eq!(vpp.coef20_21, 0x1990_1f70);
+        assert_eq!(vpp.coef22, 0x0000_0700);
+        assert_eq!(vpp.offset0_1, 0x0fd8_0000);
+        assert_eq!(vpp.offset2, 0);
+        assert_eq!(vpp.clip_bits, 0x0000_0040);
+
+        // 4. LLDV RGB444 (mode=2, DIAG_CTRL=0x03, Q0 identity rgb2yuv)
+        let ll_rgb = synthesize_core3(SignalFormat::Dovi, true, true);
+        assert_eq!(ll_rgb.core3_op_mode, Core3OpMode::Hdr10Rgb10 as i32);
+        assert_eq!(ll_rgb.core3_diag_ctrl, CORE3_DIAG_LLDV_RGB444);
+        assert!(ll_rgb.dovi_ll_enable);
+        assert_eq!(ll_rgb.dm_reg3.ipt_scale, 0x0000_0fff);
+        assert_eq!(ll_rgb.dm_reg3.ipt_off1, 0x0000_0000);
+        assert_eq!(ll_rgb.dm_reg3.output_range1, 0x0001_0000);
+        assert_eq!(ll_rgb.dm_reg3.rgb2yuv_coeff_reg1, 0x0000_0001);
+        assert_eq!(ll_rgb.dm_reg3.rgb2yuv_coeff_reg2, 0x0000_0000);
+        assert_eq!(ll_rgb.dm_reg3.rgb2yuv_coeff_reg3, 0x0000_0001);
+        assert_eq!(ll_rgb.dm_reg3.rgb2yuv_coeff_reg4, 0x0000_0000);
+        assert_eq!(ll_rgb.dm_reg3.rgb2yuv_coeff_reg5, 0x0000_0001);
+        assert_eq!(ll_rgb.dm_reg3.rgb2yuv_off0, 0);
+        assert_eq!(ll_rgb.dm_reg3.rgb2yuv_off1, 0);
+        assert_eq!(ll_rgb.dm_reg3.rgb2yuv_off2, 0);
+
+        // 5. HDR10 (mode=2, DIAG_CTRL=0, same dm_reg3 as LLDV YUV422)
+        let hdr10 = synthesize_core3(SignalFormat::Hdr10, false, false);
+        assert_eq!(hdr10.core3_op_mode, Core3OpMode::Hdr10Rgb10 as i32);
+        assert_eq!(hdr10.core3_diag_ctrl, CORE3_DIAG_NONE);
+        assert_eq!(hdr10.dm_reg3, ll_yuv.dm_reg3);
+
+        // 6. SDR8 (mode=4) & SDR10 (mode=3)
+        let sdr8 = synthesize_core3(SignalFormat::Sdr, false, false);
+        let sdr10 = synthesize_core3(SignalFormat::Sdr10, false, false);
+        assert_eq!(sdr8.core3_op_mode, Core3OpMode::SdrRgb8 as i32);
+        assert_eq!(sdr10.core3_op_mode, Core3OpMode::SdrRgb10 as i32);
+        assert_eq!(sdr8.dm_reg3, sdr10.dm_reg3);
+        assert_eq!(sdr8.dm_reg3.eotf_param2, 0x0190_0000);
+        assert_eq!(sdr8.dm_reg3.rgb2yuv_coeff_reg1, 0x4e53_1749);
+        assert_eq!(sdr8.dm_reg3.rgb2yuv_coeff_reg2, 0xf328_07e7);
+        assert_eq!(sdr8.dm_reg3.rgb2yuv_coeff_reg3, 0x3803_d4d2);
+        assert_eq!(sdr8.dm_reg3.rgb2yuv_coeff_reg4, 0xcd1e_3803);
+        assert_eq!(sdr8.dm_reg3.rgb2yuv_coeff_reg5, 0x000f_fadc);
+    }
+
+    #[test]
+    fn output_dm_and_md_reg3_edge_cases() {
+        // None input -> default IPT DM + appended L254
+        let mut out_dm = DmData::default();
+        build_output_dm(None, &mut out_dm);
+        assert_eq!(out_dm.signal_eotf, 0xffff);
+        assert_eq!(out_dm.signal_bit_depth, 12);
+        assert_eq!(out_dm.signal_color_space, 2);
+        assert_eq!(out_dm.signal_chroma_format, 0);
+        assert_eq!(out_dm.signal_full_range_flag, 1);
+        assert_eq!(out_dm.source_min_pq, 0);
+        assert_eq!(out_dm.source_max_pq, 3079);
+        assert_eq!(out_dm.source_diagonal, 42);
+        assert_eq!(out_dm.num_ext_blocks, 1);
+        assert_eq!(out_dm.ext_blocks[0].level, 254);
+        assert_eq!(out_dm.ext_blocks[0].length, 2);
+        assert_eq!(&out_dm.ext_blocks[0].payload[..2], &[0x00, 0x02]);
+
+        let mut dm_bytes = [0u8; 512];
+        let dm_len = dm_to_bytes(&out_dm, &mut dm_bytes).unwrap();
+        assert_eq!(dm_len, 78); // 71 + 4(len) + 1(level) + 2(payload)
+
+        let mut md = MdRegIpcore3::default();
+        pack_md_core3(&dm_bytes[..dm_len], &mut md).unwrap();
+        assert_eq!(md.size, 21); // 1 + ceil(77/4)
+        assert_eq!(md.raw_metadata[0], ((dm_len as u32) << 8) | (dm_bytes[0] as u32));
+
+        // Existing L254 must not be duplicated
+        let mut out_dm2 = DmData::default();
+        build_output_dm(Some(&out_dm), &mut out_dm2);
+        assert_eq!(out_dm2.num_ext_blocks, 1);
+
+        // Full 64-block DM without L254 must not overflow
+        let mut full_dm = DmData {
+            num_ext_blocks: MAX_EXT_BLOCKS as u32,
+            ..DmData::default()
+        };
+        for i in 0..MAX_EXT_BLOCKS {
+            full_dm.ext_blocks[i] = DmExtBlock {
+                length: 1,
+                level: 1,
+                payload: [0; 64],
+            };
+        }
+        let mut out_full = DmData::default();
+        build_output_dm(Some(&full_dm), &mut out_full);
+        assert_eq!(out_full.num_ext_blocks, MAX_EXT_BLOCKS as u32);
+
+        // pack_md_core3 boundary lengths: 0, 1, 509, 510
+        pack_md_core3(&[], &mut md).unwrap();
+        assert_eq!(md.size, 0);
+        pack_md_core3(&[0xab], &mut md).unwrap();
+        assert_eq!(md.size, 1);
+        assert_eq!(md.raw_metadata[0], (1 << 8) | 0xab);
+        let max_buf = [0x5au8; 509];
+        pack_md_core3(&max_buf, &mut md).unwrap();
+        assert_eq!(md.size, 128);
+        let too_big = [0x5au8; 510];
+        assert_eq!(pack_md_core3(&too_big, &mut md), Err(Error::Overflow));
     }
 }

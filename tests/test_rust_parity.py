@@ -2,6 +2,7 @@
 """Bit-exact differential parity tests between C11 libdovi_clean and Rust dovi-core."""
 
 import ctypes
+import os
 import platform
 import random
 import shutil
@@ -10,7 +11,15 @@ import unittest
 from pathlib import Path
 
 from tests.test_clean_dovi import (
+    DoviComposerReg,
+    DoviCtrlInput,
+    DoviDmData,
     DoviDmLut,
+    DoviDmReg1,
+    DoviDmReg2,
+    DoviDmReg3,
+    DoviHdr10InfoFrame,
+    DoviMdReg3,
     DoviRpuParsed,
     DoviVsvdbInfo,
     FEL_VECTOR_PATH,
@@ -21,6 +30,22 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 RUST_DIR = REPO_ROOT / "rust" / "dovi-core"
 RUST_EXT = "dylib" if platform.system() == "Darwin" else "so"
 RUST_SHLIB_PATH = RUST_DIR / "target" / "release" / f"libdovi_core.{RUST_EXT}"
+
+
+def _resolve_fel_vector() -> Path:
+    if FEL_VECTOR_PATH.exists():
+        return FEL_VECTOR_PATH
+    git_file = REPO_ROOT / ".git"
+    if git_file.is_file():
+        text = git_file.read_text().strip()
+        if text.startswith("gitdir:"):
+            gitdir = Path(text.split(":", 1)[1].strip())
+            # <main_repo>/.git/worktrees/<name> -> <main_repo>
+            main_root = gitdir.parent.parent.parent
+            cand = main_root / FEL_VECTOR_PATH.relative_to(REPO_ROOT)
+            if cand.exists():
+                return cand
+    return FEL_VECTOR_PATH
 
 
 class DoviTrimParams(ctypes.Structure):
@@ -81,22 +106,74 @@ class RustRpuSummary(ctypes.Structure):
     ]
 
 
+class RustCore3Config(ctypes.Structure):
+    _fields_ = [
+        ("dm_reg3", DoviDmReg3),
+        ("core3_op_mode", ctypes.c_int32),
+        ("core3_diag_ctrl", ctypes.c_uint32),
+        ("core3_bypass_omap", ctypes.c_bool),
+        ("dovi_ll_enable", ctypes.c_bool),
+    ]
+
+
+class RustVppPostMatrix(ctypes.Structure):
+    _fields_ = [
+        ("coef00_01", ctypes.c_uint32),
+        ("coef02_10", ctypes.c_uint32),
+        ("coef11_12", ctypes.c_uint32),
+        ("coef20_21", ctypes.c_uint32),
+        ("coef22", ctypes.c_uint32),
+        ("offset0_1", ctypes.c_uint32),
+        ("offset2", ctypes.c_uint32),
+        ("pre_offset0_1", ctypes.c_uint32),
+        ("pre_offset2", ctypes.c_uint32),
+        ("clip_bits", ctypes.c_uint32),
+    ]
+
+
+class DoviCtrlOutputWithDiag(ctypes.Structure):
+    _fields_ = [
+        ("comp_reg", DoviComposerReg),
+        ("dm_reg1", DoviDmReg1),
+        ("dm_lut1", DoviDmLut),
+        ("dm_reg2", DoviDmReg2),
+        ("dm_lut2", DoviDmLut),
+        ("dm_reg3", DoviDmReg3),
+        ("md_reg3", DoviMdReg3),
+        ("hdr_info", DoviHdr10InfoFrame),
+        ("vsvdb", DoviVsvdbInfo),
+        ("vsif_param", DoviVsifParam),
+        ("core3_op_mode", ctypes.c_int),
+        ("ctrl_data_type", ctypes.c_int),
+        ("vsif_buf", ctypes.c_uint8 * 32),
+        ("vsif_len", ctypes.c_uint32),
+        ("dm_bytes", ctypes.c_uint8 * 512),
+        ("dm_bytes_len", ctypes.c_uint32),
+        ("dovi_ll_enable", ctypes.c_bool),
+        ("el_active", ctypes.c_bool),
+        ("core1_bypass_imap", ctypes.c_bool),
+        ("core3_bypass_omap", ctypes.c_bool),
+        ("core3_diag_ctrl", ctypes.c_uint32),
+    ]
+
+
 class TestRustParity(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        if not SHLIB_PATH.exists():
+        c_shlib = Path(os.environ.get("DOVI_CLEAN_SHLIB", str(SHLIB_PATH)))
+        if not c_shlib.exists():
             subprocess.run(["make", "all"], cwd=REPO_ROOT, check=True)
-        if not RUST_SHLIB_PATH.exists():
-            cargo = shutil.which("cargo")
-            if not cargo:
-                raise unittest.SkipTest("cargo not on PATH; run inside nix develop")
+        cargo = shutil.which("cargo")
+        if cargo:
             subprocess.run(
                 [cargo, "build", "--release", "--manifest-path", str(RUST_DIR / "Cargo.toml")],
                 cwd=REPO_ROOT,
                 check=True,
             )
+        elif not RUST_SHLIB_PATH.exists():
+            raise unittest.SkipTest("cargo not on PATH; run inside nix develop")
 
-        cls.clib = ctypes.CDLL(str(SHLIB_PATH))
+        cls.clib = ctypes.CDLL(str(c_shlib))
         cls.rlib = ctypes.CDLL(str(RUST_SHLIB_PATH))
 
         # C signatures
@@ -132,6 +209,20 @@ class TestRustParity(unittest.TestCase):
         cls.clib.dovi_vsem_pack.restype = ctypes.c_int
         cls.clib.dovi_vsem_unpack.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t]
         cls.clib.dovi_vsem_unpack.restype = ctypes.c_int
+        cls.clib.dovi_pack_md_core3.argtypes = [
+            ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(DoviMdReg3)
+        ]
+        cls.clib.dovi_pack_md_core3.restype = ctypes.c_int
+        cls.clib.dovi_control_path.argtypes = [
+            ctypes.POINTER(DoviCtrlInput), ctypes.POINTER(DoviCtrlOutputWithDiag)
+        ]
+        cls.clib.dovi_control_path.restype = ctypes.c_int
+        cls.has_c_output_dm = hasattr(cls.clib, "dovi_build_output_dm")
+        if cls.has_c_output_dm:
+            cls.clib.dovi_build_output_dm.argtypes = [
+                ctypes.POINTER(DoviDmData), ctypes.POINTER(DoviDmData)
+            ]
+            cls.clib.dovi_build_output_dm.restype = None
 
         # Rust FFI signatures
         cls.rlib.dovi_rs_crc32.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32]
@@ -165,6 +256,28 @@ class TestRustParity(unittest.TestCase):
         cls.rlib.dovi_rs_vsem_pack.restype = ctypes.c_int
         cls.rlib.dovi_rs_vsem_unpack.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t]
         cls.rlib.dovi_rs_vsem_unpack.restype = ctypes.c_int
+        cls.rlib.dovi_rs_synthesize_core3.argtypes = [
+            ctypes.c_int32, ctypes.c_bool, ctypes.c_bool, ctypes.POINTER(RustCore3Config)
+        ]
+        cls.rlib.dovi_rs_synthesize_core3.restype = ctypes.c_int
+        cls.rlib.dovi_rs_synthesize_core3_tv_led_bypass.argtypes = [ctypes.POINTER(RustCore3Config)]
+        cls.rlib.dovi_rs_synthesize_core3_tv_led_bypass.restype = ctypes.c_int
+        cls.rlib.dovi_rs_build_output_dm.argtypes = [
+            ctypes.POINTER(DoviDmData), ctypes.POINTER(DoviDmData)
+        ]
+        cls.rlib.dovi_rs_build_output_dm.restype = ctypes.c_int
+        cls.rlib.dovi_rs_dm_to_bytes.argtypes = [
+            ctypes.POINTER(DoviDmData), ctypes.c_void_p, ctypes.c_size_t
+        ]
+        cls.rlib.dovi_rs_dm_to_bytes.restype = ctypes.c_int
+        cls.rlib.dovi_rs_pack_md_core3.argtypes = [
+            ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(DoviMdReg3)
+        ]
+        cls.rlib.dovi_rs_pack_md_core3.restype = ctypes.c_int
+        cls.rlib.dovi_rs_vpp_gbr_post_matrix.argtypes = [
+            ctypes.POINTER(DoviDmReg3), ctypes.POINTER(RustVppPostMatrix)
+        ]
+        cls.rlib.dovi_rs_vpp_gbr_post_matrix.restype = ctypes.c_int
 
     def test_pq12_exhaustive_4096_parity(self) -> None:
         for pq in range(4096):
@@ -272,9 +385,10 @@ class TestRustParity(unittest.TestCase):
             self.assertEqual(bytes(r_ds[:ru]), payload)
 
     def test_profile7_fel_rpu_and_fuzz_parity(self) -> None:
-        if not FEL_VECTOR_PATH.exists():
+        fel_path = _resolve_fel_vector()
+        if not fel_path.exists():
             self.skipTest("retained FEL RPU vector not present")
-        raw = FEL_VECTOR_PATH.read_bytes()
+        raw = fel_path.read_bytes()
         buf = (ctypes.c_uint8 * len(raw))(*raw)
 
         c_parsed = DoviRpuParsed()
@@ -321,6 +435,271 @@ class TestRustParity(unittest.TestCase):
             ec = self.clib.dovi_rpu_parse(None, mb, len(mut), 3, ctypes.byref(c_parsed))
             er = self.rlib.dovi_rs_parse_rpu_summary(mb, len(mut), 3, ctypes.byref(r_sum), r_dm, 512)
             self.assertEqual(er, ec, f"mutation rc mismatch at trial={trial} pos={pos}")
+
+    def test_pack_md_core3_edge_and_random_parity(self) -> None:
+        rng = random.Random(2026121101)
+        c_md = DoviMdReg3()
+        r_md = DoviMdReg3()
+
+        # Edge lengths: 0, 1, 2, 3, 4, 5, 71, 78, 508, 509, 510, 512
+        for length in (0, 1, 2, 3, 4, 5, 71, 78, 508, 509, 510, 512):
+            payload = bytes(rng.getrandbits(8) for _ in range(length))
+            pbuf = (ctypes.c_uint8 * max(1, length))(*payload) if length else None
+            rc_c = self.clib.dovi_pack_md_core3(pbuf, length, ctypes.byref(c_md))
+            rc_r = self.rlib.dovi_rs_pack_md_core3(pbuf, length, ctypes.byref(r_md))
+            self.assertEqual(rc_r, rc_c, f"pack_md_core3 rc mismatch at len={length}")
+            self.assertEqual(bytes(r_md), bytes(c_md), f"pack_md_core3 bytes mismatch at len={length}")
+
+        # 500 randomized lengths in [1..509]
+        for trial in range(500):
+            length = rng.randint(1, 509)
+            payload = bytes(rng.getrandbits(8) for _ in range(length))
+            pbuf = (ctypes.c_uint8 * length)(*payload)
+            rc_c = self.clib.dovi_pack_md_core3(pbuf, length, ctypes.byref(c_md))
+            rc_r = self.rlib.dovi_rs_pack_md_core3(pbuf, length, ctypes.byref(r_md))
+            self.assertEqual(rc_r, rc_c, f"random trial={trial} rc mismatch")
+            self.assertEqual(bytes(r_md), bytes(c_md), f"random trial={trial} md_reg3 mismatch")
+
+    def test_core3_modes_and_vpp_post_matrix_rust_ffi(self) -> None:
+        cfg = RustCore3Config()
+
+        # TV-LED mode 5 (v2.6 standard IPT OMap)
+        self.assertEqual(self.rlib.dovi_rs_synthesize_core3(0, False, False, ctypes.byref(cfg)), 0)
+        self.assertEqual(cfg.core3_op_mode, 5)
+        self.assertEqual(cfg.core3_diag_ctrl, 0)
+        self.assertFalse(cfg.core3_bypass_omap)
+        self.assertFalse(cfg.dovi_ll_enable)
+        self.assertEqual(cfg.dm_reg3.output_range1, 0x0000FFF0)
+        self.assertEqual(cfg.dm_reg3.output_range2, 0)
+        self.assertEqual(cfg.dm_reg3.rgb2yuv_coeff_reg1, 0x06660666)
+        self.assertEqual(cfg.dm_reg3.rgb2yuv_coeff_reg5, 0x000CED65)
+
+        # TV-LED mode 1 (legacy OMap bypass)
+        self.assertEqual(self.rlib.dovi_rs_synthesize_core3_tv_led_bypass(ctypes.byref(cfg)), 0)
+        self.assertEqual(cfg.core3_op_mode, 1)
+        self.assertEqual(cfg.core3_diag_ctrl, 0)
+        self.assertTrue(cfg.core3_bypass_omap)
+        self.assertEqual(cfg.dm_reg3.ipt_scale, 0x00000FFF)
+        self.assertEqual(cfg.dm_reg3.output_range1, 0)
+        self.assertEqual(cfg.dm_reg3.rgb2yuv_coeff_reg1, 0)
+
+        # LLDV YUV422 + G12B VPP GBR->YUV post-matrix
+        self.assertEqual(self.rlib.dovi_rs_synthesize_core3(3, True, False, ctypes.byref(cfg)), 0)
+        self.assertEqual(cfg.core3_op_mode, 2)
+        self.assertEqual(cfg.core3_diag_ctrl, 0x20)
+        self.assertTrue(cfg.dovi_ll_enable)
+        self.assertEqual(cfg.dm_reg3.output_range1, 0x00010000)
+        vpp = RustVppPostMatrix()
+        self.assertEqual(self.rlib.dovi_rs_vpp_gbr_post_matrix(ctypes.byref(cfg.dm_reg3), ctypes.byref(vpp)), 0)
+        self.assertEqual(vpp.coef00_01, 0x094800D0)
+        self.assertEqual(vpp.coef02_10, 0x03981AF4)
+        self.assertEqual(vpp.coef11_12, 0x07001E0C)
+        self.assertEqual(vpp.coef20_21, 0x19901F70)
+        self.assertEqual(vpp.coef22, 0x00000700)
+        self.assertEqual(vpp.offset0_1, 0x0FD80000)
+        self.assertEqual(vpp.clip_bits, 0x00000040)
+
+        # LLDV RGB444
+        self.assertEqual(self.rlib.dovi_rs_synthesize_core3(0, True, True, ctypes.byref(cfg)), 0)
+        self.assertEqual(cfg.core3_op_mode, 2)
+        self.assertEqual(cfg.core3_diag_ctrl, 0x03)
+        self.assertEqual(cfg.dm_reg3.rgb2yuv_coeff_reg1, 0x00000001)
+        self.assertEqual(cfg.dm_reg3.rgb2yuv_coeff_reg3, 0x00000001)
+        self.assertEqual(cfg.dm_reg3.rgb2yuv_coeff_reg5, 0x00000001)
+        self.assertEqual(cfg.dm_reg3.rgb2yuv_off0, 0)
+
+        # HDR10 & SDR8 & SDR10
+        for fmt, exp_mode in ((1, 2), (2, 4), (8, 3)):
+            self.assertEqual(self.rlib.dovi_rs_synthesize_core3(fmt, False, False, ctypes.byref(cfg)), 0)
+            self.assertEqual(cfg.core3_op_mode, exp_mode)
+            self.assertEqual(cfg.core3_diag_ctrl, 0)
+            self.assertEqual(cfg.dm_reg3.output_range1, 0x00010000)
+
+    def _assert_dm_equal(self, r_dm: DoviDmData, c_dm: DoviDmData, ctx: str) -> None:
+        for field in (
+            "affected_dm_metadata_id",
+            "current_dm_metadata_id",
+            "scene_refresh_flag",
+            "signal_eotf",
+            "signal_eotf_param0",
+            "signal_eotf_param1",
+            "signal_eotf_param2",
+            "signal_bit_depth",
+            "signal_color_space",
+            "signal_chroma_format",
+            "signal_full_range_flag",
+            "source_min_pq",
+            "source_max_pq",
+            "source_diagonal",
+            "num_ext_blocks",
+        ):
+            self.assertEqual(getattr(r_dm, field), getattr(c_dm, field), f"{ctx}: {field}")
+        self.assertEqual(list(r_dm.ycc_to_rgb_coef), list(c_dm.ycc_to_rgb_coef), f"{ctx}: ycc_to_rgb_coef")
+        self.assertEqual(list(r_dm.ycc_to_rgb_offset), list(c_dm.ycc_to_rgb_offset), f"{ctx}: ycc_to_rgb_offset")
+        self.assertEqual(list(r_dm.rgb_to_lms_coef), list(c_dm.rgb_to_lms_coef), f"{ctx}: rgb_to_lms_coef")
+        for bi in range(c_dm.num_ext_blocks):
+            rb = r_dm.ext_blocks[bi]
+            cb = c_dm.ext_blocks[bi]
+            self.assertEqual(rb.level, cb.level, f"{ctx}: ext[{bi}].level")
+            self.assertEqual(rb.length, cb.length, f"{ctx}: ext[{bi}].length")
+            self.assertEqual(bytes(rb.payload[: cb.length]), bytes(cb.payload[: cb.length]), f"{ctx}: ext[{bi}].payload")
+
+    def test_core3_and_output_dm_c_differential_parity(self) -> None:
+        if not self.has_c_output_dm:
+            self.skipTest("updated C dovi_build_output_dm / dm_reg3 not present in this libdovi_clean")
+
+        vsvdb = bytes.fromhex("eb0146d000480a7e86607694")
+        vsvdb_arr = (ctypes.c_uint8 * len(vsvdb))(*vsvdb)
+
+        # 1. Exhaustive Core 3 mode matrix parity against C dovi_control_path
+        #    covering rpu=None, synthetic Profile 5 IPT RPU, and retained Profile 7 FEL RPU
+        rpu_cases: list[tuple[str, object]] = [("no-rpu", None)]
+
+        p5_rpu = DoviRpuParsed()
+        p5_rpu.has_dm = True
+        p5_rpu.dm.signal_color_space = 2  # IPT
+        p5_rpu.dm.signal_bit_depth = 10
+        p5_rpu.dm.signal_full_range_flag = 1
+        p5_rpu.dm.source_min_pq = 20
+        p5_rpu.dm.source_max_pq = 3079
+        rpu_cases.append(("profile5-ipt", p5_rpu))
+
+        fel_path = _resolve_fel_vector()
+        if fel_path.exists():
+            raw = fel_path.read_bytes()
+            fbuf = (ctypes.c_uint8 * len(raw))(*raw)
+            fel_rpu = DoviRpuParsed()
+            self.assertEqual(self.clib.dovi_rpu_parse(None, fbuf, len(raw), 3, ctypes.byref(fel_rpu)), 0)
+            rpu_cases.append(("profile7-fel", fel_rpu))
+
+        modes = [
+            # (dst_format, use_ll_flag, ll_rgb_desired, label)
+            (0, False, False, "TV-LED mode=5"),
+            (3, True, False, "LLDV YUV422"),
+            (0, True, False, "DOVI+use_ll YUV422"),
+            (3, True, True, "LLDV RGB444"),
+            (0, True, True, "DOVI+use_ll RGB444"),
+            (1, False, False, "HDR10 mode=2"),
+            (2, False, False, "SDR8 mode=4"),
+            (8, False, False, "SDR10 mode=3"),
+            (6, False, False, "SDR_2020 -> SDR8"),
+        ]
+        for rpu_tag, rpu_obj in rpu_cases:
+            for dst_fmt, use_ll, ll_rgb, label in modes:
+                tag = f"{rpu_tag}/{label}"
+                cin = DoviCtrlInput(
+                    src_format=0,
+                    dst_format=dst_fmt,
+                    video_width=3840,
+                    video_height=2160,
+                    vout_width=3840,
+                    vout_height=2160,
+                    use_ll_flag=use_ll,
+                    ll_rgb_desired=ll_rgb,
+                    el_enabled=(rpu_tag == "profile7-fel"),
+                    el_halfsize=(rpu_tag == "profile7-fel"),
+                    dovi2hdr10_nomapping=False,
+                    rpu=ctypes.pointer(rpu_obj) if rpu_obj is not None else None,
+                    hdr10_in=None,
+                    vsvdb=vsvdb_arr,
+                    vsvdb_len=len(vsvdb),
+                    osd_width=1920,
+                    osd_height=1080,
+                )
+                cout = DoviCtrlOutputWithDiag()
+                rc_c = self.clib.dovi_control_path(ctypes.byref(cin), ctypes.byref(cout))
+                self.assertEqual(rc_c, 0, f"{tag}: C dovi_control_path failed")
+
+                rcfg = RustCore3Config()
+                rc_r = self.rlib.dovi_rs_synthesize_core3(dst_fmt, use_ll, ll_rgb, ctypes.byref(rcfg))
+                self.assertEqual(rc_r, 0)
+                self.assertEqual(rcfg.core3_op_mode, cout.core3_op_mode, f"{tag}: core3_op_mode")
+                self.assertEqual(rcfg.core3_diag_ctrl, cout.core3_diag_ctrl, f"{tag}: core3_diag_ctrl")
+                self.assertEqual(rcfg.core3_bypass_omap, cout.core3_bypass_omap, f"{tag}: core3_bypass_omap")
+                self.assertEqual(rcfg.dovi_ll_enable, cout.dovi_ll_enable, f"{tag}: dovi_ll_enable")
+                self.assertEqual(bytes(rcfg.dm_reg3), bytes(cout.dm_reg3), f"{tag}: dm_reg3 bytes mismatch")
+
+                # For TV-LED, verify synthesized output IPT DM + md_reg3 parity across all RPU inputs
+                if dst_fmt == 0 and not use_ll:
+                    rdm = DoviDmData()
+                    in_dm_ptr = ctypes.byref(rpu_obj.dm) if (rpu_obj is not None and rpu_obj.has_dm) else None
+                    self.assertEqual(self.rlib.dovi_rs_build_output_dm(in_dm_ptr, ctypes.byref(rdm)), 0)
+                    rdm_bytes = (ctypes.c_uint8 * 512)()
+                    rlen = self.rlib.dovi_rs_dm_to_bytes(ctypes.byref(rdm), rdm_bytes, 512)
+                    self.assertEqual(rlen, cout.dm_bytes_len, f"{tag}: dm_bytes_len")
+                    self.assertEqual(
+                        bytes(rdm_bytes[:rlen]),
+                        bytes(cout.dm_bytes[: cout.dm_bytes_len]),
+                        f"{tag}: dm_bytes",
+                    )
+                    rmd = DoviMdReg3()
+                    self.assertEqual(self.rlib.dovi_rs_pack_md_core3(rdm_bytes, rlen, ctypes.byref(rmd)), 0)
+                    self.assertEqual(bytes(rmd), bytes(cout.md_reg3), f"{tag}: md_reg3")
+
+        # 2. Differential parity on dovi_build_output_dm + dm_to_bytes + pack_md_core3
+        #    across NULL input, L254-present, 64-block full, and 200 randomized DM structs
+        c_out_dm = DoviDmData()
+        r_out_dm = DoviDmData()
+        self.clib.dovi_build_output_dm(None, ctypes.byref(c_out_dm))
+        self.assertEqual(self.rlib.dovi_rs_build_output_dm(None, ctypes.byref(r_out_dm)), 0)
+        self._assert_dm_equal(r_out_dm, c_out_dm, "output_dm(NULL)")
+
+        rng = random.Random(2026121102)
+        for trial in range(200):
+            in_dm = DoviDmData()
+            in_dm.affected_dm_metadata_id = rng.randint(0, 15)
+            in_dm.current_dm_metadata_id = rng.randint(0, 15)
+            in_dm.scene_refresh_flag = rng.randint(0, 1)
+            in_dm.signal_eotf = rng.choice([0, 65535])
+            in_dm.signal_bit_depth = rng.choice([8, 10, 12])
+            in_dm.signal_color_space = rng.choice([0, 1, 2])
+            in_dm.signal_chroma_format = rng.choice([0, 1, 2])
+            in_dm.signal_full_range_flag = rng.choice([0, 1, 2])
+            in_dm.source_min_pq = rng.randint(0, 200)
+            in_dm.source_max_pq = rng.randint(2000, 4095)
+            in_dm.source_diagonal = rng.randint(20, 100)
+
+            if trial == 0:
+                nblk = 64  # boundary: full ext_blocks without L254
+            elif trial == 1:
+                nblk = 1  # existing L254
+            elif trial == 2:
+                nblk = 64  # test clamping when num_ext_blocks > 64
+            else:
+                nblk = rng.randint(0, 8)
+            in_dm.num_ext_blocks = 100 if trial == 2 else nblk
+            for bi in range(nblk):
+                blk = in_dm.ext_blocks[bi]
+                if trial == 1 and bi == 0:
+                    blk.level = 254
+                    blk.length = 2
+                    blk.payload[0] = 0x01
+                    blk.payload[1] = 0x04
+                else:
+                    blk.level = rng.choice([1, 2, 3, 5, 6, 8, 9, 11, 254, 255]) if trial > 2 else 1
+                    blk.length = rng.randint(1, 16) if trial > 2 else 2
+                    for j in range(blk.length):
+                        blk.payload[j] = rng.getrandbits(8)
+
+            self.clib.dovi_build_output_dm(ctypes.byref(in_dm), ctypes.byref(c_out_dm))
+            self.assertEqual(
+                self.rlib.dovi_rs_build_output_dm(ctypes.byref(in_dm), ctypes.byref(r_out_dm)), 0
+            )
+            self._assert_dm_equal(r_out_dm, c_out_dm, f"output_dm trial={trial}")
+
+            c_bytes = (ctypes.c_uint8 * 512)()
+            r_bytes = (ctypes.c_uint8 * 512)()
+            clen = self.clib.dovi_rpu_to_dm_bytes(ctypes.byref(c_out_dm), c_bytes, 512)
+            rlen = self.rlib.dovi_rs_dm_to_bytes(ctypes.byref(r_out_dm), r_bytes, 512)
+            self.assertEqual(rlen, clen, f"dm_to_bytes len mismatch at trial={trial}")
+            if clen > 0:
+                self.assertEqual(bytes(r_bytes[:rlen]), bytes(c_bytes[:clen]))
+                c_md = DoviMdReg3()
+                r_md = DoviMdReg3()
+                rc_c = self.clib.dovi_pack_md_core3(c_bytes, clen, ctypes.byref(c_md))
+                rc_r = self.rlib.dovi_rs_pack_md_core3(r_bytes, rlen, ctypes.byref(r_md))
+                self.assertEqual(rc_r, rc_c)
+                self.assertEqual(bytes(r_md), bytes(c_md))
 
 
 if __name__ == "__main__":

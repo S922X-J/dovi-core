@@ -6,7 +6,12 @@ use core::slice;
 
 use crate::bitstream::strip_emulation;
 use crate::crc32::crc32_mpeg2;
-use crate::rpu::{dm_to_bytes, parse_rpu, ParseOptions};
+use crate::ctrl::{
+    build_output_dm, compute_vpp_gbr_post_matrix, pack_md_core3, synthesize_core3,
+    synthesize_core3_tv_led_bypass, Core3Config, DmRegIpcore3, MdRegIpcore3, SignalFormat,
+    VppPostMatrix,
+};
+use crate::rpu::{dm_to_bytes, parse_rpu, DmData, ParseOptions};
 use crate::tm_lut::{fill_g2l_lut, fill_tm_lut_ext, l_to_pq12, pq12_to_l, DmLut, G2lMode, TrimParams};
 use crate::vsvdb::{build_vsif, parse_vsvdb, vsem_pack, vsem_unpack, VsifParam, VsvdbInfo};
 
@@ -225,4 +230,88 @@ pub unsafe extern "C" fn dovi_rs_vsem_unpack(
         Ok(n) => n as i32,
         Err(_) => -1,
     }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn dovi_rs_synthesize_core3(
+    dst_format: i32,
+    use_ll_flag: bool,
+    ll_rgb_desired: bool,
+    out: *mut Core3Config,
+) -> i32 {
+    if out.is_null() {
+        return -1;
+    }
+    *out = synthesize_core3(SignalFormat::from_i32(dst_format), use_ll_flag, ll_rgb_desired);
+    0
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn dovi_rs_synthesize_core3_tv_led_bypass(out: *mut Core3Config) -> i32 {
+    if out.is_null() {
+        return -1;
+    }
+    *out = synthesize_core3_tv_led_bypass();
+    0
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn dovi_rs_build_output_dm(
+    in_dm: *const DmData,
+    out_dm: *mut DmData,
+) -> i32 {
+    if out_dm.is_null() {
+        return -1;
+    }
+    let src = if in_dm.is_null() { None } else { Some(&*in_dm) };
+    build_output_dm(src, &mut *out_dm);
+    0
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn dovi_rs_dm_to_bytes(
+    dm: *const DmData,
+    out: *mut u8,
+    out_cap: usize,
+) -> i32 {
+    if dm.is_null() || out.is_null() {
+        return crate::Error::InvalidArgs.to_errno();
+    }
+    let dst = slice::from_raw_parts_mut(out, out_cap);
+    match dm_to_bytes(&*dm, dst) {
+        Ok(n) => n as i32,
+        Err(e) => e.to_errno(),
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn dovi_rs_pack_md_core3(
+    dm_bytes: *const u8,
+    dm_len: usize,
+    out: *mut MdRegIpcore3,
+) -> i32 {
+    if out.is_null() {
+        return -1;
+    }
+    let src = if dm_bytes.is_null() || dm_len == 0 {
+        &[]
+    } else {
+        slice::from_raw_parts(dm_bytes, dm_len)
+    };
+    match pack_md_core3(src, &mut *out) {
+        Ok(()) => 0,
+        Err(_) => -1,
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn dovi_rs_vpp_gbr_post_matrix(
+    dm_reg3: *const DmRegIpcore3,
+    out: *mut VppPostMatrix,
+) -> i32 {
+    if dm_reg3.is_null() || out.is_null() {
+        return -1;
+    }
+    *out = compute_vpp_gbr_post_matrix(&*dm_reg3);
+    0
 }
