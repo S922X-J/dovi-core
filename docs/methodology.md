@@ -12,17 +12,21 @@ Every example below comes from this bring-up. Status labels:
 - **[OBSERVED]**: read directly from disassembly, GPL source or a test vector.
 - **[INFERRED]**: a hypothesis that still needs a test.
 
+The process changed partway through. The first live tests were visual-first:
+photograph the TV, form a hypothesis, rebuild, reload. That loop found real
+bugs, but few fixes worked on the first try (§5). The project then moved to a
+4-gate deterministic process built around a golden register oracle
+captured from the vendor stack running on the same box (§6):
+
 ```mermaid
 flowchart LR
-  A["Acquire + hash"] --> B["Static triangulation<br/>(blob + GPL vendor tree)"]
-  B --> C["C11 reference"]
-  C --> D["Rust no_std twin"]
-  C --> E["Kernel patch series"]
-  D -->|differential| C
-  E --> F["Offline gates<br/>(W=1, checkpatch, fuzz=0, UBSAN)"]
-  F --> G["Non-display HW checks"]
-  G --> H["Hot-reload display test<br/>+ photo forensics"]
-  H -->|register diff / root cause| B
+  A["Acquire + hash"] --> B["Static triangulation<br/>(blob, GPL tree, shipped kernel ELF, mainline)"]
+  B --> C["C11 reference + Rust no_std twin<br/>+ kernel patch series"]
+  G1["Gate 1<br/>CoreELEC golden register oracle"] --> G2
+  C --> G2["Gate 2<br/>offline bit-exact parity"]
+  G2 --> G3["Gate 3<br/>headless mainline register diff = 0"]
+  G3 --> G4["Gate 4<br/>human visual check"]
+  G4 -->|discrepancy = missing observable| G1
 ```
 
 ---
@@ -154,14 +158,20 @@ hardware:
 | --- | --- |
 | What does Core 3 output on the VPP bus? | `amcsc.c:2654-2681`: `(G,B,R)` channel order, so LLDV YUV422 needs a permuted GBR→YUV post-matrix |
 | Which VPP registers does DV need on G12? | `amdv_hw.c:4877-4903`, `video.c:7967-7975`: `VPP_POST_BLEND_BLEND_DUMMY_DATA` `0x3968`, not legacy `0x1d69` |
-| Which address is right? | `meson_registers.h:499`: `0x1d64` is `VPP_MATRIX_COEF22`, so `VPP_MATRIX_CLIP` is `0x1d58` |
+| Which address is right? | `VPP_MATRIX_CLIP`: `0x1d64` is `VPP_MATRIX_COEF22` (`meson_registers.h:499`). Legacy `0x1d58` reads `0` on G12B [VERIFIED-HW]. The shipped CoreELEC kernel's `set_vpp_matrix` does `mov w0, #0x1dde` (`recovered-kernel.elf` `0xffffffc008f335b0`), so the G12B register is `0x1dde` [OBSERVED] |
 | SoC-specific constants | `amdv_hw.c:2811-2815`: `CORE2A_SWAP_CTRL5` = `0xa8000000` on `is_aml_g12()`, `0xf8000000` on TXLX |
 | Mainline defaults to undo | `meson_viu.c:429`: OSD1 RGB→YUV matrix enabled, which turns `fbcon` black into green before Core 2A |
 | HDMI side | `amdv.c:1756-1770` (`get_mute_type`): modes 2/3/4 are `MUTE_TYPE_YUV`, and `hdmi_tx_hw.c:145` is the YUV-only feed. Together with `VPP_MATRIX_CTRL=0` in these modes, this implies Core 3 converts to YUV internally when `DIAG_CTRL=0` [INFERRED] |
 
-Three address and semantics errors (`0x1d64` vs `0x1d58`, `SWAP_CTRL6`
-`0x36e6` vs `0x36f7`, Core 3 `mode=0` vs `2` for LLDV) entered a first audit
-and were removed by a second audit that triangulated independently. Plan for
+Three address and semantics errors (`VPP_MATRIX_CLIP` at `0x1d64`,
+`SWAP_CTRL6` at `0x36e6` instead of `0x36f7`, and Core 3 `mode=0` instead of
+`2` for LLDV) entered a first audit. A second, independent audit caught them.
+The second audit's "corrected" clip address, `0x1d58`, was still wrong for
+G12B. Agreement between the GPL tree and the mainline headers did not settle
+it: both describe more than one SoC generation. What settled it was the
+**shipped vendor kernel binary** (`artifacts/lrs/derived/recovered-kernel.elf`,
+extracted from the CoreELEC image). Treat the shipped kernel as a fourth
+source, and prefer it over source trees for SoC-specific offsets. Plan for
 every first-pass table to contain errors like these.
 
 ---
@@ -318,7 +328,10 @@ Each reload also exercises the driver's unbind/bind and teardown paths
 ### 4.5 Register diffing over `/dev/mem`
 
 - Convert VCBUS word offsets to physical addresses as
-  `0xff900000 + off*4` (`0x3968` → `0xff90e5a0`, `0x1d58` → `0xff907560`).
+  `0xff900000 + off*4` (`0x3968` → `0xff90e5a0`, `0x1dde` → `0xff907778`).
+  dw-hdmi on G12A/G12B is direct byte MMIO at `0xff600000 + reg`
+  (`meson_dw_hdmi.c:246-250`); the indirect ADDR/DATA ports are GXBB/GXL
+  only.
 - Read before, during and after each mode switch, and diff against the
   synthesized values (`dm_reg3[0..25]` at `0xff90d818..0xff90d87c`).
 - **Write-then-read-back every register you plan to save and restore.**
@@ -333,48 +346,178 @@ Each reload also exercises the driver's unbind/bind and teardown paths
 - Do the same for registers mainline never initializes (`0x3968`, `0x1d69`).
   Stale DV values survive `insmod` and get captured as the "saved" state.
 
-### 4.6 Photo forensics: use the picture to isolate pipeline stages
+### 4.6 Photo forensics: what a photo can and cannot show
 
-When no capture card is available, design the test frame so that one photo
-answers which block is wrong:
+There is no HDMI capture card, so the first display tests depended on photos.
+The test frame drawn by `tools/dovi-fel-play.c` is built so that one photo can
+separate the planes:
 
-| Plane / path | Content | Tests |
+| Plane / path | Content drawn | Intended test |
 | --- | --- | --- |
-| OSD1 → Core 2A | `fbcon` text plus an ARGB8888 badge: white border, pure R/dark-R/G/B swatches | Core 2A DM, OSD matrix, postblend background |
+| OSD1 → Core 2A | `fbcon` text plus an ARGB8888 badge: green `0xD020C060`, dark slate `0xB0303848` and gold `0xD0F0A820` swatches, white `0xE8FFFFFF` border (`dovi-fel-play.c:1280-1298`) | Core 2A DM, OSD matrix, postblend background |
 | VD1 → Core 1A | NV12 3840×2160: 7 SMPTE bars plus an 8-step grey ramp with `U=V=128` | composer, `dm_reg1`, `dm_lut1`, VD1 format/range |
 | Both → Core 3 → HDMI | Sink's DV badge on or off | `dm_reg3`, `md_reg3`, VSIF, bus format |
 
-[VERIFIED-HW] Two TV-LED runs with `meson-drm.ko` `4fe53b0e` and
-`/tmp/p7_fel.bin`:
+What happened [VERIFIED-HW]:
 
-- 12 s run: 721 VSYNC-paced 4K60 frames, 0 dmesg errors, black console with
-  crisp white text, and colour bars that were visibly off.
-- 20 s run, photographed as `IMG_0691.HEIC`: the LG showed its DV badge, and
-  the OSD1 badge border and swatches rendered correctly. The grey ramp, which
-  should be neutral throughout, came out
-  green→blue→bright-green→red→yellow.
+- **Live test 1** (`meson-drm.ko` `4fe53b0e`, `IMG_0691.HEIC`): the grey ramp
+  came out green→blue→bright-green→red→yellow. This was read as "OSD1 and
+  Core 3 are fine, the fault is in VD1 → Core 1A". That reading led to a real
+  bug, the `VPP_DOLBY_CTRL` BIT(14) truncation (§5). But the "correct" OSD
+  evidence was wrong on two counts. The black console with white text was
+  seen *before* TV-LED started (#110). The badge colours were judged against
+  expectations rather than against the colours the tool actually draws.
+- **Live test 2** (`3c65bf4c`, `IMG_0692.HEIC`): the SMPTE bars were sharp,
+  and the console was clean after exit. But every plane, OSD included, showed
+  the raw 12-bit tunnel container as RGB: R≈0 on the ramp, with G and B
+  changing non-monotonically. The sink was not de-tunnelling. That pointed at
+  HDMI transport, not at any colour block.
 
-The strongest isolation argument is that OSD1 goes through the same
-Core 3 → HDMI path (`dm_reg3`, `md_reg3`, VSIF) and renders correctly. That
-proves Core 2A + Core 3 tunnelling and **isolates the fault to VD1 → Core 1A**
-(composer, `dm_reg1`, `dm_lut1` or the VD1 input format). The luma-dependent
-hue on a `U=V=128` ramp backs this up, but it is not proof on its own: Core 3
-has non-linear stages. The Core 1A cause is [INFERRED] until register-diffed.
+Rules that follow:
 
-Before each photo, note the mode, RPU file, module hash and register snapshot.
-After it, write down only what the photo shows, kept apart from the
-explanation.
+- Compare every photo against the exact values the test tool draws, taken
+  from the tool's source.
+- Record mode, RPU, module hash and timestamps, so you know which phase of
+  the run a photo shows.
+- Write down only what is visible, separately from the explanation.
+- A photo is coarse end-to-end evidence. It never verifies a coefficient or a
+  register value.
 
 ---
 
-## 5. Multi-model agentic workflow and upstream compliance
+## 5. Post-mortem: why visual-first testing rarely fixed things first time
 
-### 5.1 Role split
+Each live display cycle exposed at least one new root cause. None of the five
+below was caught by the offline gates in §3. They all passed, because the C,
+Rust and kernel engines agreed with each other and with the spec, and the
+spec was what was wrong.
+
+| # | Root cause | How it showed up | What actually found it |
+| --- | --- | --- | --- |
+| 1 | `VPP_WRAP_OSD1_MATRIX_*` (`0x3d60..0x3d6d`) reads as 0, so save/restore wrote back 0. `VPP_DUMMY_DATA1` (`0x1d69`) is 3×10-bit, so the 8-bit fallback `0x00108080` decodes as green | Green SDR console after DV exit (`IMG_0689`) | `/dev/mem` read-back after exit (#78, #83), vendor field layout (#92). Fixed: `0x3d6d \|= BIT(0)`, `0x1d69 = 0x04080200` (#110) |
+| 2 | `VPP_DOLBY_CTRL` (`0x1d93`) written whole as `0x08`, clearing BIT(14) (`dither_mode`: 0 = cut high 2 bits, `bitdepth.c:187-200`). The vendor only does read-modify-write | Luma-dependent hue wrap on the grey ramp, soft bars (`IMG_0691`) | Matching each ramp step's computed `I12[11:9]` to its rendered colour (#92). Fixed by read-modify-write with BIT(14)=1; read-back `0x4008` (#150) |
+| 3 | HDMI metadata transport. The VSIF was cleared and rewritten on every flush, with `FC_DATAUTO1/2 = 1/0x11` where the vendor uses `0/0x10` (#123). VSIF `PB4..PB6 = 82 0b d6` where `dovi.ko` sends `02 00 00`, because `src_dm_version` and `eff_tmax_pq` were filled from the sink's EDID (#143). The leading L1 block that `GenerateOutputMd` always emits was missing (#125) | Sink did not de-tunnel; raw container on screen (`IMG_0692`). The link from these three faults to that symptom is [INFERRED] until Gate 4 | A static audit of our own code found nothing (#120). Comparing transport cadence and packet bytes with the vendor did (`hdmi_tx_hw.c:2548-2552`, `.ko` `0xf04/0xf08`, `0x7d70-0x7e8c`) |
+| 4 | dw-hdmi offered 12-bit 4:4:4 (`YUV12_1X36`, 891 MHz at 4K60) for LLDV, above the sink's `Max_TMDS = 600 MHz`. The correct format is `UYVY12_1X24` at 594 MHz | A 4K60 LLDV link above the sink's TMDS limit | Checking bus-format negotiation against the EDID (#112, #144). Fixed in `0058` (#150) |
+| 5 | `VPP_MATRIX_CLIP` address: `0x1d64` → `0x1d58` → `0x1dde` | LLDV YUV422 post-matrix gain and clip | `0x1d58` reads 0 on G12B; shipped kernel `set_vpp_matrix` (#144) |
+
+What these have in common:
+
+- **Every one is a mismatch with the vendor stack's *runtime state***: a
+  register value, field width, address, packet byte or packet cadence. None is
+  an algorithm error. Offline parity cannot see them, because there is no
+  vendor oracle on that side of the comparison.
+- **A photo cannot name a register.** Each symptom (green, wrap, raw
+  container) fits several causes, so each fix needed a hypothesis, a rebuild,
+  a reload and another photo.
+- **The loop needs a person present.** Visual tests need someone at the TV,
+  and worker permission prompts timed out while the user was away (#96–#104,
+  #134, #140). Each cycle cost hours of wall time for minutes of real work.
+
+---
+
+## 6. The 4-gate deterministic golden-oracle process
+
+The vendor stack (CoreELEC kernel plus `dovi.ko`) boots on the same AM6B+
+from the same USB stick (§4.2). That makes its register state a ground truth
+you can capture and diff. Every gate must pass before the next one runs.
+
+### Gate 1: live CoreELEC golden register oracle
+
+- **Read-only access.** `/tmp/rdreg` is a static helper that opens `/dev/mem`
+  `O_RDONLY` and can only read, so a capture cannot disturb the vendor
+  pipeline. It is staged on the box and is not part of CoreELEC's boot files.
+- **Capture.** `../linux-ugoos-am6b/scripts/hw-reg-oracle.py capture <label> <out.json>`
+  reads, in one SSH round-trip per width:
+  - 32-bit VCBUS words: VPU, VPP, OSD, VD1/VD2 HDR2, Core 1A/2A/3 control,
+    `dm_reg3`, `md_reg3`;
+  - 8-bit dw-hdmi registers (`0xff600000`): AVI, VSD, `FC_DATAUTO0..3`,
+    `FC_PACKET_TX_EN`, the DRM InfoFrame, `MC_*`, `CSC_*`;
+  - HDMI TOP (`0xff608000`) and HHI PLL/PHY (`0xff63c000`).
+
+  It writes one JSON snapshot per mode: `sdr`, `tv-led`, `lldv-yuv422`,
+  `tv-led-fel-half`, `hdr10`. Snapshots go under ignored
+  `artifacts/hw-oracle/{coreelec-golden,mainline-7.2.11}/`.
+- **Offset verification.** `hw-reg-oracle.py verify-offsets meson_dovi.h <vendor headers…>`
+  checks every non-core `#define` against vendor headers. It also checks a
+  short list of offsets read directly from `recovered-kernel.elf`
+  (`VPP_MATRIX_CLIP 0x1dde`, `G12_VD1_IF0_GEN_REG3 0x3216`, `VD1/VD2_HDR2_*`,
+  `VPP_VADJ1_MISC 0x3280`). Any offset with no reference fails.
+
+Status: the mainline `sdr.json` (277 registers) is captured. The CoreELEC
+golden captures and the vendor `/sys/class/amdolby_vision/` debug dumps of
+`dm_reg1/2/3`, `comp_reg`, `md_reg3` and `dm_lut1/2` were in progress at the
+time of writing (#152, #153).
+
+### Gate 2: offline bit-exact parity
+
+This is §3, now anchored to Gate 1. C11, Rust `no_std` and the kernel
+`meson_dovi_*.c` (built on the host under UBSAN) must match each other *and*
+the golden values for the same RPU and mode:
+
+- `dm_reg3[0..25]` and `md_reg3` words;
+- the VSIF bytes;
+- `comp_reg`, `dm_reg1`;
+- the `dm_lut1/2` contents, which are DMA-loaded and cannot be read back over
+  MMIO.
+
+### Gate 3: headless mainline register diff
+
+- Run the same capture on mainline while `dovi-fel-play` runs each mode, with
+  no human watching.
+- `hw-reg-oracle.py diff <golden.json> <candidate.json>` prints the decoded
+  key fields of both snapshots. It exits non-zero on any diff outside an
+  explicit, commented ignore list:
+  - HHI PLL/PHY tuning, which varies with fractional rates and cables;
+  - `FC_DRM_PB*` outside HDR10;
+  - `md_reg3`, which is diffed separately when Core 3 runs in tunnel modes.
+- Sort every differing bit into one of three groups (#152):
+  - **(a)** a real bug: fix it in Gate 2 and re-capture;
+  - **(b)** an expected difference (e.g. a mainline-only plane or format),
+    documented with its reason;
+  - **(c)** unobservable here (write-only register, LUT SRAM): close it with
+    the blind-spot rules below.
+- The target is **0 unexplained diffs** before anyone is asked to look at
+  the TV.
+
+### Gate 4: human visual check, as a backstop
+
+- A person looks at the TV only after Gates 1–3 are green, with the test
+  frame from §4.6 and the sink's DV badge as checks.
+- If Gate 4 shows a problem while Gates 1–3 are green, the oracle is missing
+  an observable. Add that observable to Gate 1 or Gate 2. Do not start
+  guessing at causes from the photo.
+
+### Closing static-MMIO blind spots without stalling
+
+Some state cannot be read back. Each kind gets a fixed way to close it:
+
+| Blind spot | Example | How it is closed |
+| --- | --- | --- |
+| Write-only or read-as-zero registers | `0x3d60..0x3d6d`; `0x1d58` on G12B | Census of stores in `dovi.ko` and `recovered-kernel.elf` to find what the vendor writes and when. Program those known values; never save and restore a read-back |
+| LUT SRAM loaded over a DMA port | `dm_lut1/2`, 1,280 words each | Compare generated LUTs offline against the vendor debug dump or the blob's generator (Gate 2) |
+| On-wire packet cadence | VSIF every frame | Match the configuration exactly (`FC_DATAUTO0..2 = 08 00 10`, in-place payload update), then confirm the sink reacts (DV badge). Without an HDMI analyser, delivery itself is [INFERRED] |
+
+Whenever an observable is missing, choose **one** of three actions:
+
+1. add it to the oracle;
+2. run a census in the shipped binaries;
+3. run a single bounded live experiment, with the expected result written
+   down beforehand.
+
+Pragmatic experiments are allowed. Do not wait for full coverage before
+moving on, and do not run open-ended tweak-and-look loops.
+
+---
+
+## 7. Multi-model agentic workflow and upstream compliance
+
+### 7.1 Role split
 
 | Role | Model profile | Owns |
 | --- | --- | --- |
-| Coordinator | long-context planner | hardware access, live tests, task routing |
-| Analyst / reviewer | reasoning-heavy | disassembly, vendor triangulation, audits; read-only |
+| Coordinator | long-context planner | live display tests, user hand-offs, task routing |
+| Analyst / oracle analyst / reviewer | reasoning-heavy | disassembly, vendor triangulation, diff triage, audits; read-only |
+| Hardware (non-visual) | implementation | read-only SSH dumps, staging modules, oracle captures; no display changes |
 | Kernel author | implementation / build | `src/`, `patches/linux/`, Colima builds |
 | Rust author | implementation | `rust/dovi-core/`, parity tests |
 | Writers | technical writing | `docs/` only |
@@ -395,24 +538,32 @@ Rules that worked:
 - **Posts carry evidence.** Every finding names a `.ko` offset, a GPL line,
   a register value or a test count. "Fixed" without a hash and a gate result
   does not count.
+- **Keep read-only and write roles apart on hardware.** The non-visual
+  hardware agent only reads and stages. Only the coordinator, with the user
+  present, changes what is on screen.
+- **Never work around a timed-out permission prompt.** If an approval times
+  out, report the exact command and wait. Do not switch to a different tool
+  to reach the same resource (#134, #140).
 - **Switch models on quota exhaustion and keep the conversation.** Killing an
   agent and respawning it loses context.
 
-### 5.2 Linux kernel rules (`Documentation/process/coding-assistants.rst`, `generated-content.rst`)
+### 7.2 Linux kernel rules (`Documentation/process/coding-assistants.rst`, `generated-content.rst`)
 
 - **AI agents MUST NOT add `Signed-off-by:`.** Only the human submitter, after
-  reviewing the patch, certifies the DCO. Current status: `dovi-ko-reverse-eng`
-  agent commits and patches `0056`/`0059`/`0061` comply. `0055`, `0057`,
-  `0058` and `0062`–`0066` still carry `Signed-off-by:` without
-  `Assisted-by:`, and still need to be fixed.
+  reviewing the patch, certifies the DCO. Current status: patches
+  `0055`–`0066` carry 0 `Signed-off-by:` and 12/12 `Assisted-by:` (#142), and
+  `dovi-ko-reverse-eng` agent commits carry none.
 - Add `Assisted-by: AGENT_NAME:MODEL_VERSION [TOOL1] [TOOL2]` to every patch
   with meaningful tool-generated content. List analysis tools (sparse,
-  coccinelle, smatch) but not git, gcc or make. Never strip the tag before
-  posting to LKML.
+  coccinelle, smatch) but not git, gcc or make. Name the models that were
+  actually used; the reviewer flagged a generic `gemini-2.5-pro` tag (#123).
+  Never strip the tag before posting to LKML.
 - **State the verification level in the changelog**, separately for each path:
   - offline only: `W=1`, checkpatch, `--fuzz=0`, host UBSAN parity, `TEST_ONLY`;
-  - silicon-verified: name the board, sink, mode, module hash and what was seen;
-  - not tested: e.g. LLDV, FEL VD2 and HDR10 output on a real sink.
+  - silicon register read-back: e.g. TV-LED VSD `46 1b d0 00 02 00 00`,
+    `VPP_DOLBY_CTRL = 0x4008` (#150);
+  - silicon visual: name the board, sink, mode, module hash and what was seen;
+  - not tested.
 
   Do not write "verified on target hardware" before the test has happened.
 - Bug fixes follow the documented procedure: reproducer, fix, build, a
@@ -424,14 +575,14 @@ Rules that worked:
 
 ---
 
-## 6. Reproduction checklist for another SoC
+## 8. Reproduction checklist for another SoC
 
-1. Hash and log every blob and pinned source tarball under ignored
-   `artifacts/`.
+1. Hash and log every blob, vendor image and pinned source tarball under
+   ignored `artifacts/`. Extract the shipped vendor kernel ELF.
 2. Inventory the ELF (sections, `__versions`, relocations, CFI); find the GPL
    registration boundary.
-3. Run a store-offset census for each register block; turn sizes into
-   `static_assert`s.
+3. For each register block, run a census of stores in the blob *and* the
+   shipped kernel; turn struct sizes into `static_assert`s.
 4. Check every matrix: row sums, inverse pairs, packed words.
 5. Implement in C11 and Rust from the spec; run differential, truncation and
    bit-flip tests; parity-test the kernel C under UBSAN.
@@ -439,9 +590,12 @@ Rules that worked:
    `CHECK_DTBS`.
 7. Take a hashed backup, set up a one-shot reverting boot plus watchdog, and
    run non-display checks.
-8. Hot-reload the driver, read back every register, and use a test frame that
-   separates the planes.
-9. Feed each hardware observation back into the spec, labelled
-   [VERIFIED-HW] / [OBSERVED] / [INFERRED].
-10. Commit without agent `Signed-off-by:`, with `Assisted-by:` and an honest
-    statement of what was verified.
+8. **Gate 1:** boot the vendor stack and capture read-only golden snapshots
+   for every output mode; verify all offsets against vendor headers and the
+   shipped ELF.
+9. **Gates 2–3:** reach bit-exact offline parity with the golden values, then
+   0 unexplained diffs on mainline with no one watching.
+10. **Gate 4:** visual check last. Any discrepancy becomes a new observable,
+    not a guess.
+11. Commit without agent `Signed-off-by:`, with `Assisted-by:` and a statement
+    of what was verified, path by path.
