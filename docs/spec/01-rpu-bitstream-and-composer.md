@@ -196,7 +196,7 @@ Core 3 (`md_reg3`) and VSEM transport consume the serialized big-endian DM byte 
 
 ## 1.5 Composer ABI (`0x708`) and Core 1A Register Model (`comp_reg[173]`, `0x2b4`) `[OBSERVED-KO]`
 
-> **Live Hardware Status:** `dovi_rpu_to_comp_cfg` and `dovi_pack_composer_regs` are verified bit-exact offline against `dovi.ko` (`comp_rpu_2_main_cfg` at `0x2010c` and `commit_reg` at `0x2880..0x34d0`) and `libdovi 3.4.0`. On live AM6B+ silicon (`IMG_0692.HEIC`), preserving `VPP_DOLBY_CTRL` (`0x1d93`) `BIT(14) = 1` and `G12_VD1_IF0_GEN_REG3` (`0x3216`) `[7:0] = 0x35` eliminated the `IMG_0691.HEIC` `VD1 -> Core 1A` blur and `4x` MSB chroma wrap (`[VERIFIED-HW]`); end-to-end sink-detunneled TV-LED color and dual-plane `VD1 + VD2` FEL playback are pending live verification.
+> **Live Hardware Status:** `dovi_rpu_to_comp_cfg` and `dovi_pack_composer_regs` are verified bit-exact offline against `dovi.ko` (`comp_rpu_2_main_cfg` at `0x2010c` and `commit_reg` at `0x2880..0x34d0`) and `libdovi 3.4.0`, and Core 1A BL/FEL hardware register state (`0x3301 = 0x70`/`0x78`, `0x33f3 = 0x01`/`0x37`, `comp_reg[0..172]`, `0x1d93` `BIT(14) = 1`, `0x3216`/`0x3236` `[7:0] = 0x35`, `AFBC_VD_CFMT_CTRL = 0x10310c11`) is `[VERIFIED-HW]` against CoreELEC Golden `tv-led.json` and `tv-led-fel.json`; Gate-3 mainline visual re-verification is next.
 
 ### Intermediate 1,800-Byte Composer Configuration (`struct dovi_rpu_ext_config_fixpt_main`) `[OBSERVED-KO]`
 
