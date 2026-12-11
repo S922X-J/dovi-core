@@ -81,11 +81,11 @@ On Amlogic G12A/G12B (`S905X2`, `S922X`, `S922X-J`, `A311D`), all VPU and Dolby 
 | Core | Sizing Source | `SWAP_CTRL1` (HTotal / VTotal) | `SWAP_CTRL2` (Active W / H) | `SWAP_CTRL3` (`hwidth<<16 \| vwidth`) | `SWAP_CTRL4` (`hpotch<<16 \| vpotch`) | `SWAP_CTRL5` | `SWAP_CTRL6` |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | **Core 1A** (`0x3300`) `[VERIFIED-HW]` | **VD1 BL source** `bl_w x bl_h` (never CRTC size!) | `((bl_w + 0x80) << 16) \| (bl_h + 0x40)` (`0x0f8008b0` @ 4K) | `(bl_w << 16) \| bl_h` (`0x0f000870` @ 4K) | `0x00080008` (`0x33f6`) | `0x00080010` (`0x33f7`) | `0x0000000a` (`0x33f8`) | — |
-| **Core 2A** (`0x3400`) `[VERIFIED-HW]` | Pre-scaler **OSD1 MIF `src_w x src_h`** (never scaled `dst`! clamped `>= 1920x1080` if `<1080p`; CRTC fallback if disabled) | `((gw + 0x40) << 16) \| (gh + 0x80)` (`0x07c004b8` @ 1080p OSD, `0x0f4008f0` @ 4K OSD) | `(gw << 16) \| gh` (`0x07800438` @ 1080p OSD, `0x0f000870` @ 4K OSD) | **`0x00100018`** (`0x3436`) | `(0x10 << 16) \| (gh > 1440 ? 0x10 : 0x20)` (`0x3437`; `0x00100020` @ 1080p OSD / vendor default) | **`0xa8000000`** (`0x3438`, G12!) | — |
+| **Core 2A** (`0x3400`) `[VERIFIED-HW]` | **`VIU_OSD_BLEND0` stream `osb_blend0_size`** (`gw x gh`, clamped `>= 1920x1080` if `<1080p`) | `((gw + 0x40) << 16) \| (gh + 0x80)` (`0x0f4008f0` @ 4K, `0x07c004b8` @ 1080p) | `(gw << 16) \| gh` (`0x0f000870` @ 4K, `0x07800438` @ 1080p) | **`0x00100018`** (`0x3436`) | **`0x00100020`** (`0x3437`, vendor `g_vpotch = 0x20`) | **`0xa8000000`** (`0x3438`, G12!) | — |
 | **Core 3** (`0x3600`) `[VERIFIED-HW]` | **CRTC display** `w x h` (`ht = w>1920 ? 0xc0 : 0x140`) | `((w + ht) << 16) \| (h + 0x60)` (`0x0fc008d0` @ 4K) | `(w << 16) \| h` (`0x0f000870` @ 4K) | **`0x00800010`** (`0x36f4`) | **`0x00040010`** (`0x36f5`) | `0x00000000` (`0x36f6`) | `tv_led ? 0x10000000 : 0` (`0x36f7`) |
 
-*(Note three G12A/G12B Core 2A / Core 3 silicon rules:
-1. **Pre-Scaler OSD1 Topology (`[VERIFIED-HW]` in `coreelec-golden/tv-led.json`):** On G12A/G12B, `OSD1 MIF -> Core 2A (0x3400) -> OSD1_HDR2 -> VIU_OSD_BLEND (0x39b0) -> VPP_OSD_SC (0x1dc0, 2x OSD scaler) -> VPP_POSTBLEND`. When `OSD1` scales `src_w x src_h` (e.g. `1920x1080`) to a `3840x2160` CRTC (`src != dst`), pre-scaler `osd1_blk0_cfg[3..4]`, `VIU_OSD_BLEND_DIN0_SCOPE_H/V`, `VIU_OSD_BLEND_BLEND0/1_SIZE`, and **Core 2A** (`SWAP_CTRL1..2`, `SWAP_CTRL4`, `dm_reg2.vdr_res`) **must all be programmed to `src_w x src_h` (`1920x1080`)**—sizing them to `dst` (`3840x2160`) starves Core 2A / `VIU_OSD_BLEND` by 4× and stalls `VPP_POSTBLEND`!
+*(Note two G12A/G12B Core 2A / Core 3 silicon rules:
+1. **Post-`VIU_OSD_BLEND0` Core 2A Placement on G12A/G12B (`osd_hw.c:12701-12739`, `[OBSERVED-KO]` / `[VERIFIED-HW]`):** On G12A/G12B (`!s5_display`), `VPP_OSD_SC` (`0x1dc8`) scales `OSD1` **before** `VIU_OSD_BLEND0` (`0x39b0`) and **Core 2A sits after `VIU_OSD_BLEND0`** (only newer S5 puts Core 2A before blend). Therefore vendor `osd_hw.c:12701-12739` feeds `osd_blend_blend0_size` (`osb_blend0_size`) into `CORE2A_SWAP_CTRL1..2` and `dm_reg2.vdr_res` (`3840x2160` -> `0x0f4008f0 / 0x0f000870 / 0x010e0f00` on mainline 4K; `1920x1080` -> `0x07c004b8 / 0x07800438 / 0x00870780` on CoreELEC Kodi's 1080p blend buffer).
 2. `DOLBY_CORE2A_SWAP_CTRL5` at `0x3438` is **`0xa8000000`** on G12A/G12B vs `0xf8000000` on older TXLX; and `DOLBY_CORE3_SWAP_CTRL6` is **`0x36f7`**, not `0x36e6`.)*
 
 ### LUT DMA 4-Word Reverse-Endian Streaming & `DMA_CTRL = 0x1401` Retention (`dovi_write_lut`) `[VERIFIED-HW]`
@@ -123,7 +123,7 @@ for (unsigned int i = 0; i < 1280; i += 4) {
    - Stream `dm_lut1` (`0x33f9 = 0x1401`, `1280` words to `0x33ff`, leaving `0x33f9 = 0x1401`) when `reconfig_cnt < 2` or LUTs changed.
    - Write `0x33f3` (`SWAP_CTRL0`) = `BIT(0) | (el_active ? BIT(1) : 0) | (el_active && el_halfsize ? (BIT(2) | (0x3 << 4)) : 0)` (`0x01` BL-only, `0x03` 1:1 FEL, `0x37` 1:2 half-size FEL).
 2. **Core 2A Commit (`0x3400`, `[VERIFIED-HW]`):**
-   - Size `gw x gh` from pre-scaler `OSD1` MIF `src_w x src_h` (clamping sub-1080p `< 1920x1080 -> 1920x1080`); RMW-pulse `VIU_SW_RESET` `BIT(2)` during `reconfig_cnt < 2`.
+   - Size `gw x gh` from `VIU_OSD_BLEND0` `osb_blend0_size` (clamping sub-1080p `< 1920x1080 -> 1920x1080`); RMW-pulse `VIU_SW_RESET` `BIT(2)` during `reconfig_cnt < 2`.
    - Write `0x3432 = 0`, `0x3433 = 0`, `0x3434..0x3438` (`SWAP_CTRL1..5`) (do **not** zero `0x3439` `DMA_CTRL`!).
    - Execute exact aliased handshake: `0x3402 = 1` (×2), `0x3401 = 2` (×2), `0x3401 = 0` (×2).
    - Write `0x3406..0x341d` <- `dm_reg2[0..23]` (`24` words).
@@ -163,7 +163,7 @@ When `CORE3_DIAG_CTRL == 0x20` (`LLDV YUV422`), Core 3 bypasses its internal `rg
 
 CoreELEC Golden readbacks (`tv-led.json`, `tv-led-fel.json`, `lldv-yuv422.json`, `hdr10.json`) prove two **mutually exclusive** VPU HDMI formatter configurations depending on output wire bit depth:
 
-1. **8-Bit TV-LED RGB8 Tunneling (`MEDIA_BUS_FMT_YUV8_1X24` VPU->DWC + RGB AVI Override, `depth == 8`, `[VERIFIED-HW]`):**
+1. **8-Bit TV-LED RGB8 Tunneling (`MEDIA_BUS_FMT_RGB888_1X24` + `yuv_input_bus_wired` -> `TX_INVID0 = 0x09`, `depth == 8`, `[VERIFIED-HW]`):**
    - Core 3 `OPMODE = 5` places each 8-bit tunnel byte `B` in bits **`[11:4]`** of the 12-bit VPP lane with **`[3:0] = 0`**.
    - Must use the **standard 8-bit VPU formatter path** (do **NOT** enter the `depth > 8` zero-dither branch!):
      - `VPU_HDMI_SETTING` (`0x271b` / `0xff909c6c`) = **`0x0000008e`** (`[7:5] = 4` `CbYCr`/direct channel mux, `[3:2] = 0x3` positive HSYNC/VSYNC polarity kept in `0x271b`!).
@@ -176,7 +176,7 @@ CoreELEC Golden readbacks (`tv-led.json`, `tv-led-fel.json`, `lldv-yuv422.json`,
      - `VPU_HDMI_FMT_CTRL` (`0x2743`): **`0x00000009`** (`4:2:2`) or **`0x00000008`** (`4:4:4`), with `BIT(10) = 0` (12->10 rounding OFF).
      - `VPU_HDMI_DITH_CNTL` (`0x27fc`): **`0x0000000c`** (`BIT(4) = 0` 10->8 dither OFF, `[3:2] = hs_flag = 0x3`, `[VERIFIED-HW]`).
 3. **`dw-hdmi` (`0xff600000 + byte_offset` direct `readb`/`writeb` on G12A/G12B `[VERIFIED-HW]`):**
-   - **TV-LED RGB8 Tunneling (`MEDIA_BUS_FMT_YUV8_1X24 -> YUV8_1X24`, `TX_INVID0 = 0x09`!):** Amlogic G12A/G12B hardwires the 36-bit VPU -> `dw-hdmi` bus strictly to `dw-hdmi`'s **YUV444/YUV422** input pin mapping (`0x09/0x0b/0x0d`, `0x12/0x14/0x16`), **never** RGB (`0x01/0x03/0x05`, which samples tied-off `0x000000` black `[VERIFIED-HW]`!). TV-LED therefore runs **`TX_INVID0 = 0x09`** (`0xff600200`), `VP_PR_CD = 0x00` (`0xff600800`), `VP_CONF = 0x46` (`0xff600804`), and `MC_FLOWCTRL = 0x00` (`0xff604004`, CSC bypassed), while overriding **only the AVI InfoFrame** to `RGB 4:4:4` Full Range (`FC_AVICONF0..3 = 0x60, 0xe8, 0x68, 0x00`, `[VERIFIED-HW]` in `coreelec-golden/tv-led.json`).
+   - **TV-LED RGB8 Tunneling (`MEDIA_BUS_FMT_RGB888_1X24` with `yuv_input_bus_wired = true` -> `TX_INVID0 = 0x09`!):** Amlogic G12A/G12B hardwires the 36-bit VPU -> `dw-hdmi` bus strictly to `dw-hdmi`'s **YUV444/YUV422** input pin mapping (`0x09/0x0b/0x0d/0x0f`, `0x12/0x14/0x16`), **never** RGB (`0x01/0x03/0x05`, which samples tied-off `0x000000` black `[VERIFIED-HW]`!). Setting `dw_hdmi_plat_data.yuv_input_bus_wired = true` in `meson_dw_hdmi` maps `RGB{888,101010,121212,161616}_1X*` to **`TX_INVID0 = 0x09 / 0x0b / 0x0d / 0x0f`** (`0xff600200`) while keeping `RGB*_1X* -> RGB*_1X*` zero-CSC (`MC_FLOWCTRL = 0x00` at `0xff604004`) and `RGB 4:4:4` Full-Range AVI (`FC_AVICONF0..3 = 0x60, 0xe8, 0x68, 0x00`, `[VERIFIED-HW]` in `coreelec-golden/tv-led.json`).
    - **LLDV YUV422 (`UYVY12_1X24`):** runs at **1.0× pixel-clock TMDS** (`594 MHz` at `4K60`, within HDMI 2.0 `600 MHz`, whereas 12-bit 4:4:4 `YUV12_1X36` requires `891 MHz > 600 MHz`), verified bit-for-bit against Golden `lldv-yuv422.json` (`TX_INVID0 = 0x12`, `VP_PR_CD = 0x00`, `VP_REMAP = 0x02` 24-bit YCC422, `VP_CONF = 0x0d`, `MC_FLOWCTRL = 0x00`, `FC_AVICONF0..3 = 0x61, 0xe8, 0x60, 0x00` limited-range AVI, `[VERIFIED-HW]`).
    - **Dynamic Dolby VSIF Auto-TX:** schedule every-frame VSD transmission via `FC_DATAUTO1 = 0` (`0xff6010b4`), `FC_DATAUTO2 = 0x10` (`0xff6010b5`), `FC_PACKET_TX_EN |= 0x10` (`0xff6010e3`), `FC_DATAUTO0 |= 0x08` (`0xff6010b3`) (`[VERIFIED-HW]`), and update `FC_VSDIEEEID0` / `FC_VSDSIZE` (`0xff601029..0xff60102a`) and `FC_VSDIEEEID1..2` / `FC_VSDPAYLOAD0..23` (`0xff601030..0xff601049`) in place on cached VSIF changes (see Part 3 §3.2).
 
@@ -191,7 +191,7 @@ CoreELEC Golden readbacks (`tv-led.json`, `tv-led-fel.json`, `lldv-yuv422.json`,
 ### DRM Atomic / VSYNC Ordering `[VERIFIED-HW]` / `[OBSERVED-KO]`
 
 1. **`DRM_MODE_ATOMIC_TEST_ONLY` Isolation:** `atomic_check()` validates RPU blobs using dedicated scratch (`val_parser`, `val_parsed`, `val_comp_scratch`) so `TEST_ONLY` probes never mutate live 16-slot RPU history or staged register slots.
-2. **Wire-Format Modeset Promotion:** Crossing `MESON_DOVI_MODE_*` boundaries sets `new_crtc_state->mode_changed = true` and re-runs `drm_atomic_helper_check_modeset()` so `dw-hdmi` renegotiates bus formats (`YUV8_1X24` + RGB AVI override for TV-LED vs `UYVY12_1X24` for LLDV YUV422 vs YUV).
+2. **Wire-Format Modeset Promotion:** Crossing `MESON_DOVI_MODE_*` boundaries sets `new_crtc_state->mode_changed = true` and re-runs `drm_atomic_helper_check_modeset()` so `dw-hdmi` renegotiates bus formats (`RGB888_1X24` with `yuv_input_bus_wired` `TX_INVID0 = 0x09` for TV-LED vs `UYVY12_1X24` for LLDV YUV422 vs YUV).
 3. **Commit & Teardown Ordering:** `dw_hdmi_setup()` runs during `commit_modeset_enables`, *before* `meson_crtc_atomic_flush()` writes VSIF / HDR10 InfoFrames and stages the VSYNC slot committed by `meson_dovi_hw_commit_vsync()`. On CRTC disable/unbind, `meson_dovi_hw_disable()` calls `synchronize_irq(vsync_irq)` outside `commit_lock` before executing `dovi_hw_bypass()`.
 
 ---
@@ -213,21 +213,19 @@ Verified against CoreELEC Golden `tv-led.json` on Ugoos AM6B+ (`[VERIFIED-HW]`; 
 0xff90757c (0x1d5f VPP_MATRIX_CTRL)                 = 0x00000000
 0xff90764c (0x1d93 VPP_DOLBY_CTRL)                  = 0x00004008  (RMW preserving BIT(14)=1!)
 
-# VPU 8-Bit Tunnel Shift & dw-hdmi YUV8_1X24 Passthrough + RGB Full AVI Override ([VERIFIED-HW])
+# VPU 8-Bit Tunnel Shift & dw-hdmi yuv_input_bus_wired TX_INVID0=0x09 Passthrough ([VERIFIED-HW])
 0xff909c6c (0x271b VPU_HDMI_SETTING)                = 0x0000008e  ([7:5]=4, [3:2]=3 +HSYNC/+VSYNC)
 0xff909d0c (0x2743 VPU_HDMI_FMT_CTRL)               = 0x00000408  (BIT(10)=1 12->10 round ON!)
 0xff909ff0 (0x27fc VPU_HDMI_DITH_CNTL)              = 0x00000010  (BIT(4)=1 [9:2]->[7:0] tunnel shift!)
 0xff600200 (0x0200 HDMI_TX_INVID0)                  = 0x09        (8b YUV444 VPU->DWC wiring! NEVER 0x01!)
-0xff600800 (0x0800 HDMI_VP_PR_CD)                   = 0x00
-0xff600804 (0x0804 HDMI_VP_CONF)                    = 0x46
 0xff604004 (0x4004 HDMI_MC_FLOWCTRL)                = 0x00        (CSC bypassed)
 0xff601019..1b/17  (FC_AVICONF0..2 / FC_AVICONF3)   = 60 e8 68 / 00 (RGB 4:4:4, BT.2020, Full RGB, YCC Lim)
 
-# Core 2A (Pre-scaler 1920x1080 OSD1 MIF src -> VPP_OSD_SC 2x -> 3840x2160; 0x0f4008f0/0x0f000870 if native 4K OSD)
-0xff90d0d0 (0x3434 CORE2A_SWAP_CTRL1) = 0x07c004b8  (1920+0x40 x 1080+0x80)
-0xff90d0d4 (0x3435 CORE2A_SWAP_CTRL2) = 0x07800438  (1920 x 1080 pre-scaler OSD1 src!)
+# Core 2A (Post-VIU_OSD_BLEND0 osb_blend0_size = 3840x2160 on mainline 4K; 0x07c004b8/0x07800438 if 1080p blend)
+0xff90d0d0 (0x3434 CORE2A_SWAP_CTRL1) = 0x0f4008f0  (3840+0x40 x 2160+0x80)
+0xff90d0d4 (0x3435 CORE2A_SWAP_CTRL2) = 0x0f000870  (3840 x 2160 osb_blend0_size)
 0xff90d0d8 (0x3436 CORE2A_SWAP_CTRL3) = 0x00100018
-0xff90d0dc (0x3437 CORE2A_SWAP_CTRL4) = 0x00100020
+0xff90d0dc (0x3437 CORE2A_SWAP_CTRL4) = 0x00100020  (vendor g_vpotch = 0x20)
 0xff90d0e0 (0x3438 CORE2A_SWAP_CTRL5) = 0xa8000000
 0xff90d0e4 (0x3439 CORE2A_DMA_CTRL)   = 0x00001401  (retained across VSYNCs; NEVER zeroed!)
 0xff90d0cc (0x3433 CORE2A_SWAP_CTRL0) = 0x00000001

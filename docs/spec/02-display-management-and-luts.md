@@ -123,7 +123,7 @@ Programmed identically across all DV/HDR10/SDR modes for 8-bit full-range sRGB `
 | `12..16` | `0x3412..0x3416` | `a2b_coeff1..5` | `0x4fc025db, 0x13fe0a64, 0x0eeb5d16, 0x140b047e, 0x000f6775` | `k_bt709_rgb_to_lms_ct_q15` (shift `15`) |
 | `17..21` | `0x3417..0x341b` | `c2d_coeff1..5` | `0x08000800, 0x0ce90000, 0x0dade56a, 0xbc12460d, 0x000cfde1` | `k_lms_to_ictcp_dm_q12` (shift `12`) |
 | `22` | `0x341c` | `c2d_off` | `0x00000000` | Zero `ICtCp_DM` offset |
-| `23` | `0x341d` | `vdr_res` | `0x00870780` (`1920x1080` OSD) / `0x010e0f00` (`3840x2160` OSD) | Pre-scaler OSD1 MIF `(src_w & 0x1fff) \| ((src_h & 0x1fff) << 13)` (never scaled `dst`!) |
+| `23` | `0x341d` | `vdr_res` | `0x010e0f00` (`3840x2160`) / `0x00870780` (`1920x1080`) | `VIU_OSD_BLEND0` stream `(gw & 0x1fff) \| ((gh & 0x1fff) << 13)` entering Core 2A |
 
 ---
 
