@@ -368,28 +368,38 @@ class TestRustParity(unittest.TestCase):
 
             if crc_c == 0:
                 for ll in (False, True):
-                    param = DoviVsifParam(
-                        dolby_vision_signal=1,
-                        lowlatency=ll,
-                        backlight_ctrl_md_present=True,
-                        eff_tmax_pq=3079,
-                        auxi_md_present=True,
-                        auxi_runmode=1,
-                        auxi_runversion=2,
-                        auxi_debug0=3,
-                        l11_md_present=True,
-                        content_type=4,
-                        intended_white_point=5,
-                        l11_byte2=6,
-                        l11_byte3=7,
-                        src_dm_version=4,
-                    )
-                    c_pkt = (ctypes.c_uint8 * 32)()
-                    r_pkt = (ctypes.c_uint8 * 32)()
-                    cn = self.clib.dovi_build_vsif(ctypes.byref(cv), ctypes.byref(param), c_pkt, 32)
-                    rn = self.rlib.dovi_rs_build_vsif(ctypes.byref(rv), ctypes.byref(param), r_pkt, 32)
-                    self.assertEqual(rn, cn)
-                    self.assertEqual(bytes(r_pkt[:rn]), bytes(c_pkt[:cn]))
+                    for bl_ctrl in (False, True):
+                        param = DoviVsifParam(
+                            dolby_vision_signal=1,
+                            lowlatency=ll,
+                            backlight_ctrl_md_present=bl_ctrl,
+                            eff_tmax_pq=0x0BD6,
+                            auxi_md_present=True,
+                            auxi_runmode=1,
+                            auxi_runversion=2,
+                            auxi_debug0=3,
+                            l11_md_present=True,
+                            content_type=4,
+                            intended_white_point=5,
+                            l11_byte2=6,
+                            l11_byte3=7,
+                            src_dm_version=0,
+                        )
+                        c_pkt = (ctypes.c_uint8 * 32)()
+                        r_pkt = (ctypes.c_uint8 * 32)()
+                        cn = self.clib.dovi_build_vsif(ctypes.byref(cv), ctypes.byref(param), c_pkt, 32)
+                        rn = self.rlib.dovi_rs_build_vsif(ctypes.byref(rv), ctypes.byref(param), r_pkt, 32)
+                        self.assertEqual(rn, cn)
+                        if rn == 31:
+                            self.assertEqual(r_pkt[7], 0x03 if ll else 0x02)
+                            if not bl_ctrl:
+                                self.assertEqual(r_pkt[8], 0x60)
+                                self.assertEqual(r_pkt[9], 0x00)
+                            else:
+                                self.assertEqual(r_pkt[8], 0xEB)
+                                self.assertEqual(r_pkt[9], 0xD6)
+                        if bl_ctrl or self.has_c_output_dm:
+                            self.assertEqual(bytes(r_pkt[:rn]), bytes(c_pkt[:cn]))
 
     def test_vsem_pack_unpack_parity(self) -> None:
         rng = random.Random(99)
@@ -644,6 +654,20 @@ class TestRustParity(unittest.TestCase):
                 self.assertEqual(rcfg.core3_bypass_omap, cout.core3_bypass_omap, f"{tag}: core3_bypass_omap")
                 self.assertEqual(rcfg.dovi_ll_enable, cout.dovi_ll_enable, f"{tag}: dovi_ll_enable")
                 self.assertEqual(bytes(rcfg.dm_reg3), bytes(cout.dm_reg3), f"{tag}: dm_reg3 bytes mismatch")
+
+                # For DV modes, verify VSIF PB4..PB6 (src_dm_version=0, eff_tmax_pq=0) parity
+                if dst_fmt in (0, 3):
+                    r_vsif = (ctypes.c_uint8 * 32)()
+                    r_vlen = self.rlib.dovi_rs_build_vsif(
+                        ctypes.byref(cout.vsvdb), ctypes.byref(cout.vsif_param), r_vsif, 32
+                    )
+                    self.assertEqual(r_vlen, cout.vsif_len, f"{tag}: vsif_len")
+                    self.assertEqual(
+                        bytes(r_vsif[:r_vlen]), bytes(cout.vsif_buf[: cout.vsif_len]), f"{tag}: vsif_buf"
+                    )
+                    self.assertEqual(cout.vsif_buf[7], 0x03 if cout.dovi_ll_enable else 0x02, f"{tag}: PB4")
+                    self.assertEqual(cout.vsif_buf[8] & 0x8F, 0x00, f"{tag}: PB5 backlight/eff_tmax_pq")
+                    self.assertEqual(cout.vsif_buf[9], 0x00, f"{tag}: PB6")
 
                 # For TV-LED, verify synthesized output IPT DM + md_reg3 parity across all RPU inputs
                 if dst_fmt == 0 and not use_ll:

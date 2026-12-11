@@ -181,18 +181,55 @@ mod tests {
         assert_eq!(v.v2_interface, 2); // Std + LL (no 444)
         assert_eq!(v.supports_10b_12b_444, 0);
 
-        let param = VsifParam {
+        // TV-LED: src_dm_version=0, backlight_ctrl_md_present=0 -> PB4=0x02, PB5=0x00, PB6=0x00
+        let param_tv = VsifParam {
             dolby_vision_signal: 1,
-            lowlatency: 1,
-            eff_tmax_pq: 3079,
-            src_dm_version: 4,
+            lowlatency: 0,
+            backlight_ctrl_md_present: 0,
+            eff_tmax_pq: 0x0bd6, // must be masked to 0 when backlight_ctrl_md_present==0
+            src_dm_version: 0,
             ..VsifParam::default()
         };
         let mut pkt = [0u8; 32];
-        let n = build_vsif(Some(&v), &param, &mut pkt).unwrap();
+        let n = build_vsif(Some(&v), &param_tv, &mut pkt).unwrap();
         assert_eq!(n, 31);
+        assert_eq!(pkt[7], 0x02);
+        assert_eq!(pkt[8], 0x00);
+        assert_eq!(pkt[9], 0x00);
         let sum: u8 = pkt[..n].iter().fold(0u8, |acc, &b| acc.wrapping_add(b));
         assert_eq!(sum, 0, "InfoFrame checksum must sum to 0 mod 256");
+
+        // LLDV with backlight_ctrl_md_present=0 -> PB4=0x03, PB5=0x00, PB6=0x00
+        let param_ll = VsifParam {
+            dolby_vision_signal: 1,
+            lowlatency: 1,
+            backlight_ctrl_md_present: 0,
+            eff_tmax_pq: 0x0bd6,
+            src_dm_version: 0,
+            ..VsifParam::default()
+        };
+        let n = build_vsif(Some(&v), &param_ll, &mut pkt).unwrap();
+        assert_eq!(n, 31);
+        assert_eq!(pkt[7], 0x03);
+        assert_eq!(pkt[8], 0x00);
+        assert_eq!(pkt[9], 0x00);
+        assert_eq!(pkt[..n].iter().fold(0u8, |a, &b| a.wrapping_add(b)), 0);
+
+        // backlight_ctrl_md_present=1 -> PB5=0x8b, PB6=0xd6
+        let param_bl = VsifParam {
+            dolby_vision_signal: 1,
+            lowlatency: 1,
+            backlight_ctrl_md_present: 1,
+            eff_tmax_pq: 0x0bd6,
+            src_dm_version: 0,
+            ..VsifParam::default()
+        };
+        let n = build_vsif(Some(&v), &param_bl, &mut pkt).unwrap();
+        assert_eq!(n, 31);
+        assert_eq!(pkt[7], 0x03);
+        assert_eq!(pkt[8], 0x8b);
+        assert_eq!(pkt[9], 0xd6);
+        assert_eq!(pkt[..n].iter().fold(0u8, |a, &b| a.wrapping_add(b)), 0);
     }
 
     #[test]

@@ -255,9 +255,12 @@ pub fn build_vsif(
         }
         out[7] = pb4;
 
-        let mut pb5 = (((param.eff_tmax_pq as u32) >> 8) & 0x0f) as u8;
+        let mut pb5 = 0u8;
         if param.backlight_ctrl_md_present != 0 {
-            pb5 |= 0x80;
+            pb5 |= 0x80 | (((param.eff_tmax_pq as u32) >> 8) & 0x0f) as u8;
+            out[9] = ((param.eff_tmax_pq as u32) & 0xff) as u8;
+        } else {
+            out[9] = 0;
         }
         if param.auxi_md_present != 0 {
             pb5 |= 0x40;
@@ -266,7 +269,6 @@ pub fn build_vsif(
             pb5 |= 0x20;
         }
         out[8] = pb5;
-        out[9] = ((param.eff_tmax_pq as u32) & 0xff) as u8;
 
         if param.auxi_md_present != 0 {
             out[10] = param.auxi_runmode;

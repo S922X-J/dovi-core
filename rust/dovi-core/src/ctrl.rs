@@ -751,7 +751,7 @@ pub fn compute_vpp_gbr_post_matrix(dm_reg3: &DmRegIpcore3) -> VppPostMatrix {
         offset2: 0,
         pre_offset0_1: 0,
         pre_offset2: 0,
-        clip_bits: 0x0000_0040, // VPP_MATRIX_CLIP (0x1d58) bits [7:5] = 2 (>>12)
+        clip_bits: 0x0000_0040, // VPP_MATRIX_CLIP (0x1dde on G12B) bits [7:5] = 2 (>>12)
     }
 }
 
