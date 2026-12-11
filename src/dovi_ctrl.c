@@ -1225,7 +1225,7 @@ void dovi_build_output_dm(const struct dovi_dm_data *in_dm,
 	out_dm->signal_eotf_param2 = 0u;
 	out_dm->signal_bit_depth = 12u;
 	out_dm->signal_color_space = DOVI_CS_IPT;
-	out_dm->signal_chroma_format = 0u;
+	out_dm->signal_chroma_format = 1u; /* 4:2:2 HDMI RGB tunnel (OPMODE=5) */
 	out_dm->signal_full_range_flag = 1u;
 
 	int l1_idx = -1;

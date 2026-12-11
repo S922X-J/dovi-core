@@ -378,7 +378,9 @@ static void test_profile5_mmr_and_ext_blocks(void)
 	/* TV-LED output IPT DM keeps input L1 first and appends L254 (5+2=7 bytes) -> 168 + 7 = 175 bytes */
 	assert(out.dm_bytes_len == 175u);
 	assert(out.dm_bytes[61] == 2u); /* signal_color_space = IPT */
-	assert(out.dm_bytes[60] == 12u && out.dm_bytes[63] == 1u); /* 12-bit full-range */
+	assert(out.dm_bytes[60] == 12u && out.dm_bytes[62] == 1u &&
+	       out.dm_bytes[63] == 1u); /* 12-bit 4:2:2 full-range */
+	assert(out.md_reg3.raw_metadata[16] == 0x00010102u);
 	assert(out.dm_bytes[75] == 1u); /* leading L1 block preserved */
 	assert(out.md_reg3.size == (uint32_t)((175u + 2u) / 4u + 1u));
 
