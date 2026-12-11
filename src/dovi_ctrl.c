@@ -842,12 +842,43 @@ void dovi_build_output_dm(const struct dovi_dm_data *in_dm,
 	out_dm->signal_chroma_format = 0u;
 	out_dm->signal_full_range_flag = 1u;
 
+	int l1_idx = -1;
 	bool has_l254 = false;
 	for (uint32_t i = 0; i < out_dm->num_ext_blocks; i++) {
-		if (out_dm->ext_blocks[i].level == 254u) {
+		if (out_dm->ext_blocks[i].level == 1u && l1_idx < 0)
+			l1_idx = (int)i;
+		if (out_dm->ext_blocks[i].level == 254u)
 			has_l254 = true;
-			break;
+	}
+	if (l1_idx > 0) {
+		struct dovi_dm_ext_block l1 = out_dm->ext_blocks[l1_idx];
+		memmove(&out_dm->ext_blocks[1], &out_dm->ext_blocks[0],
+			(size_t)l1_idx * sizeof(out_dm->ext_blocks[0]));
+		out_dm->ext_blocks[0] = l1;
+	} else if (l1_idx < 0 && out_dm->num_ext_blocks < DOVI_RPU_MAX_EXT_BLOCKS) {
+		/*
+		 * Synthesize a leading L1 block (len=6: min_pq, max_pq, avg_pq)
+		 * when input metadata carries none, matching GenerateOutputMd
+		 * (0x7d70..0x7e8c); exact avg_pq source is inferred.
+		 */
+		uint16_t min_pq = out_dm->source_min_pq;
+		uint16_t max_pq = out_dm->source_max_pq;
+		uint16_t avg_pq = (uint16_t)(((uint32_t)min_pq + (uint32_t)max_pq) / 2u);
+		if (out_dm->num_ext_blocks > 0) {
+			memmove(&out_dm->ext_blocks[1], &out_dm->ext_blocks[0],
+				(size_t)out_dm->num_ext_blocks * sizeof(out_dm->ext_blocks[0]));
 		}
+		out_dm->num_ext_blocks++;
+		struct dovi_dm_ext_block *l1 = &out_dm->ext_blocks[0];
+		memset(l1, 0, sizeof(*l1));
+		l1->level = 1u;
+		l1->length = 6u;
+		l1->payload[0] = (uint8_t)(min_pq >> 8);
+		l1->payload[1] = (uint8_t)(min_pq & 0xffu);
+		l1->payload[2] = (uint8_t)(max_pq >> 8);
+		l1->payload[3] = (uint8_t)(max_pq & 0xffu);
+		l1->payload[4] = (uint8_t)(avg_pq >> 8);
+		l1->payload[5] = (uint8_t)(avg_pq & 0xffu);
 	}
 	if (!has_l254 && out_dm->num_ext_blocks < DOVI_RPU_MAX_EXT_BLOCKS) {
 		struct dovi_dm_ext_block *blk = &out_dm->ext_blocks[out_dm->num_ext_blocks++];
@@ -1362,7 +1393,7 @@ int dovi_control_path(const struct dovi_ctrl_input *in,
 	if (tv_led) {
 		struct dovi_dm_data out_dm;
 		dovi_build_output_dm(dm, &out_dm);
-		int dm_len = dovi_rpu_to_dm_bytes(&out_dm, out->dm_bytes, sizeof(out->dm_bytes));
+		int dm_len = dovi_rpu_to_dm_bytes(&out_dm, out->dm_bytes, 509u);
 		if (dm_len < 0)
 			return -1;
 		out->dm_bytes_len = (uint32_t)dm_len;

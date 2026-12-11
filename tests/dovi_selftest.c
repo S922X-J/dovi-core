@@ -360,11 +360,28 @@ static void test_profile5_mmr_and_ext_blocks(void)
 	       out.dm_reg3.rgb2yuv_off2 == 0x800u);
 	assert(out.dm_reg1.active_left_top == (276u << 16));
 	assert(out.dm_reg1.active_bottom_right == (276u << 16));
-	/* TV-LED output IPT DM appends L254 (5+2=7 bytes) -> 168 + 7 = 175 bytes */
+	/* TV-LED output IPT DM keeps input L1 first and appends L254 (5+2=7 bytes) -> 168 + 7 = 175 bytes */
 	assert(out.dm_bytes_len == 175u);
 	assert(out.dm_bytes[61] == 2u); /* signal_color_space = IPT */
 	assert(out.dm_bytes[60] == 12u && out.dm_bytes[63] == 1u); /* 12-bit full-range */
+	assert(out.dm_bytes[75] == 1u); /* leading L1 block preserved */
 	assert(out.md_reg3.size == (uint32_t)((175u + 2u) / 4u + 1u));
+
+	/* Verify TV-LED synthesizes leading L1 (len=6) + trailing L254 when input has no L1 */
+	{
+		struct dovi_dm_data no_l1_dm = parsed.dm;
+		struct dovi_dm_data synth_dm;
+		no_l1_dm.num_ext_blocks = 0;
+		no_l1_dm.source_min_pq = 20u;
+		no_l1_dm.source_max_pq = 3080u;
+		dovi_build_output_dm(&no_l1_dm, &synth_dm);
+		assert(synth_dm.num_ext_blocks == 2u);
+		assert(synth_dm.ext_blocks[0].level == 1u && synth_dm.ext_blocks[0].length == 6u);
+		assert(((uint16_t)synth_dm.ext_blocks[0].payload[0] << 8 | synth_dm.ext_blocks[0].payload[1]) == 20u);
+		assert(((uint16_t)synth_dm.ext_blocks[0].payload[2] << 8 | synth_dm.ext_blocks[0].payload[3]) == 3080u);
+		assert(((uint16_t)synth_dm.ext_blocks[0].payload[4] << 8 | synth_dm.ext_blocks[0].payload[5]) == 1550u);
+		assert(synth_dm.ext_blocks[1].level == 254u && synth_dm.ext_blocks[1].length == 2u);
+	}
 	assert(out.vsif_len == 31u);
 	/* PB4: [7:5]=src_dm_version(3), bit1=DV_signal(1), bit0=low_latency(0) -> 0x62 */
 	assert((out.vsif_buf[7] & 0x03u) == 0x02u);
