@@ -6,59 +6,66 @@
 
 ## 4.1 G12A/G12B VCBUS Address Space and VPU Pipeline Topology `[VERIFIED-HW]` / `[OBSERVED-KO]`
 
-On Amlogic G12A/G12B (`S905X2`, `S922X`, `S922X-J`, `A311D`), all VPU and Dolby Vision IP registers reside on **VCBUS** (`io_base = 0xff900000`), indexed by 32-bit word number (`phys_addr = 0xff900000 + (vcbus_reg << 2)`):
+On Amlogic G12A/G12B (`S905X2`, `S922X`, `S922X-J`, `A311D`), all VPU and Dolby Vision IP registers reside on **VCBUS** (`io_base = 0xff900000`), indexed by 32-bit word number (`phys_addr = 0xff900000 + (vcbus_reg << 2)`), while the Synopsys `dw-hdmi` controller uses **direct 8-bit byte MMIO** at `0xff600000 + byte_offset`:
 
-| Hardware Block | VCBUS Word Range | Physical MMIO Range | Role in Pipeline | Live Status |
+| Hardware Block | VCBUS / Byte Offset | Physical MMIO Range | Role in Pipeline | Live Status |
 | --- | --- | --- | --- | --- |
 | VIU Reset & DV Path Mux | `0x1a01`, `0x1a0c` | `0xff906804`, `0xff906830` | Per-core soft reset (`VIU_SW_RESET`) & active-low plane bypass (`DOLBY_PATH_CTRL`) | `[VERIFIED-HW]` |
-| **Dolby Core 1A** | `0x3300 .. 0x33ff` | `0xff90cc00 .. 0xff90cffc` | Video BL (`VD1`) + FEL EL (`VD2`) Composer (`comp_reg`) + Input DM (`dm_reg1`, `dm_lut1`) | `[OBSERVED-KO]` (under live `VD1` debug) |
+| VD1 MIF & VD1/VD2 HDR2 | `0x3216`, `0x3800..0x388c` | `0xff90c858`, `0xff90e000..e230` | `G12_VD1_IF0_GEN_REG3` (`[9:8]` RMW) & pre-Core 1A `VD1/VD2_HDR2_CTRL` bypass | `[VERIFIED-HW]` |
+| **Dolby Core 1A** | `0x3300 .. 0x33ff` | `0xff90cc00 .. 0xff90cffc` | Video BL (`VD1`) + FEL EL (`VD2`) Composer (`comp_reg`) + Input DM (`dm_reg1`, `dm_lut1`) | `[VERIFIED-HW]` (`0x3301=0x70`, `BIT(14)` sharpness); FEL pending |
 | **Dolby Core 2A** | `0x3400 .. 0x343f` | `0xff90d000 .. 0xff90d0fc` | Graphics (`OSD1`) Input DM (`dm_reg2`, `dm_lut2`) -> 12-bit 4%-CT IPT | `[VERIFIED-HW]` |
 | OSD1 Matrix & VPP Blend | `0x3d60..0x3d6d`, `0x3968` | `0xff90f580..f5b4`, `0xff90e5a0` | Pre-Core 2A OSD1 RGB->YUV bypass (`0x3d6d`) & G12B IPT postblend dummy (`0x3968`) | `[VERIFIED-HW]` |
-| **Dolby Core 3** | `0x3600 .. 0x36f8` | `0xff90d800 .. 0xff90dbe0` | Output DM (`dm_reg3`), TV-LED RGB8 metadata tunneling (`md_reg3`), LLDV `DIAG_CTRL` tap | `[VERIFIED-HW]` (TV-LED); `[OBSERVED-KO]` (LLDV/HDR10) |
-| VPP Post-Matrix & DV Ctrl | `0x1d40..0x1d6a`, `0x1d93` | `0xff907500..75a8`, `0xff90764c` | VADJ/GainOff bypass, Core 3 enable (`VPP_DOLBY_CTRL`), LLDV YUV422 GBR->YUV post-matrix | `[VERIFIED-HW]` (`0x08`); `[OBSERVED-KO]` (`0xca`) |
+| **Dolby Core 3** | `0x3600 .. 0x36f8` | `0xff90d800 .. 0xff90dbe0` | Output DM (`dm_reg3`), TV-LED RGB8 metadata tunneling (`md_reg3`), LLDV `DIAG_CTRL` tap | `[VERIFIED-HW]` (reg retention); sink de-tunneling & LLDV pending |
+| VPP Post-Matrix & DV Ctrl | `0x1d40..0x1d6a`, `0x1d93` | `0xff907500..75a8`, `0xff90764c` | VADJ/GainOff bypass, Core 3 enable + `BIT(14)` (`VPP_DOLBY_CTRL`), LLDV GBR->YUV post-matrix | `[VERIFIED-HW]` (`BIT(14)` / `0x4000`); `[OBSERVED-KO]` (`0x40ca`) |
 | VPU HDMI Formatter | `0x271b`, `0x2743`, `0x27fc` | `0xff909c6c`, `9d0c`, `9ff0` | Channel order, 12->10 rounding bypass, 10->8 dither bypass -> `dw-hdmi` | `[VERIFIED-HW]` |
+| `dw-hdmi` Direct Byte MMIO | byte `0x0200 .. 0x4100` | `0xff600200 .. 0xff604100` | Direct `readb`/`writeb` VSD/AVI/DRM packet RAM, `FC_DATAUTO0..2`, CSC bypass | `[VERIFIED-HW]` (MMIO); `[OBSERVED-KO]` (`DATAUTO2=0x10`) |
 
 ---
 
 ## 4.2 Global VIU, VPP, and Path-Routing Registers `[VERIFIED-HW]` / `[OBSERVED-KO]`
 
-### Complete Mode-by-Mode VPU Register Table `[OBSERVED-KO]` / `[INFERRED]`
+### Complete Mode-by-Mode VPU Register Table `[VERIFIED-HW]` / `[OBSERVED-KO]`
 
-| Register | VCBUS | Phys Addr | TV-LED (`mode=5`)<br/>`[OBSERVED-KO]`† | LLDV YUV422<br/>`[OBSERVED-KO]` | LLDV RGB444<br/>`[OBSERVED-KO]` | HDR10 (`mode=2`)<br/>`[OBSERVED-KO]` | SDR8 (`mode=4`)<br/>`[OBSERVED-KO]` | DV Off (SDR Teardown)<br/>`[INFERRED]`‡ |
+| Register | VCBUS | Phys Addr | TV-LED (`mode=5`)<br/>`[OBSERVED-KO]`† | LLDV YUV422<br/>`[OBSERVED-KO]` | LLDV RGB444<br/>`[OBSERVED-KO]` | HDR10 (`mode=2`)<br/>`[OBSERVED-KO]` | SDR8 (`mode=4`)<br/>`[OBSERVED-KO]` | DV Off (SDR Teardown)<br/>`[VERIFIED-HW]`‡ |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `VIU_SW_RESET` | `0x1a01` | `0xff906804` | RMW pulse `BIT(1)` (C1A), `BIT(2)` (C2A) on 1st enable | same | same | same | same | `0` |
 | `DOLBY_PATH_CTRL` `[3:0]` | `0x1a0c` | `0xff906830` | `0x8 \| ((!vd1 \|\| !el)<<1) \| (!osd1<<2) \| !vd1` (`0xb` OSD, `0xa` VD1+OSD, `0x8` FEL+OSD) | same | same | same | same | `0xf` (all bypass) |
-| `VPP_WRAP_OSD1_MATRIX_EN_CTRL` | `0x3d6d` | `0xff90f5b4` | **`0x00000000`** | **`0x00000000`** | **`0x00000000`** | **`0x00000000`** | **`0x00000000`** | **`0x00000001`** (unconditional!) |
-| `VPP_POST_BLEND_BLEND_DUMMY_DATA` | `0x3968` | `0xff90e5a0` | **`0x00008080`** | **`0x00008080`** | **`0x00008080`** | **`0x00008080`** | **`0x00008080`** | **`0x00108080`** (fallback) |
-| `VPP_DUMMY_DATA1` | `0x1d69` | `0xff9075a4` | `0x00080200` | `0x00080200` | `0x00080200` | `0x00080200` | `0x00080200` | `0x00108080` (fallback) |
+| `VPP_WRAP_OSD1_MATRIX_EN_CTRL` | `0x3d6d` | `0xff90f5b4` | **`0x00000000`** | **`0x00000000`** | **`0x00000000`** | **`0x00000000`** | **`0x00000000`** | **`saved \| BIT(0)`** (`0x1`, unconditional!) |
+| `VPP_POST_BLEND_BLEND_DUMMY_DATA` | `0x3968` | `0xff90e5a0` | **`0x00008080`** (3×8b) | **`0x00008080`** | **`0x00008080`** | **`0x00008080`** | **`0x00008080`** | **`0x00108080`** (3×8b SDR YUV black) |
+| `VPP_DUMMY_DATA1` | `0x1d69` | `0xff9075a4` | `0x00080200` (3×10b) | `0x00080200` | `0x00080200` | `0x00080200` | `0x00080200` | **`0x04080200`** (3×10b SDR YUV black!) |
 | `VPP_VADJ_CTRL` | `0x1d40` | `0xff907500` | `0x00000000` | `0x00000000` | `0x00000000` | `0x00000000` | `0x00000000` | **`0x00000002`** (`BIT(1)`) |
+| `VPP_VADJ1_MISC` (`[INFERRED]`) | `0x3280` | `0xff90ca00` | `0x00000000` | `0x00000000` | `0x00000000` | `0x00000000` | `0x00000000` | save/restore |
+| `VD1/VD2_HDR2_CTRL` + `MTXI/O` | `0x3800`, `0x3850` | `0xff90e000`, `e140` | clear `BIT(16)\|BIT(13)` & `+0x3b/+0x3c` when plane active | same | same | same | same | save/restore (`0x0000d05f` idle) |
 | `VPP_GAINOFF_CTRL0` | `0x1d6a` | `0xff9075a8` | `0x00000000` | `0x00000000` | `0x00000000` | `0x00000000` | `0x00000000` | save/restore (`0`) |
-| `VPP_DOLBY_CTRL` | `0x1d93` | `0xff90764c` | **`0x00000008`** | **`0x000000ca`** | **`0x00000008`** | **`0x00000008`** | **`0x00000008`** | **`0x00000000`** |
+| `VPP_DOLBY_CTRL` | `0x1d93` | `0xff90764c` | **`(old & ~0xce) \| BIT(14) \| 0x08`** (`0x4008`) | **`... \| BIT(14) \| 0xca`** (`0x40ca`) | **`0x00004008`** | **`0x00004008`** | **`0x00004008`** | **`(saved & ~0xff) \| BIT(14)`** (`0x4000`) |
 | `VPP_MATRIX_CTRL` | `0x1d5f` | `0xff90757c` | **`0x00000000`** | **`0x00000001`** | **`0x00000000`** | **`0x00000000`** | **`0x00000000`** | **`0x00000000`** |
 | `VPP_MATRIX_CLIP` | **`0x1d58`** | **`0xff907560`** | unchanged | `(old & ~0xf8) \| 0x40` | unchanged | unchanged | unchanged | save/restore |
+| `G12_VD1_IF0_GEN_REG3` | `0x3216` | `0xff90c858` | RMW `GENMASK(9,8) = 0` on linear 8b (`0x00000035`) | same | same | same | same | `0x00000035` (`[7:0]` preserved) |
 
-*†Programmed values `[OBSERVED-KO]`; end-to-end Core 2A -> Core 3 TV-LED visual output is `[VERIFIED-HW]` (`IMG_0691.HEIC`).*
-*‡Planned SDR teardown restore values `[INFERRED]`, pending `meson-drm.ko` rebuild and live verification. In the initial live teardown test (`IMG_0689.HEIC`, `[VERIFIED-HW]`), naive save/restore left the SDR console bright green with observed post-exit `/dev/mem` readback `0x3d6d=0x0`, `0x3968=0x8080`, `0x1d69=0x80200`, `0x1d40=0x0`, `0x1d6a=0x0`, `0x1d5f=0x0`, `0x1d58=0x0` (while `0x1d93=0x0`, `0x1a0c=0xf`).*
+*†Core 3 registers (`0x3601 = 5`, `0x36f7 = 0x10000000`, `0x36f8 = 0`, `dm_reg3[0..25]`, `md_reg3`) and `0x1d93` `BIT(14)` preservation are `[VERIFIED-HW]` on AM6B+; live LG OLED TV-LED RGB8 de-tunneling awaits re-test with every-frame VSIF (`FC_DATAUTO2=0x10`) and leading-`L1` `md_reg3`.*
+*‡Live-verified on AM6B+ + LG OLED (`IMG_0692.HEIC`, `[VERIFIED-HW]`): exiting TV-LED returned cleanly to a pitch-black SDR console with crisp text, zero `dmesg` errors, and post-exit `/dev/mem` readback `0x1d93=0x4000`, `0x3301=0x70`, `0x3968=0x00108080`, `0x1d69=0x04080200`, `0x3216=0x00000035` (note: `0x3d6d` always reads back `0` on G12B).*
 
 ### Critical Silicon Quirks Uncovered During G12B Hardware Bring-Up `[VERIFIED-HW]` / `[INFERRED]`
 
-1. **`VPP_WRAP_OSD1_MATRIX_EN_CTRL` (`0x3d6d` / `0xff90f5b4`) Reads-As-Zero on G12B (`[VERIFIED-HW]` Readback; `[INFERRED]` Cause & Planned Fix):**
-   - Mainline `meson_viu_init()` writes `BIT(0) = 1` to `0x3d6d` so SDR `OSD1` (`XRGB8888`) converts from `RGB709 -> YUV709` limited (`+16, +128, +128`) before VPP blending.
-   - When Core 2A is active, `0x3d6d` **must** be cleared to `0` so raw sRGB feeds Core 2A (`dm_reg2.y2rgb = Identity`). Leaving `0x3d6d = 1` feeds `(16, 128, 128)` black into Core 2A, turning the entire screen background bright green/cyan.
-   - **Silicon Trap:** On G12B (`S922X-J`), live `/dev/mem` reads across the entire `VPP_WRAP_OSD1_MATRIX_*` block (`0x3d60..0x3d6d`) **always return `0x00000000`** even immediately after writing `BIT(0) = 1` (`[VERIFIED-HW]`; whether the RTL implements `0x3d60..0x3d6d` as write-only or gates readback behind a shadow/clock domain is `[INFERRED]`, as vendor `osd_hw.c` still lists `0x3d6d` in its register dump array). Saving `readl(0x3d6d)` (`0`) and restoring `0` on DV exit left `OSD1` RGB->YUV disabled in SDR mode (`IMG_0689.HEIC` green SDR console, `[VERIFIED-HW]`). The planned teardown fix (`[INFERRED]`, pending rebuild and live test) unconditionally writes `BIT(0) = 1` to `0x3d6d`.
-2. **G12B Postblend Neutral Background (`VPP_POST_BLEND_BLEND_DUMMY_DATA` `0x3968` / `0xff90e5a0`, `[VERIFIED-HW]` Active / `[INFERRED]` Teardown Fallback):**
-   - On G12A/G12B (`!legacy_vpp`), the active VPP postblend background register is `0x3968` (`VPP_DUMMY_DATA1` `0x1d69` is legacy GX/GXL VPP).
-   - During DV/IPT operation, `0x3968` **must** be `0x00008080` (`I = 0x00, P = 0x80, T = 0x80` neutral IPT black; `0x00000000` corresponds to `P = -0.5, T = -0.5` saturated green).
-   - Because mainline `meson_vpp_init()` leaves `0x3968` and `0x1d69` uninitialized at boot, live post-exit `/dev/mem` readback (`[VERIFIED-HW]`) observed stale `0x3968 = 0x8080`, `0x1d69 = 0x80200`, and `0x1d40 = 0x0`. The planned teardown fix (`[INFERRED]`, pending rebuild and live test) falls back to `0x00108080` (`Y = 0x10, Cb = 0x80, Cr = 0x80` SDR YUV black) whenever saved values are `0` or DV-active (`0x8080`/`0x80200`), and restores `VPP_VADJ_CTRL` (`0x1d40`) `BIT(1)` (`VPP_MINUS_BLACK_LVL_VADJ1_ENABLE`).
-3. **`DOLBY_PATH_CTRL` (`0x1a0c` / `0xff906830`) Active-Low Bypass Bits (`[VERIFIED-HW]`):**
+1. **`VPP_DOLBY_CTRL` (`0x1d93` / `0xff90764c`) `BIT(14)` Truncation Mode (`[VERIFIED-HW]`):**
+   - Live G12B boot/idle readback of `0x1d93` is **`0x00004000`** (`BIT(14) = 1`). Per Amlogic `bitdepth.c:102, 187-200`, `BIT(14)` selects Core 1 VPP 12->10-bit `dither_mode`: `1` = cut low 2 bits (`U12[11:2] -> U10`), whereas **`0` = cut high 2 bits (`U12[11:10]`, keeping `[9:0]`)**!
+   - Overwriting `0x1d93` with `0x00000008` (clearing `BIT(14)`) caused the blurred `VD1` video and `4x` MSB chroma/grayscale wrap observed in `IMG_0691.HEIC`; preserving `BIT(14) = 1` via RMW (`(old & ~0xceu) | BIT(14) | 0x08` -> `0x4008`, or `| 0xca` -> `0x40ca` for LLDV YUV422) immediately restored razor-sharp SMPTE bars and neutral chroma across the grayscale ramp (`[VERIFIED-HW]` in `IMG_0692.HEIC`).
+   - `BIT(3)` (`0x08`) enables Core 3 on the VPP output path; `BIT(1) | (3 << 6)` (`0xc2`, combined `0x40ca`) routes Core 3's diagnostic `(G, B, R)` bus through VPP's post-matrix and **must be set strictly for `LLDV YUV422` (`core3_diag_ctrl == 0x20`)**—never for `LLDV RGB444` (`0x03`), `TV-LED`, `HDR10`, or `SDR`.
+2. **`VPP_WRAP_OSD1_MATRIX_EN_CTRL` (`0x3d6d` / `0xff90f5b4`) Reads-As-Zero on G12B (`[VERIFIED-HW]` Readback & Teardown Fix; `[INFERRED]` RTL Cause):**
+   - Mainline `meson_viu_init()` writes `BIT(0) = 1` to `0x3d6d` so SDR `OSD1` (`XRGB8888`) converts from `RGB709 -> YUV709` limited (`+16, +128, +128`) before VPP blending; when Core 2A is active, `0x3d6d` **must** be cleared to `0` so raw sRGB feeds Core 2A (`dm_reg2.y2rgb = Identity`).
+   - **Silicon Trap:** On G12B (`S922X-J`), live `/dev/mem` reads across the entire `VPP_WRAP_OSD1_MATRIX_*` block (`0x3d60..0x3d6d`) **always return `0x00000000`** even immediately after writing `BIT(0) = 1` (`[VERIFIED-HW]`; whether the RTL implements `0x3d60..0x3d6d` as write-only or gates readback behind a shadow/clock domain is `[INFERRED]`, as vendor `osd_hw.c` still lists `0x3d6d` in its register dump array). Saving `readl(0x3d6d)` (`0`) and restoring `0` left `OSD1` RGB->YUV disabled in SDR mode (`IMG_0689.HEIC` green console); unconditionally writing `saved_osd1_mtx_en | BIT(0)` on teardown restored a clean SDR console (`[VERIFIED-HW]` in `IMG_0692.HEIC`).
+3. **3×8-Bit `0x3968` vs 3×10-Bit `0x1d69` Postblend Dummy Black Registers (`[VERIFIED-HW]`):**
+   - On G12A/G12B (`!legacy_vpp`), `VPP_POST_BLEND_BLEND_DUMMY_DATA` (`0x3968` / `0xff90e5a0`) is **3×8-bit** `[23:16]=Y/I, [15:8]=Cb/P, [7:0]=Cr/T`: DV IPT neutral black is **`0x00008080`**, and SDR limited-range YUV black is **`0x00108080`**.
+   - By contrast, `VPP_DUMMY_DATA1` (`0x1d69` / `0xff9075a4`) is **3×10-bit** `[29:20]=Y/I, [19:10]=Cb/P, [9:0]=Cr/T`: DV IPT neutral black is **`0x00080200`** (`0, 512, 512`), and SDR limited-range YUV black is **`0x04080200`** (`64, 512, 512` = `16<<2, 128<<2, 128<<2`, **never** 8-bit `0x00108080`!). Because mainline `meson_vpp_init()` leaves both uninitialized at boot, DV teardown **must** fall back to `0x3968 = 0x00108080` and `0x1d69 = 0x04080200` (`[VERIFIED-HW]` post-exit readback) alongside `VPP_VADJ_CTRL` (`0x1d40`) `BIT(1)`.
+4. **`G12_VD1_IF0_GEN_REG3` (`0x3216` / `0xff90c858`) Bitfield Preservation & Pre-Core 1A Blocks (`[VERIFIED-HW]`):**
+   - Live G12B readback of `0x3216` is **`0x00000035`** (`[VERIFIED-HW]`). Linear 8-bit `VD1` commits (`!vd1_afbc`) **must** RMW `GENMASK(9, 8)` (`vd_if_bits_mode`) to `0` instead of writing `0` to the entire register, preserving lower MIF control bits `0x35`.
+   - Live G12B idle readback also confirmed `VD1_HDR2_CTRL` (`0x3800` / `0xff90e000`) = `0x0000d05f` (`BIT(16)|BIT(13)` and `+0x3b/+0x3c` matrix enables must be cleared while `VD1`/`VD2` route into Core 1A), `VPP_CLIP_MISC0` (`0x1dd9`) = `0x3fffffff` & `VPP_CLIP_MISC1` (`0x1dda`) = `0x00000000` (10-bit full-range no-clip), and `VPP_POST_MATRIX_EN_CTRL` (`0x32bd`) = `VPP_POST2_MATRIX_EN_CTRL` (`0x39ad`) = `0` (`[VERIFIED-HW]`).
+5. **`DOLBY_PATH_CTRL` (`0x1a0c` / `0xff906830`) Active-Low Bypass Bits (`[VERIFIED-HW]`):**
    - Bits `[3:0]` control path bypass (`1 = bypass core`, `0 = route plane through core`):
      - `BIT(0)`: `VD1` Base Layer -> Core 1A (`MUST be 1` whenever `!vd1_enabled` so an unclocked/idle Core 1A does not stall VPP!).
      - `BIT(1)`: `VD2` Enhancement Layer -> Core 1A composer (`0` only when FEL `el_active == true`; `1` otherwise).
      - `BIT(2)`: `OSD1` Graphics -> Core 2A (`0` when `osd1_enabled == true`; `1` otherwise).
      - `BIT(3)`: Unused Core 1B (`always 1` on G12A/G12B).
-4. **`VPP_DOLBY_CTRL` (`0x1d93` / `0xff90764c`, `[VERIFIED-HW]` / `[OBSERVED-KO]`):**
-   - `BIT(3)` (`0x08`) enables Core 3 on the VPP output path.
-   - `BIT(1) | (3 << 6)` (`0xc2`, combined `0xca`) routes Core 3's diagnostic `(G, B, R)` bus through VPP's post-matrix and **must be set strictly for `LLDV YUV422` (`core3_diag_ctrl == 0x20`)**—never for `LLDV RGB444` (`0x03`), `TV-LED`, `HDR10`, or `SDR`!
 
 ---
 
@@ -90,13 +97,13 @@ for (unsigned int i = 0; i < 1280; i += 4) {
 
 ### Ordered Hardware Programming & Latch Sequences
 
-1. **Core 1A Commit (`0x3300`, `[OBSERVED-KO]`, currently under live `VD1` debug in `IMG_0691.HEIC`):**
+1. **Core 1A Commit (`0x3300`, `[VERIFIED-HW]` `0x3301=0x70` + `BIT(14)` BL sharpness; `[OBSERVED-KO]` FEL `VD2`):**
    - On first activation, RMW-pulse `VIU_SW_RESET` (`0x1a01`) `BIT(1)` (`1 -> 0`).
    - Write `0x33f2` (`CLKGATE_CTRL`) = `0`, `0x33f4..0x33f8` (`SWAP_CTRL1..5`), `0x33f9` (`DMA_CTRL`) = `0`, `0x3304` = `4`, `0x3302` = `1`.
-   - Compute `bypass_flag`:
+   - Compute `bypass_flag` (`0x70` `G_PRIORITY` mode):
      - `BIT(0)`: `!has_comp` (bypass composer for non-DV HDR10/SDR/HLG inputs)
      - `BIT(1)`: `core1_bypass_imap` (`false` in `mode=5` OMap; `true` only in legacy `mode=1`)
-     - `BIT(2)`: `core1_bypass_imap || (core3_op_mode == 5)` (skip CVM tone-mapping LUT in TV-LED)
+     - `BIT(2)`: `core1_bypass_imap` (`FLAG_BYPASS_CVM`; in `G_PRIORITY` `0x70`, setting `BIT(2)` bypasses IMap CSC/OETF as well as tone mapping, so TV-LED `mode=5` keeps `BIT(2) = 0` -> `0x3301 = 0x70` `[VERIFIED-HW]` and uses the identity bypass LUT in `dm_lut1`)
      - `BIT(3)`: `el_active && el_halfsize` (`el_41_mode` 1:2 spatial upsampler for 1080p EL on 4K BL)
    - Write `0x3301` (`REG_START + 1`) = `0x70 | bypass_flag` **twice** (hardware timing delay).
    - Write `0x3306..0x3320` <- `dm_reg1[0..26]` (`27` words) and `0x3332..0x33de` <- `comp_reg[0..172]` (`173` words).
@@ -140,12 +147,13 @@ When `CORE3_DIAG_CTRL == 0x20` (`LLDV YUV422`), Core 3 bypasses its internal `rg
 
 ## 4.5 VPU HDMI Formatter, VD2 FEL Plane Routing, and DRM Lifecycle `[VERIFIED-HW]` / `[OBSERVED-KO]`
 
-### Zero-Dither VPU HDMI Formatter (`meson_encoder_hdmi.c`) `[VERIFIED-HW]`
+### Zero-Dither VPU HDMI Formatter & G12A/G12B `dw-hdmi` Direct Byte MMIO (`0xff600000`) `[VERIFIED-HW]` / `[OBSERVED-KO]`
 
 For deep-color (>8b) **and** 8-bit TV-LED RGB tunneling (`MEDIA_BUS_FMT_RGB888_1X24`):
 - `VPU_HDMI_SETTING` (`0x271b` / `0xff909c6c`): channel mux `[7:5] = 4` (`CbYCr` / direct RGB 1:1 pin mapping to `dw-hdmi`), rate `[3:2] = 0`.
 - `VPU_HDMI_FMT_CTRL` (`0x2743` / `0xff909d0c`): `fmt | (2 << 2)` (`0x08` for 4:4:4 RGB8/RGB10, `0x09` for 4:2:2 `UYVY12_1X24`), disabling 12->10 rounding.
 - `VPU_HDMI_DITH_CNTL` (`0x27fc` / `0xff909ff0`): clear `BIT(4)` (10->8 dithering OFF) and copy sync polarity `hs_flag = (VPU_HDMI_SETTING >> 2) & 0x3` into bits `[3:2]`.
+- `dw-hdmi` (`0xff600000 + byte_offset` direct `readb`/`writeb` on G12A/G12B `[VERIFIED-HW]`): bypass `HDMI_MC_FLOWCTRL` (`0xff604004`) / `HDMI_CSC_CFG` (`0xff604100`) on RGB8 TV-LED tunneling, schedule every-frame VSD transmission via `FC_DATAUTO1 = 0` (`0xff6010b4`), `FC_DATAUTO2 = 0x10` (`0xff6010b5`), `FC_PACKET_TX_EN |= 0x10` (`0xff6010e3`), `FC_DATAUTO0 |= 0x08` (`0xff6010b3`) (`[OBSERVED-KO]` `hdmi_tx_hw.c:2548-2552`), and update `FC_VSDSIZE`/`FC_VSDIEEEID0..2`/`FC_VSDPAYLOAD0..23` (`0xff601028..0xff601049`) in place on cached VSIF changes (see Part 3 §3.2).
 
 ### VD2 Profile 7 FEL Enhancement-Layer Plane (`0061`) `[OBSERVED-KO]`
 
@@ -165,21 +173,22 @@ For deep-color (>8b) **and** 8-bit TV-LED RGB tunneling (`MEDIA_BUS_FMT_RGB888_1
 
 ## 4.6 Concrete G12B Programmed Register Vectors (`3840x2160`) `[OBSERVED-KO]`
 
-### Snapshot 4A: 4K (`3840x2160`) TV-LED `mode=5` Expected Programmed Registers (OSD1 + Core 2A + Core 3) `[OBSERVED-KO]`
+### Snapshot 4A: 4K (`3840x2160`) TV-LED `mode=5` Register Vector (OSD1 + Core 2A + Core 3) `[VERIFIED-HW]` / `[OBSERVED-KO]`
 
-Expected register values programmed by `meson_dovi_hw.c` (`[OBSERVED-KO]`; no live `/dev/mem` register dump was captured *during* active TV-LED—live `/dev/mem` readback was only captured post-exit). The resulting end-to-end visual output on Ugoos AM6B+ + LG OLED is `[VERIFIED-HW]` (`IMG_0691.HEIC`: active LG Dolby Vision badge, pitch-black background, crisp white console text, and accurate ARGB8888 OSD swatches):
+Programmed by `meson_dovi_hw.c` (`[OBSERVED-KO]` for VPP/Core 2A writes; Core 3 `0x3601 = 5`, `0x36f7 = 0x10000000`, `0x36f8 = 0`, `dm_reg3[0..25]` at `0xff90d818..0xff90d87c`, and `md_reg3` at `0xff90d890..` are **`[VERIFIED-HW]`** via live `/dev/mem` readback on Ugoos AM6B+):
 
 ```text
 # VPP / VIU / Path Mux (OSD1 active, VD1 idle/bypassed -> DOLBY_PATH_CTRL = 0x0b)
 # Note: 0x3d6d always reads back 0x00000000 on G12B, so 0x00000000 is the
 # software-programmed write, never readback evidence.
 0xff90f5b4 (0x3d6d VPP_WRAP_OSD1_MATRIX_EN_CTRL)    = 0x00000000  (write; readback is always 0)
-0xff90e5a0 (0x3968 VPP_POST_BLEND_BLEND_DUMMY_DATA) = 0x00008080
+0xff90e5a0 (0x3968 VPP_POST_BLEND_BLEND_DUMMY_DATA) = 0x00008080  (3x8b IPT black; 0x00108080 on SDR exit)
+0xff9075a4 (0x1d69 VPP_DUMMY_DATA1)                 = 0x00080200  (3x10b IPT black; 0x04080200 on SDR exit)
 0xff907500 (0x1d40 VPP_VADJ_CTRL)                   = 0x00000000
 0xff9075a8 (0x1d6a VPP_GAINOFF_CTRL0)               = 0x00000000
 0xff90757c (0x1d5f VPP_MATRIX_CTRL)                 = 0x00000000
-0xff90764c (0x1d93 VPP_DOLBY_CTRL)                  = 0x00000008
-0xff906830 (0x1a0c DOLBY_PATH_CTRL)                 = 0x0000000b
+0xff90764c (0x1d93 VPP_DOLBY_CTRL)                  = 0x00004008  (RMW preserving BIT(14)=1!)
+0xff906830 (0x1a0c DOLBY_PATH_CTRL)                 = 0x0000000b  (0x0a when VD1+OSD1 active)
 
 # Core 2A (3840x2160 OSD1)
 0xff90d0d0 (0x3434 CORE2A_SWAP_CTRL1) = 0x0f4008f0
@@ -189,15 +198,15 @@ Expected register values programmed by `meson_dovi_hw.c` (`[OBSERVED-KO]`; no li
 0xff90d0e0 (0x3438 CORE2A_SWAP_CTRL5) = 0xa8000000
 0xff90d0cc (0x3433 CORE2A_SWAP_CTRL0) = 0x00000001
 
-# Core 3 (3840x2160 TV-LED mode=5 IPT OMap + Tunneling)
+# Core 3 (3840x2160 TV-LED mode=5 IPT OMap + Tunneling; 0x3601/0x36f7/0x36f8/dm_reg3/md_reg3 [VERIFIED-HW])
 0xff90dbc8 (0x36f2 CORE3_SWAP_CTRL1)  = 0x0fc008d0
 0xff90dbcc (0x36f3 CORE3_SWAP_CTRL2)  = 0x0f000870
 0xff90dbd0 (0x36f4 CORE3_SWAP_CTRL3)  = 0x00800010
 0xff90dbd4 (0x36f5 CORE3_SWAP_CTRL4)  = 0x00040010
 0xff90dbd8 (0x36f6 CORE3_SWAP_CTRL5)  = 0x00000000
-0xff90dbdc (0x36f7 CORE3_SWAP_CTRL6)  = 0x10000000
-0xff90dbe0 (0x36f8 CORE3_DIAG_CTRL)   = 0x00000000
-0xff90d804 (0x3601 CORE3_REG_START+1) = 0x00000005
+0xff90dbdc (0x36f7 CORE3_SWAP_CTRL6)  = 0x10000000  ([VERIFIED-HW] readback)
+0xff90dbe0 (0x36f8 CORE3_DIAG_CTRL)   = 0x00000000  ([VERIFIED-HW] readback)
+0xff90d804 (0x3601 CORE3_REG_START+1) = 0x00000005  ([VERIFIED-HW] readback)
 0xff90d80c (0x3603 CORE3_REG_START+3) = 0x00000001  (strobe latch)
 0xff90dbc4 (0x36f1 CORE3_SWAP_CTRL0)  = 0x00000001
 ```
@@ -217,7 +226,7 @@ Derived from `k_bt2020_rgb_to_ycc_q15` (`0x4a421cc5 .. 0x000ffb7e`, `off0 = 0x01
 0xff907594 (0x1d65 VPP_MATRIX_OFFSET0_1)    = 0x0fd80000  (off0=0x0fd8=-40, off1=0)
 0xff907598..a0 (0x1d66..68 OFFSET2/PRE_OFF) = 0x00000000
 0xff90757c (0x1d5f VPP_MATRIX_CTRL)         = 0x00000001
-0xff90764c (0x1d93 VPP_DOLBY_CTRL)          = 0x000000ca
+0xff90764c (0x1d93 VPP_DOLBY_CTRL)          = 0x000040ca  (RMW preserving BIT(14)=1)
 
 # Core 3 LLDV YUV422 Diagnostic Tap
 0xff90dbdc (0x36f7 CORE3_SWAP_CTRL6)        = 0x00000000

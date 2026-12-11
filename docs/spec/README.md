@@ -16,10 +16,10 @@ This 4-part specification documents the undocumented hardware, fixed-point color
    - Canonical fixed-point `3x3` matrices (Q15 `d2c`, Q14 crosstalk/OSD, Q12 `LMS->IPT` & `LMS->RGB`, Q15 `RGB->YCbCr`), `dm_reg1[27]`, `dm_reg2[24]`, ST 2084 PQ12<->Q18, `CreateToneCurve` bypass LUT, `BT.1886`/`HLG` `g_2_l` LUTs, trim-aware Hermite tone mapping, and all 6 modes of `dm_reg3[26]`.
 3. **[03-hdmi-interface-tvled-and-lldv.md](03-hdmi-interface-tvled-and-lldv.md) — HDMI Interface: VSVDB, VSIF/VSEM, TV-LED Tunneling, LLDV, and HDR10**
    - EDID VSVDB v0 (`22 B`), v1 (`12 B` / `15 B`), and v2 (`12 B`) capability, PQ luminance, and Q26 primary decoding.
-   - 31-byte Dolby OUI (`0x00D046`) vs 28-byte legacy HDMI 1.4b (`0x000C03`) VSIF construction and AVI/DRM InfoFrame coordination.
-   - TV-LED `mode=5` RGB8 pixel-LSB tunneling, `GenerateOutputMd` (`dovi_build_output_dm`) 12-bit full-range IPT + `L254` synthesis, `md_reg3` LE32 framing, LLDV YUV422/RGB444, HDMI 2.1 31-byte VSEM EMP framing, and CTA-861.3 HDR10 InfoFrame generation.
+   - 31-byte Dolby OUI (`0x00D046`) vs 28-byte legacy HDMI 1.4b (`0x000C03`) VSIF construction, G12A/G12B direct byte `dw-hdmi` MMIO (`0xff600000`), every-frame `FC_DATAUTO1=0, FC_DATAUTO2=0x10` in-place VSIF scheduling, and AVI/DRM InfoFrame coordination.
+   - TV-LED `mode=5` RGB8 pixel-LSB tunneling, `GenerateOutputMd` (`dovi_build_output_dm`) 12-bit full-range IPT + leading-`L1` + trailing-`L254` synthesis (`<= 509 B`), `md_reg3` LE32 framing, LLDV YUV422/RGB444, HDMI 2.1 31-byte VSEM EMP framing, and CTA-861.3 HDR10 InfoFrame generation.
 4. **[04-amlogic-g12-vpu-and-ip-cores.md](04-amlogic-g12-vpu-and-ip-cores.md) — Amlogic G12A/G12B VPU & Dolby IP Core 1A / 2A / 3 Programming Guide**
-   - VCBUS/physical register map (`0xff900000`), `VIU_SW_RESET`, `DOLBY_PATH_CTRL`, `VPP_DOLBY_CTRL`, G12B read-as-zero `VPP_WRAP_OSD1_MATRIX_EN_CTRL` (`0x3d6d`) quirk, and `VPP_POST_BLEND_BLEND_DUMMY_DATA` (`0x3968 = 0x00008080`).
+   - VCBUS/physical register map (`0xff900000`), `VIU_SW_RESET`, `DOLBY_PATH_CTRL`, `VPP_DOLBY_CTRL` (`0x1d93` `BIT(14)` 12->10 truncation quirk), `G12_VD1_IF0_GEN_REG3` (`0x3216` `[9:8]` RMW), G12B read-as-zero `VPP_WRAP_OSD1_MATRIX_EN_CTRL` (`0x3d6d`), and 3×8-bit `0x3968` (`0x00008080` / `0x00108080`) vs 3×10-bit `0x1d69` (`0x00080200` / `0x04080200`) postblend dummy black registers.
    - Core 1A/2A/3 `SWAP_CTRL0..6`, shadow latches (`REG_START + 3 = 1`), 4-word reverse-endian LUT DMA streaming, LLDV YUV422 VPP GBR->YUV post-matrix (`VPP_MATRIX_CLIP 0x1d58`), zero-dither VPU HDMI formatter, and `VD2` FEL plane routing.
 
 ---
@@ -27,23 +27,23 @@ This 4-part specification documents the undocumented hardware, fixed-point color
 ## 2. Provenance Taxonomy and Live Silicon Verification Matrix
 
 Every section and table in Parts 1–4 carries an explicit provenance tag:
-- **`[VERIFIED-HW]`:** Directly verified on live Ugoos AM6B+ (`S922X-J` / `G12B`) hardware driving an LG OLED TV (`root@10.11.0.22`, live EDID/register readback and `IMG_0691.HEIC` optical capture).
+- **`[VERIFIED-HW]`:** Directly verified on live Ugoos AM6B+ (`S922X-J` / `G12B`) hardware driving an LG OLED TV (`root@10.11.0.22`, live EDID/`/dev/mem` register readbacks and `IMG_0691.HEIC` / `IMG_0692.HEIC` optical captures).
 - **`[OBSERVED-KO]`:** Directly observed in ARM64 disassembly of `5.15_2.6_dovi_patched_fix_fel.ko` and/or Amlogic GPL kernel sources, and verified bit-exact across C11 (`include/`, `src/`), `#![no_std]` Rust (`rust/dovi-core/`), and `drm/meson` (`patches/linux/0055..0061`) unit/differential tests.
-- **`[INFERRED]`:** Clean-room mathematical reconstruction (e.g., ST 2084 / BT.1886 / HLG anchor tables and cubic Hermite PQ roll-off replacing proprietary `CreateToneCurve`) or RTL bit-width hypothesis pending readback check.
+- **`[INFERRED]`:** Clean-room mathematical reconstruction (e.g., ST 2084 / BT.1886 / HLG anchor tables, cubic Hermite PQ roll-off replacing proprietary `CreateToneCurve`, and fallback `avg_pq = (min_pq + max_pq)/2` when synthesizing output DM `L1`) or RTL bit-width/clocking hypothesis.
 
 ### Current Subsystem Verification Status (`Ugoos AM6B+` + `LG OLED`)
 
 | Subsystem / Path | Provenance | Verification Evidence & Current Status |
 | --- | --- | --- |
-| Sink EDID VSVDB v2 & 31-byte Dolby VSIF (`OUI 0x00D046`) | **`[VERIFIED-HW]`** | Parsed live LG OLED VSVDB (`eb0146d000480a7e86607694`); triggered LG OLED Dolby Vision mode without flicker (`IMG_0691.HEIC`). |
-| Core 2A OSD1 -> Core 3 TV-LED `mode=5` IPT OMap (`dm_reg2`, `dm_reg3`, `GenerateOutputMd`, `md_reg3`) & RGB8 Tunnel | **`[VERIFIED-HW]`** (visual) / **`[OBSERVED-KO]`** (regs) | Programmed register/matrix values `[OBSERVED-KO]`; end-to-end visual output `[VERIFIED-HW]` on AM6B+ / LG OLED (`IMG_0691.HEIC`: pitch-black `0x3968=0x8080` background, crisp white text, pure white border + accurate RGB OSD swatches; no in-flight TV-LED register readback captured yet). |
-| G12B `VPP_WRAP_OSD1_MATRIX_*` (`0x3d60..0x3d6d`) Read-As-Zero & SDR Teardown | **`[VERIFIED-HW]`** (readback) / **`[INFERRED]`** (fix) | Live post-exit `/dev/mem` readback (`IMG_0689.HEIC` green SDR console) confirmed `0x3d60..0x3d6d` always reads `0` and boot-uninitialized `0x3968=0x8080, 0x1d69=0x80200, 0x1d40=0` persisted (`[VERIFIED-HW]`); RTL cause and planned unconditional restore (`0x3d6d=1, 0x1d40=0x2, 0x3968/0x1d69=0x00108080`) are **`[INFERRED]`** pending rebuild and live test. |
+| Sink EDID VSVDB v2, G12B `dw-hdmi` Direct Byte MMIO (`0xff600000`), & 31B Dolby VSIF | **`[VERIFIED-HW]`** / **`[OBSERVED-KO]`** | Live LG OLED VSVDB (`eb0146d000480a7e86607694`), direct byte MMIO (`0xff600000 + off`), and DRM-suppressed VSIF trigger `[VERIFIED-HW]`; every-frame `FC_DATAUTO1=0, FC_DATAUTO2=0x10` (`hdmi_tx_hw.c:2548`) in-place schedule `[OBSERVED-KO]` pending live TV re-test. |
+| Core 3 TV-LED `mode=5` IPT OMap (`dm_reg3[26]`, `GenerateOutputMd`, `md_reg3`) & RGB8 Tunnel | **`[VERIFIED-HW]`** (reg retention) / **`[OBSERVED-KO]`** | Live `/dev/mem` readback (`0xff90d804..0xff90dbe0`) verified `0x3601=5, 0x36f7=0x10000000, 0x36f8=0`, all 26 `dm_reg3` words, and all 21 words of 78B `md_reg3` bit-for-bit (`[VERIFIED-HW]`). Leading-`L1` 89B `md_reg3` (`[OBSERVED-KO]`, `avg_pq` fallback `[INFERRED]`) + every-frame VSIF pending live LG OLED de-tunneling re-test (`IMG_0692.HEIC` showed raw RGB8 container pixels). |
+| G12B `VPP_WRAP_OSD1_MATRIX_*` (`0x3d60..0x3d6d`), `0x3968`/`0x1d69` Dummy Black, & SDR Teardown | **`[VERIFIED-HW]`** | Live `/dev/mem` confirmed `0x3d60..0x3d6d` reads back `0` (`[VERIFIED-HW]`, RTL cause `[INFERRED]`); unconditional `0x3d6d \|= BIT(0)`, 3×8b `0x3968=0x00108080`, 3×10b `0x1d69=0x04080200`, and `0x1d93=0x4000` exited cleanly to a pitch-black SDR console (`IMG_0692.HEIC`, `[VERIFIED-HW]`). |
 | RPU Parser, CRC-32, Extension Blocks, `comp_reg[173]`, `detect_MEL` | **`[OBSERVED-KO]`** | Bit-exact match against `dovi.ko`, `libdovi 3.4.0`, 140B Profile 7 FEL vector, and 7 studio streams (P5/P7/P8.1, CMv2.9 & CMv4.0) across C11 & Rust. |
-| VD1 Base Layer -> Core 1A Video Path (`comp_reg` / `dm_reg1` / VD1 MIF) | **`[OBSERVED-KO]`** | **Active live debug:** `IMG_0691.HEIC` isolated an NV12 SMPTE/grayscale wrap (`Green->Blue->Green->Red->Yellow`) strictly to `VD1 -> Core 1A` while `Core 2A + Core 3` rendered cleanly. |
+| VD1 Base Layer -> Core 1A Video Path & `VPP_DOLBY_CTRL` `BIT(14)` (`0x1d93`) | **`[VERIFIED-HW]`** (`BIT(14)` / `0x3301`) / **`[OBSERVED-KO]`** | Preserving `0x1d93` `BIT(14)=1` (`0x4008`) and `0x3216` `[7:0]=0x35` fixed `IMG_0691.HEIC` `VD1` blur and `4x` MSB grayscale wrap (`IMG_0692.HEIC` razor-sharp SMPTE bars + neutral ramp, `0x3301=0x70` `[VERIFIED-HW]`); sink-detunneled video color awaits TV-LED re-test. |
 | LLDV YUV422 (`mode=2`, `DIAG_CTRL=0x20`, VPP `0x1d58` GBR->YUV) & LLDV RGB444 (`0x03`) | **`[OBSERVED-KO]`** | Bit-exact against `dovi.ko` & `amcsc.c`; **pending live AM6B+ -> LG OLED display test** (including `0x3616` `0x10000` vs `0xffff` readback check). |
 | Dual-Plane Profile 7 FEL (`VD1` BL + `VD2` EL -> Core 1A Composer) | **`[OBSERVED-KO]`** | Implemented in `0061` (`VD2_BLEND_SRC_CTRL=0`, 1:1/1:2 BL geometry check); **pending live hardware playback test**. |
 | HDR10 Output (`mode=2`, `DIAG_CTRL=0`, CTA-861.3 DRM InfoFrame) & VSEM EMP | **`[OBSERVED-KO]`** | Bit-exact against `get_info_frame` (`0x55c`) and `vsem_unpack` (`0x9cc`); **pending live TV verification**. |
-| 65-pt ST 2084 Q18, 33-pt BT.1886/HLG `g_2_l`, Hermite + L2/L8 Trim LUT | **`[INFERRED]`** | Clean-room fixed-point curves (`BT.1886` `g_2_l` live-verified on Core 2A OSD1; Hermite tone-mapping LUT pending live LLDV/HDR10 display test). |
+| 65-pt ST 2084 Q18, 33-pt BT.1886/HLG `g_2_l`, Hermite + L2/L8 Trim LUT | **`[INFERRED]`** | Clean-room fixed-point curves matching `dovi.ko` Q18/PQ12 hardware units; pending live sink-detunneled TV-LED / LLDV / HDR10 visual verification. |
 
 ---
 

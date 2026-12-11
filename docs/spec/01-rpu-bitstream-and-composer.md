@@ -196,7 +196,7 @@ Core 3 (`md_reg3`) and VSEM transport consume the serialized big-endian DM byte 
 
 ## 1.5 Composer ABI (`0x708`) and Core 1A Register Model (`comp_reg[173]`, `0x2b4`) `[OBSERVED-KO]`
 
-> **Live Hardware Status:** `dovi_rpu_to_comp_cfg` and `dovi_pack_composer_regs` are verified bit-exact offline against `dovi.ko` (`comp_rpu_2_main_cfg` at `0x2010c` and `commit_reg` at `0x2880..0x34d0`) and `libdovi 3.4.0`. On live AM6B+ silicon (`IMG_0691.HEIC`), Core 2A + Core 3 + TV-LED HDMI tunneling are `[VERIFIED-HW]`, while the VD1 -> Core 1A video path (`comp_reg` / `dm_reg1` / VD1 MIF format scaling) is currently under active live debug and dual-plane VD1+VD2 FEL is pending live verification.
+> **Live Hardware Status:** `dovi_rpu_to_comp_cfg` and `dovi_pack_composer_regs` are verified bit-exact offline against `dovi.ko` (`comp_rpu_2_main_cfg` at `0x2010c` and `commit_reg` at `0x2880..0x34d0`) and `libdovi 3.4.0`. On live AM6B+ silicon (`IMG_0692.HEIC`), preserving `VPP_DOLBY_CTRL` (`0x1d93`) `BIT(14) = 1` and `G12_VD1_IF0_GEN_REG3` (`0x3216`) `[7:0] = 0x35` eliminated the `IMG_0691.HEIC` `VD1 -> Core 1A` blur and `4x` MSB chroma wrap (`[VERIFIED-HW]`); end-to-end sink-detunneled TV-LED color and dual-plane `VD1 + VD2` FEL playback are pending live verification.
 
 ### Intermediate 1,800-Byte Composer Configuration (`struct dovi_rpu_ext_config_fixpt_main`) `[OBSERVED-KO]`
 
@@ -213,6 +213,7 @@ Core 3 (`md_reg3`) and VSEM transport consume the serialized big-endian DM byte 
 ### 8-Bit to 10-Bit BL/EL Hardware Promotion (`dovi_pack_composer_regs`) `[OBSERVED-KO]`
 
 Core 1A composer datapaths operate on 10-bit inputs. Before packing registers on a local copy of `cfg`:
+0. **Single-Layer EL Residual Suppression:** Whenever the hardware EL plane (`VD2`) is inactive (`!el_enabled`), the control path forces `cfg.disable_residual_flag = 1` before packing `comp_reg` so single-layer BL playback of a Profile 7 FEL RPU zeroes `el_nlq_offset_*` and `el_coefficient_*`.
 1. **Pivot cap:** Hardware holds at most `9` Y pivots (`8` pieces) and `5` U/V pivots (`4` pieces).
 2. **8-bit BL promotion (`rpu_bl_bit_depth == 8 -> 10`):** Every `pivot_value[c][p]` is shifted left by 2 (`<<= 2`), and the final pivot `pivot_value[c][np - 1]` is incremented by `+ 3` (mapping `255 -> 1023`).
 3. **8-bit EL promotion (`rpu_el_bit_depth == 8 -> 10`):** For each component `c`, `nlq_offset[c] <<= 2`, and the signed fixed-point slope `raw = (nlq_coeff_int[c][0] << denom) | nlq_coeff[c][0]` undergoes a **signed arithmetic right shift by 2** (`raw >>= 2`) before re-splitting into `(int, frac)`.
