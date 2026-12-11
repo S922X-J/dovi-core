@@ -85,6 +85,7 @@ struct dovi_ctrl_output {
 	bool     el_active;
 	bool     core1_bypass_imap;
 	bool     core3_bypass_omap;
+	uint32_t core3_diag_ctrl;
 };
 
 /* Clean-room SMPTE ST 2084 Q18 (10000 * 2^18 = 0x9c400000) conversions */
@@ -113,6 +114,10 @@ int dovi_pack_composer_regs(const struct dovi_rpu_ext_config_fixpt_main *cfg,
 /* Pack DM byte sequence into Core 3 HDMI metadata words */
 int dovi_pack_md_core3(const uint8_t *dm_bytes, size_t dm_len,
 		       struct dovi_md_reg_ipcore3 *md_reg);
+
+/* Synthesize TV-LED mode=5 output IPT DM metadata from input DM (or defaults) */
+void dovi_build_output_dm(const struct dovi_dm_data *in_dm,
+			  struct dovi_dm_data *out_dm);
 
 /* Gamma-to-linear LUT presets (Q18 nits) */
 enum dovi_g2l_mode {

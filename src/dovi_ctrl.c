@@ -181,25 +181,73 @@ static const int16_t k_lms_to_ipt_q12[9] = {
 	3300,   1463,  -4763,
 };
 
-/* IPT -> LMS (Q12 inverse of k_lms_to_ipt_q12) */
-static const int16_t k_ipt_to_lms_q12[9] = {
-	4096,   399,    842,
-	4096,  -462,    465,
-	4096,   184,  -2817,
+/* IPT -> LMS (Q15, exact inverse of k_lms_to_ipt_q12) */
+static const int16_t k_ipt_to_lms_q15[9] = {
+	32767,   3196,   6725,
+	32767,  -3731,   4365,
+	32767,   1069, -22180,
 };
 
-/* LMS -> Rec.2020 RGB (Q12) */
+/* LMS -> LMS inverse crosstalk ratio CT(0.04) * inv(CT(0.02)) (Q14) for Profile 5 Core 1A */
+static const int16_t k_lms_inv_ct_ratio_q14[9] = {
+	15686,   349,   349,
+	  349, 15686,   349,
+	  349,   349, 15686,
+};
+
+/* LMS -> LMS crosstalk ratio CT(0.02) * inv(CT(0.04)) (Q14) for TV-LED mode 5 */
+static const int16_t k_lms_ct_ratio_q14[9] = {
+	17129,  -373,  -373,
+	 -373, 17129,  -373,
+	 -373,  -373, 17129,
+};
+
+/* LMS -> Rec.2020 RGB (Q12, D65 white-balanced) */
 static const int16_t k_lms_to_bt2020_rgb_q12[9] = {
 	14084, -10855,   867,
 	-3071,   7378,  -211,
 	  100,   -416,  4412,
 };
 
-/* Rec.2020 RGB -> YCbCr SMPTE (Q13) */
-static const int16_t k_bt2020_rgb_to_ycc_q13[9] = {
-	 1848,   4764,    417,
-	 -984,  -2538,   3522,
-	 3522,  -3240,   -282,
+/* LMS -> Rec.709 RGB (Q12, exact inverse of k_bt709_rgb_to_lms_q14) */
+static const int16_t k_lms_to_bt709_rgb_q12[9] = {
+	19723, -16169,   543,
+	-4603,   9575,  -876,
+	   93,   -668,  4671,
+};
+
+/* Rec.2020 RGB -> YCbCr SMPTE (Q15) */
+static const int16_t k_bt2020_rgb_to_ycc_q15[9] = {
+	  7365,  19010,   1662,
+	 -4005, -10336,  14339,
+	 14339, -13187,  -1154,
+};
+
+/* Rec.709 RGB -> YCbCr SMPTE (Q15) */
+static const int16_t k_bt709_rgb_to_ycc_q15[9] = {
+	  5961,  20051,   2023,
+	 -3288, -11054,  14339,
+	 14339, -13026,  -1316,
+};
+
+/* Q0 identity matrix for LLDV RGB444 Core 3 rgb2yuv pass-through */
+static const int16_t k_identity_q0[9] = {
+	1, 0, 0,
+	0, 1, 0,
+	0, 0, 1,
+};
+
+/* TV-LED output DM IPT -> LMS (Q13) and CT(0.02) (Q14) */
+static const int16_t k_out_dm_ipt_to_lms_q13[9] = {
+	8192,   799,  1681,
+	8192,  -933,  1091,
+	8192,   267, -5545,
+};
+
+static const int16_t k_out_dm_ct02_q14[9] = {
+	15729,   328,   328,
+	  328, 15729,   328,
+	  328,   328, 15729,
 };
 
 /* Rec.709 RGB -> LMS (Q14) for SDR OSD / Core 2 */
@@ -759,6 +807,58 @@ int dovi_pack_md_core3(const uint8_t *dm_bytes, size_t dm_len,
 	return 0;
 }
 
+void dovi_build_output_dm(const struct dovi_dm_data *in_dm,
+			  struct dovi_dm_data *out_dm)
+{
+	if (!out_dm)
+		return;
+
+	if (in_dm) {
+		*out_dm = *in_dm;
+		if (out_dm->num_ext_blocks > DOVI_RPU_MAX_EXT_BLOCKS)
+			out_dm->num_ext_blocks = DOVI_RPU_MAX_EXT_BLOCKS;
+	} else {
+		memset(out_dm, 0, sizeof(*out_dm));
+		out_dm->source_min_pq = 0u;
+		out_dm->source_max_pq = 3079u;
+		out_dm->source_diagonal = 42u;
+	}
+
+	/* Core 3 mode=5 outputs 12-bit full-range IPT with CT(0.02) */
+	memcpy(out_dm->ycc_to_rgb_coef, k_out_dm_ipt_to_lms_q13,
+	       sizeof(out_dm->ycc_to_rgb_coef));
+	out_dm->ycc_to_rgb_offset[0] = 0x00000000u;
+	out_dm->ycc_to_rgb_offset[1] = 0x08000000u;
+	out_dm->ycc_to_rgb_offset[2] = 0x08000000u;
+	memcpy(out_dm->rgb_to_lms_coef, k_out_dm_ct02_q14,
+	       sizeof(out_dm->rgb_to_lms_coef));
+
+	out_dm->signal_eotf = 0xffffu;
+	out_dm->signal_eotf_param0 = 0u;
+	out_dm->signal_eotf_param1 = 0u;
+	out_dm->signal_eotf_param2 = 0u;
+	out_dm->signal_bit_depth = 12u;
+	out_dm->signal_color_space = DOVI_CS_IPT;
+	out_dm->signal_chroma_format = 0u;
+	out_dm->signal_full_range_flag = 1u;
+
+	bool has_l254 = false;
+	for (uint32_t i = 0; i < out_dm->num_ext_blocks; i++) {
+		if (out_dm->ext_blocks[i].level == 254u) {
+			has_l254 = true;
+			break;
+		}
+	}
+	if (!has_l254 && out_dm->num_ext_blocks < DOVI_RPU_MAX_EXT_BLOCKS) {
+		struct dovi_dm_ext_block *blk = &out_dm->ext_blocks[out_dm->num_ext_blocks++];
+		memset(blk, 0, sizeof(*blk));
+		blk->level = 254u;
+		blk->length = 2u;
+		blk->payload[0] = 0x00u; /* dm_mode = 0 */
+		blk->payload[1] = 0x02u; /* dm_version_index = 2 */
+	}
+}
+
 /* -------------------------------------------------------------------------
  * LUT generators (identity bypass & clean-room Hermite tone mapping)
  * ------------------------------------------------------------------------- */
@@ -1257,16 +1357,20 @@ int dovi_control_path(const struct dovi_ctrl_input *in,
 	out->dovi_ll_enable = ll_mode;
 
 	/* 4. Serialize DM byte sequence & pack Core 3 metadata if TV-led DV */
-	if (dm) {
+	if (tv_led) {
+		struct dovi_dm_data out_dm;
+		dovi_build_output_dm(dm, &out_dm);
+		int dm_len = dovi_rpu_to_dm_bytes(&out_dm, out->dm_bytes, sizeof(out->dm_bytes));
+		if (dm_len < 0)
+			return -1;
+		out->dm_bytes_len = (uint32_t)dm_len;
+		if (dovi_pack_md_core3(out->dm_bytes, out->dm_bytes_len, &out->md_reg3) != 0)
+			return -1;
+	} else if (dm) {
 		int dm_len = dovi_rpu_to_dm_bytes(dm, out->dm_bytes, sizeof(out->dm_bytes));
 		if (dm_len < 0)
 			return -1;
 		out->dm_bytes_len = (uint32_t)dm_len;
-	}
-
-	if (tv_led && out->dm_bytes_len > 0) {
-		if (dovi_pack_md_core3(out->dm_bytes, out->dm_bytes_len, &out->md_reg3) != 0)
-			return -1;
 	}
 
 	/* 5. Synthesize Core 1 DM registers (dm_reg_ipcore1) */
@@ -1276,15 +1380,7 @@ int dovi_control_path(const struct dovi_ctrl_input *in,
 	uint32_t src_range_type = (dm && dm->signal_full_range_flag == 1u)
 				  ? DOVI_RANGE_FULL : DOVI_RANGE_SMPTE;
 
-	if (is_profile5_ipt && tv_led) {
-		/* Profile 5 IPT input in TV-led mode: IMap bypass */
-		out->core1_bypass_imap = true;
-		out->dm_reg1.frame_fmt1 = (uint32_t)dovi_sdiv((int64_t)0xffffffffu,
-							      (int32_t)((1u << src_bits) - 1u));
-		out->dm_reg1.frame_fmt2 = 0u;
-		out->dm_reg1.frame_pixel_def = 0u;
-		out->dm_reg1.eotf = 1u;
-	} else {
+	{
 		uint16_t r_min = 0, r_span = 0;
 		get_signal_range(src_bits, src_range_type, &r_min, &r_span);
 		out->dm_reg1.s_range = ((uint32_t)r_min << 16) | (uint32_t)r_span;
@@ -1300,7 +1396,7 @@ int dovi_control_path(const struct dovi_ctrl_input *in,
 		out->dm_reg1.frame_fmt2 = (norm_off[0] & 0xffffu) | ((norm_off[1] & 0xffffu) << 16);
 		out->dm_reg1.frame_pixel_def = norm_off[2];
 
-		/* YCC->RGB matrix & offsets */
+		/* YCC->RGB (or Profile 5 IPT->LMS) matrix & offsets */
 		int16_t y2rgb[9] = { 9574, 0, 13802, 9574, -1540, -5348, 9574, 17610, 0 };
 		uint32_t off_y = 16777216u, off_uv = 134217728u;
 		if (dm) {
@@ -1324,9 +1420,16 @@ int dovi_control_path(const struct dovi_ctrl_input *in,
 
 		out->dm_reg1.eotf = 1u; /* Hardware PQ EOTF */
 
-		/* RGB->LMS matrix (shift 14) */
+		/*
+		 * RGB->LMS matrix (shift 14). For Profile 5 IPTPQc2 (2% CT),
+		 * convert 2% CT -> 4% VPP CT via CT(0.04)*inv(CT(0.02)) so
+		 * video and Core 2A OSD blend in a common 4%-CT VPP IPT domain
+		 * before Core 3 mode=5 / LLDV / HDR10 OMap.
+		 */
 		int16_t rgb2lms[9] = { 7222, 8771, 390, 2654, 12430, 1300, 0, 422, 15962 };
-		if (dm)
+		if (is_profile5_ipt)
+			memcpy(rgb2lms, k_lms_inv_ct_ratio_q14, sizeof(rgb2lms));
+		else if (dm)
 			memcpy(rgb2lms, dm->rgb_to_lms_coef, sizeof(rgb2lms));
 		pack_m33_regs(rgb2lms, 14u, packed);
 		out->dm_reg1.a2b_coeff1 = packed[0];
@@ -1423,60 +1526,143 @@ int dovi_control_path(const struct dovi_ctrl_input *in,
 	/* 8. Synthesize Core 3 DM registers (dm_reg_ipcore3) & operating mode */
 	{
 		uint32_t packed[5];
-		pack_m33_regs(k_ipt_to_lms_q12, 12u, packed);
+		pack_m33_regs(k_ipt_to_lms_q15, 15u, packed);
 		out->dm_reg3.d2c_coeff1 = packed[0];
 		out->dm_reg3.d2c_coeff2 = packed[1];
 		out->dm_reg3.d2c_coeff3 = packed[2];
 		out->dm_reg3.d2c_coeff4 = packed[3];
 		out->dm_reg3.d2c_coeff5 = packed[4];
 
-		pack_m33_regs(k_lms_to_bt2020_rgb_q12, 12u, packed);
-		out->dm_reg3.b2a_coeff1 = packed[0];
-		out->dm_reg3.b2a_coeff2 = packed[1];
-		out->dm_reg3.b2a_coeff3 = packed[2];
-		out->dm_reg3.b2a_coeff4 = packed[3];
-		out->dm_reg3.b2a_coeff5 = packed[4];
-
 		out->dm_reg3.eotf_param1 = 0x00000000u;
 		out->dm_reg3.eotf_param2 = 0x9c400000u; /* 10000 * 2^18 */
+		out->dm_reg3.output_range2 = 0x00000000u;
 
 		if (tv_led) {
-			out->core3_bypass_omap = true;
-			out->core3_op_mode = is_profile5_ipt
-				? DOVI_CORE3_MODE_IPT_TUNNEL_RGB8
-				: DOVI_CORE3_MODE_YCC_TUNNEL_RGB8;
+			out->core3_bypass_omap = false;
+			out->core3_op_mode = DOVI_CORE3_MODE_YCC_TUNNEL_RGB8;
+			out->core3_diag_ctrl = 0u;
+
+			pack_m33_regs(k_lms_ct_ratio_q14, 14u, packed);
+			out->dm_reg3.b2a_coeff1 = packed[0];
+			out->dm_reg3.b2a_coeff2 = packed[1];
+			out->dm_reg3.b2a_coeff3 = packed[2];
+			out->dm_reg3.b2a_coeff4 = packed[3];
+			out->dm_reg3.b2a_coeff5 = packed[4];
+
 			out->dm_reg3.ipt_scale = 0x00000fffu;
+			out->dm_reg3.ipt_off1 = 0x00000000u;
+			out->dm_reg3.ipt_off2 = 0x00000800u;
+			out->dm_reg3.ipt_off3 = 0x00000800u;
 			out->dm_reg3.output_range1 = 0x0000fff0u;
-			out->dm_reg3.output_range2 = 0x00000000u;
+
+			pack_m33_regs(k_lms_to_ipt_q12, 12u, packed);
+			out->dm_reg3.rgb2yuv_coeff_reg1 = packed[0];
+			out->dm_reg3.rgb2yuv_coeff_reg2 = packed[1];
+			out->dm_reg3.rgb2yuv_coeff_reg3 = packed[2];
+			out->dm_reg3.rgb2yuv_coeff_reg4 = packed[3];
+			out->dm_reg3.rgb2yuv_coeff_reg5 = packed[4];
+			out->dm_reg3.rgb2yuv_off0 = 0x00000000u;
+			out->dm_reg3.rgb2yuv_off1 = 0x00000800u;
+			out->dm_reg3.rgb2yuv_off2 = 0x00000800u;
 		} else if (ll_mode) {
-			out->core3_op_mode = DOVI_CORE3_MODE_IPT_12B_444;
-			out->dm_reg3.ipt_scale = 0x00000fffu;
-			out->dm_reg3.output_range1 = 0x0000fff0u;
-			out->dm_reg3.output_range2 = 0x00000000u;
+			out->core3_op_mode = DOVI_CORE3_MODE_HDR10_RGB10;
+			out->dm_reg3.output_range1 = 0x00010000u;
+
+			pack_m33_regs(k_lms_to_bt2020_rgb_q12, 12u, packed);
+			out->dm_reg3.b2a_coeff1 = packed[0];
+			out->dm_reg3.b2a_coeff2 = packed[1];
+			out->dm_reg3.b2a_coeff3 = packed[2];
+			out->dm_reg3.b2a_coeff4 = packed[3];
+			out->dm_reg3.b2a_coeff5 = packed[4];
+
 			if (!in->ll_rgb_desired) {
-				/* Output 12-bit YCbCr 4:2:2 BT.2020 */
-				pack_m33_regs(k_bt2020_rgb_to_ycc_q13, 13u, packed);
+				/* LLDV 12-bit YCbCr 4:2:2: Core 3 DIAG_CTRL=0x20 + VPP GBR->YUV */
+				out->core3_diag_ctrl = 0x20u;
+				out->dm_reg3.ipt_scale = 0x00000db0u;
+				out->dm_reg3.ipt_off1 = 0x00000100u;
+				out->dm_reg3.ipt_off2 = 0x00000800u;
+				out->dm_reg3.ipt_off3 = 0x00000800u;
+				pack_m33_regs(k_bt2020_rgb_to_ycc_q15, 15u, packed);
 				out->dm_reg3.rgb2yuv_coeff_reg1 = packed[0];
 				out->dm_reg3.rgb2yuv_coeff_reg2 = packed[1];
 				out->dm_reg3.rgb2yuv_coeff_reg3 = packed[2];
 				out->dm_reg3.rgb2yuv_coeff_reg4 = packed[3];
 				out->dm_reg3.rgb2yuv_coeff_reg5 = packed[4];
-				out->dm_reg3.rgb2yuv_off0 = 256u;  /* 16 << 4 */
-				out->dm_reg3.rgb2yuv_off1 = 2048u; /* 128 << 4 */
-				out->dm_reg3.rgb2yuv_off2 = 2048u;
+				out->dm_reg3.rgb2yuv_off0 = 0x00000100u;
+				out->dm_reg3.rgb2yuv_off1 = 0x00000800u;
+				out->dm_reg3.rgb2yuv_off2 = 0x00000800u;
+			} else {
+				/* LLDV RGB 4:4:4: Core 3 DIAG_CTRL=0x03 + Q0 identity */
+				out->core3_diag_ctrl = 0x03u;
+				out->dm_reg3.ipt_scale = 0x00000fffu;
+				out->dm_reg3.ipt_off1 = 0x00000000u;
+				out->dm_reg3.ipt_off2 = 0x00000800u;
+				out->dm_reg3.ipt_off3 = 0x00000800u;
+				pack_m33_regs(k_identity_q0, 0u, packed);
+				out->dm_reg3.rgb2yuv_coeff_reg1 = packed[0];
+				out->dm_reg3.rgb2yuv_coeff_reg2 = packed[1];
+				out->dm_reg3.rgb2yuv_coeff_reg3 = packed[2];
+				out->dm_reg3.rgb2yuv_coeff_reg4 = packed[3];
+				out->dm_reg3.rgb2yuv_coeff_reg5 = packed[4];
+				out->dm_reg3.rgb2yuv_off0 = 0x00000000u;
+				out->dm_reg3.rgb2yuv_off1 = 0x00000000u;
+				out->dm_reg3.rgb2yuv_off2 = 0x00000000u;
 			}
 		} else if (in->dst_format == DOVI_FORMAT_HDR10) {
 			out->core3_op_mode = DOVI_CORE3_MODE_HDR10_RGB10;
-			out->dm_reg3.ipt_scale = 0x000003ffu;
-			out->dm_reg3.output_range1 = 0x0000ffc0u; /* 10-bit << 6 */
-			out->dm_reg3.output_range2 = 0x00000000u;
+			out->core3_diag_ctrl = 0u;
+
+			pack_m33_regs(k_lms_to_bt2020_rgb_q12, 12u, packed);
+			out->dm_reg3.b2a_coeff1 = packed[0];
+			out->dm_reg3.b2a_coeff2 = packed[1];
+			out->dm_reg3.b2a_coeff3 = packed[2];
+			out->dm_reg3.b2a_coeff4 = packed[3];
+			out->dm_reg3.b2a_coeff5 = packed[4];
+
+			out->dm_reg3.ipt_scale = 0x00000db0u;
+			out->dm_reg3.ipt_off1 = 0x00000100u;
+			out->dm_reg3.ipt_off2 = 0x00000800u;
+			out->dm_reg3.ipt_off3 = 0x00000800u;
+			out->dm_reg3.output_range1 = 0x00010000u;
+
+			pack_m33_regs(k_bt2020_rgb_to_ycc_q15, 15u, packed);
+			out->dm_reg3.rgb2yuv_coeff_reg1 = packed[0];
+			out->dm_reg3.rgb2yuv_coeff_reg2 = packed[1];
+			out->dm_reg3.rgb2yuv_coeff_reg3 = packed[2];
+			out->dm_reg3.rgb2yuv_coeff_reg4 = packed[3];
+			out->dm_reg3.rgb2yuv_coeff_reg5 = packed[4];
+			out->dm_reg3.rgb2yuv_off0 = 0x00000100u;
+			out->dm_reg3.rgb2yuv_off1 = 0x00000800u;
+			out->dm_reg3.rgb2yuv_off2 = 0x00000800u;
 		} else {
 			out->core3_op_mode = (in->dst_format == DOVI_FORMAT_SDR10)
 				? DOVI_CORE3_MODE_SDR_RGB10
 				: DOVI_CORE3_MODE_SDR_RGB8;
-			out->dm_reg3.ipt_scale = 0x000003ffu;
-			out->dm_reg3.output_range1 = 0x0000ffc0u;
-			out->dm_reg3.output_range2 = 0x00000000u;
+			out->core3_diag_ctrl = 0u;
+			out->dm_reg3.eotf_param2 = 0x01900000u; /* 100 * 2^18 */
+
+			pack_m33_regs(k_lms_to_bt709_rgb_q12, 12u, packed);
+			out->dm_reg3.b2a_coeff1 = packed[0];
+			out->dm_reg3.b2a_coeff2 = packed[1];
+			out->dm_reg3.b2a_coeff3 = packed[2];
+			out->dm_reg3.b2a_coeff4 = packed[3];
+			out->dm_reg3.b2a_coeff5 = packed[4];
+
+			out->dm_reg3.ipt_scale = 0x00000db0u;
+			out->dm_reg3.ipt_off1 = 0x00000100u;
+			out->dm_reg3.ipt_off2 = 0x00000800u;
+			out->dm_reg3.ipt_off3 = 0x00000800u;
+			out->dm_reg3.output_range1 = 0x00010000u;
+
+			pack_m33_regs(k_bt709_rgb_to_ycc_q15, 15u, packed);
+			out->dm_reg3.rgb2yuv_coeff_reg1 = packed[0];
+			out->dm_reg3.rgb2yuv_coeff_reg2 = packed[1];
+			out->dm_reg3.rgb2yuv_coeff_reg3 = packed[2];
+			out->dm_reg3.rgb2yuv_coeff_reg4 = packed[3];
+			out->dm_reg3.rgb2yuv_coeff_reg5 = packed[4];
+			out->dm_reg3.rgb2yuv_off0 = 0x00000100u;
+			out->dm_reg3.rgb2yuv_off1 = 0x00000800u;
+			out->dm_reg3.rgb2yuv_off2 = 0x00000800u;
 		}
 	}
 

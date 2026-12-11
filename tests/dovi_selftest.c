@@ -340,11 +340,31 @@ static void test_profile5_mmr_and_ext_blocks(void)
 	struct dovi_ctrl_output out;
 	assert(dovi_control_path(&in, &out) == 0);
 	assert(out.vsvdb.valid && out.vsvdb.version == 2);
-	assert(out.core1_bypass_imap == true);
-	assert(out.core3_op_mode == DOVI_CORE3_MODE_IPT_TUNNEL_RGB8);
+	assert(out.core1_bypass_imap == false);
+	assert(out.dm_reg1.a2b_coeff1 == 0x015d3d46u);
+	assert(out.dm_reg1.a2b_coeff5 == 0x000e3d46u);
+	assert(out.core3_bypass_omap == false);
+	assert(out.core3_op_mode == DOVI_CORE3_MODE_YCC_TUNNEL_RGB8);
+	assert(out.core3_diag_ctrl == 0u);
+	assert(out.dm_reg3.d2c_coeff1 == 0x0c7c7fffu);
+	assert(out.dm_reg3.d2c_coeff5 == 0x000fa95cu);
+	assert(out.dm_reg3.b2a_coeff1 == 0xfe8b42e9u);
+	assert(out.dm_reg3.b2a_coeff5 == 0x000e42e9u);
+	assert(out.dm_reg3.ipt_scale == 0x00000fffu);
+	assert(out.dm_reg3.ipt_off1 == 0u && out.dm_reg3.ipt_off2 == 0x800u &&
+	       out.dm_reg3.ipt_off3 == 0x800u);
+	assert(out.dm_reg3.output_range1 == 0x0000fff0u);
+	assert(out.dm_reg3.rgb2yuv_coeff_reg1 == 0x06660666u);
+	assert(out.dm_reg3.rgb2yuv_coeff_reg5 == 0x000ced65u);
+	assert(out.dm_reg3.rgb2yuv_off0 == 0u && out.dm_reg3.rgb2yuv_off1 == 0x800u &&
+	       out.dm_reg3.rgb2yuv_off2 == 0x800u);
 	assert(out.dm_reg1.active_left_top == (276u << 16));
 	assert(out.dm_reg1.active_bottom_right == (276u << 16));
-	assert(out.md_reg3.size == (uint32_t)((168u + 2u) / 4u + 1u));
+	/* TV-LED output IPT DM appends L254 (5+2=7 bytes) -> 168 + 7 = 175 bytes */
+	assert(out.dm_bytes_len == 175u);
+	assert(out.dm_bytes[61] == 2u); /* signal_color_space = IPT */
+	assert(out.dm_bytes[60] == 12u && out.dm_bytes[63] == 1u); /* 12-bit full-range */
+	assert(out.md_reg3.size == (uint32_t)((175u + 2u) / 4u + 1u));
 	assert(out.vsif_len == 31u);
 	/* PB4: [7:5]=src_dm_version(3), bit1=DV_signal(1), bit0=low_latency(0) -> 0x62 */
 	assert((out.vsif_buf[7] & 0x03u) == 0x02u);
@@ -358,10 +378,21 @@ static void test_profile5_mmr_and_ext_blocks(void)
 		cksum += out.vsif_buf[i];
 	assert((cksum & 0xffu) == 0u);
 
-	/* Verify LLDV PB4: [7:5]=src_dm_version(3), bit1=DV_signal(1), bit0=low_latency(1) -> 0x63 */
+	/* Verify LLDV YUV422: mode=2, DIAG_CTRL=0x20, Q15 BT.2020 rgb2yuv, PB4=0x63 */
 	in.dst_format = DOVI_FORMAT_DOVI_LL;
 	in.use_ll_flag = true;
+	in.ll_rgb_desired = false;
 	assert(dovi_control_path(&in, &out) == 0);
+	assert(out.core3_op_mode == DOVI_CORE3_MODE_HDR10_RGB10);
+	assert(out.core3_diag_ctrl == 0x20u);
+	assert(out.dm_reg3.ipt_scale == 0x00000db0u);
+	assert(out.dm_reg3.ipt_off1 == 0x0100u && out.dm_reg3.ipt_off2 == 0x0800u &&
+	       out.dm_reg3.ipt_off3 == 0x0800u);
+	assert(out.dm_reg3.output_range1 == 0x00010000u);
+	assert(out.dm_reg3.rgb2yuv_coeff_reg1 == 0x4a421cc5u);
+	assert(out.dm_reg3.rgb2yuv_coeff_reg5 == 0x000ffb7eu);
+	assert(out.dm_reg3.rgb2yuv_off0 == 0x0100u && out.dm_reg3.rgb2yuv_off1 == 0x0800u &&
+	       out.dm_reg3.rgb2yuv_off2 == 0x0800u);
 	assert(out.vsif_len == 31u);
 	assert((out.vsif_buf[7] & 0x03u) == 0x03u);
 	assert((out.vsif_buf[7] >> 5) == 3u);
@@ -371,11 +402,33 @@ static void test_profile5_mmr_and_ext_blocks(void)
 		cksum += out.vsif_buf[i];
 	assert((cksum & 0xffu) == 0u);
 
-	/* Verify HDR10 output mode builds valid InfoFrame from L6 + tone-mapped LUT */
+	/* Verify LLDV RGB444: mode=2, DIAG_CTRL=0x03, Q0 identity rgb2yuv, output_range1=0x10000 */
+	in.ll_rgb_desired = true;
+	assert(dovi_control_path(&in, &out) == 0);
+	assert(out.core3_op_mode == DOVI_CORE3_MODE_HDR10_RGB10);
+	assert(out.core3_diag_ctrl == 0x03u);
+	assert(out.dm_reg3.ipt_scale == 0x00000fffu);
+	assert(out.dm_reg3.ipt_off1 == 0u && out.dm_reg3.ipt_off2 == 0x0800u);
+	assert(out.dm_reg3.output_range1 == 0x00010000u);
+	assert(out.dm_reg3.rgb2yuv_coeff_reg1 == 0x00000001u);
+	assert(out.dm_reg3.rgb2yuv_coeff_reg2 == 0x00000000u);
+	assert(out.dm_reg3.rgb2yuv_coeff_reg3 == 0x00000001u);
+	assert(out.dm_reg3.rgb2yuv_coeff_reg4 == 0x00000000u);
+	assert(out.dm_reg3.rgb2yuv_coeff_reg5 == 0x00000001u);
+	assert(out.dm_reg3.rgb2yuv_off0 == 0u && out.dm_reg3.rgb2yuv_off1 == 0u &&
+	       out.dm_reg3.rgb2yuv_off2 == 0u);
+
+	/* Verify HDR10 output mode builds valid InfoFrame from L6 + Q15 BT.2020 rgb2yuv */
 	in.use_ll_flag = false;
+	in.ll_rgb_desired = false;
 	in.dst_format = DOVI_FORMAT_HDR10;
 	assert(dovi_control_path(&in, &out) == 0);
 	assert(out.core3_op_mode == DOVI_CORE3_MODE_HDR10_RGB10);
+	assert(out.core3_diag_ctrl == 0u);
+	assert(out.dm_reg3.ipt_scale == 0x00000db0u);
+	assert(out.dm_reg3.output_range1 == 0x00010000u);
+	assert(out.dm_reg3.rgb2yuv_coeff_reg1 == 0x4a421cc5u);
+	assert(out.dm_reg3.rgb2yuv_coeff_reg5 == 0x000ffb7eu);
 	assert(out.hdr_info.type_code == 0x87u);
 	assert((out.hdr_info.max_display_mastering_lum_lsb |
 		(out.hdr_info.max_display_mastering_lum_msb << 8)) == 4000u);
@@ -383,6 +436,23 @@ static void test_profile5_mmr_and_ext_blocks(void)
 		(out.hdr_info.max_content_light_level_msb << 8)) == 1234u);
 	assert((out.hdr_info.max_frame_avg_light_level_lsb |
 		(out.hdr_info.max_frame_avg_light_level_msb << 8)) == 456u);
+
+	/* Verify SDR8 & SDR10 output modes use BT.709 b2a + Q15 BT.709 rgb2yuv */
+	in.dst_format = DOVI_FORMAT_SDR;
+	assert(dovi_control_path(&in, &out) == 0);
+	assert(out.core3_op_mode == DOVI_CORE3_MODE_SDR_RGB8);
+	assert(out.core3_diag_ctrl == 0u);
+	assert(out.dm_reg3.eotf_param2 == 0x01900000u);
+	assert(out.dm_reg3.ipt_scale == 0x00000db0u);
+	assert(out.dm_reg3.output_range1 == 0x00010000u);
+	assert(out.dm_reg3.rgb2yuv_coeff_reg1 == 0x4e531749u);
+	assert(out.dm_reg3.rgb2yuv_coeff_reg5 == 0x000ffadcu);
+
+	in.dst_format = DOVI_FORMAT_SDR10;
+	assert(dovi_control_path(&in, &out) == 0);
+	assert(out.core3_op_mode == DOVI_CORE3_MODE_SDR_RGB10);
+	assert(out.core3_diag_ctrl == 0u);
+	assert(out.dm_reg3.rgb2yuv_coeff_reg1 == 0x4e531749u);
 }
 
 static void test_pq_and_8bit_promotion(void)
@@ -474,9 +544,10 @@ static void test_ctrl_edge_cases(void)
 	assert(out.dm_reg1.s_range == 65535u);
 	assert(out.dm_reg1.s_range_inverse == (0xffffffffu / 65535u));
 
-	parsed.dm.signal_color_space = DOVI_CS_IPT; /* Profile 5 TV-LED bypass path */
+	parsed.dm.signal_color_space = DOVI_CS_IPT; /* Profile 5 TV-LED mode=5 uses CT(0.04)*inv(CT(0.02)) */
 	assert(dovi_control_path(&in, &out) == 0);
-	assert(out.core1_bypass_imap);
+	assert(!out.core1_bypass_imap);
+	assert(out.dm_reg1.a2b_coeff1 == 0x015d3d46u);
 	assert(out.dm_reg1.frame_fmt1 == (0xffffffffu / 65535u));
 
 	/* 2. VSVDB v1 12-byte low_latency=0 -> legacy 28B HDMI 1.4b VSIF; low_latency=1 -> 31B Dolby VSIF */

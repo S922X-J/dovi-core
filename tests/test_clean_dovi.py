@@ -387,6 +387,7 @@ class DoviCtrlOutput(ctypes.Structure):
         ("el_active", ctypes.c_bool),
         ("core1_bypass_imap", ctypes.c_bool),
         ("core3_bypass_omap", ctypes.c_bool),
+        ("core3_diag_ctrl", ctypes.c_uint32),
     ]
 
 
@@ -583,8 +584,17 @@ class CleanDoviTests(unittest.TestCase):
         self.assertEqual(cout.dm_reg1.eotf, 1)
         self.assertEqual(cout.dm_lut1.tm_lut_s[0], 0x08001000)
         self.assertEqual(cout.dm_lut1.sm_lut_i[255], 0x08001000)
-        self.assertEqual(cout.md_reg3.size, (71 + 2) // 4 + 1)
-        self.assertEqual(cout.md_reg3.raw_metadata[0], (71 << 8) | 0x00)
+        # TV-LED mode=5 synthesizes output IPT DM (+7B L254 -> 78B total)
+        self.assertEqual(cout.dm_bytes_len, 78)
+        self.assertEqual(cout.dm_bytes[60], 12)
+        self.assertEqual(cout.dm_bytes[61], 2)  # IPT
+        self.assertEqual(cout.dm_bytes[63], 1)  # full-range
+        self.assertEqual(cout.md_reg3.size, (78 + 2) // 4 + 1)
+        self.assertEqual(cout.md_reg3.raw_metadata[0], (78 << 8) | 0x00)
+        self.assertEqual(cout.core3_diag_ctrl, 0)
+        self.assertEqual(cout.dm_reg3.d2c_coeff1, 0x0C7C7FFF)
+        self.assertEqual(cout.dm_reg3.b2a_coeff1, 0xFE8B42E9)
+        self.assertEqual(cout.dm_reg3.rgb2yuv_coeff_reg1, 0x06660666)
         self.assertEqual(cout.vsif_len, 31)
         # PB4: [7:5]=src_dm_version(3), bit1=DV_signal(1), bit0=low_latency(0) -> 0x62
         self.assertEqual(cout.vsif_buf[7] & 0x03, 0x02)
@@ -600,8 +610,10 @@ class CleanDoviTests(unittest.TestCase):
             self.lib.dovi_control_path(ctypes.byref(cin), ctypes.byref(cout)), 0
         )
         self.assertTrue(cout.dovi_ll_enable)
-        self.assertEqual(cout.core3_op_mode, 0)
-        self.assertNotEqual(cout.dm_reg3.rgb2yuv_coeff_reg1, 0)
+        self.assertEqual(cout.core3_op_mode, 2)
+        self.assertEqual(cout.core3_diag_ctrl, 0x20)
+        self.assertEqual(cout.dm_reg3.rgb2yuv_coeff_reg1, 0x4A421CC5)
+        self.assertEqual(cout.dm_reg3.output_range1, 0x00010000)
         # LLDV PB4: [7:5]=src_dm_version(3), bit1=DV_signal(1), bit0=low_latency(1) -> 0x63
         self.assertEqual(cout.vsif_len, 31)
         self.assertEqual(cout.vsif_buf[7] & 0x03, 0x03)
@@ -874,6 +886,120 @@ class CleanDoviTests(unittest.TestCase):
         self.assertEqual(cout.dm_lut1.tm_lut_i[187] & 0x7FFF, 2997)
         self.assertEqual(cout.dm_lut1.tm_lut_i[204] & 0x7FFF, 3270)
         self.assertEqual(cout.dm_lut1.tm_lut_s[187], 0x08001000)
+
+    def test_core3_modes_and_output_ipt_dm(self):
+        parsed = DoviRpuParsed()
+        parsed.has_dm = True
+        parsed.dm.signal_color_space = 0  # YCbCr input (P8/P7)
+        parsed.dm.signal_bit_depth = 10
+        parsed.dm.signal_full_range_flag = 0
+        parsed.dm.source_min_pq = 0
+        parsed.dm.source_max_pq = 3079
+        parsed.dm.source_diagonal = 42
+
+        vsvdb_lg = bytes.fromhex("eb0146d000480a7e86607694")
+        vsvdb_arr = (ctypes.c_uint8 * len(vsvdb_lg))(*vsvdb_lg)
+        cin = DoviCtrlInput(
+            src_format=0,
+            dst_format=0,
+            video_width=3840,
+            video_height=2160,
+            vout_width=3840,
+            vout_height=2160,
+            use_ll_flag=False,
+            ll_rgb_desired=False,
+            el_enabled=False,
+            el_halfsize=False,
+            dovi2hdr10_nomapping=False,
+            rpu=ctypes.pointer(parsed),
+            hdr10_in=None,
+            vsvdb=vsvdb_arr,
+            vsvdb_len=len(vsvdb_lg),
+            osd_width=3840,
+            osd_height=2160,
+        )
+        cout = DoviCtrlOutput()
+
+        # 1. TV-LED mode=5: IPT OMap + synthesized output IPT DM with L254
+        self.assertEqual(self.lib.dovi_control_path(ctypes.byref(cin), ctypes.byref(cout)), 0)
+        self.assertEqual(cout.core3_op_mode, 5)
+        self.assertEqual(cout.core3_diag_ctrl, 0)
+        self.assertFalse(cout.core3_bypass_omap)
+        self.assertEqual(cout.dm_reg3.d2c_coeff1, 0x0C7C7FFF)
+        self.assertEqual(cout.dm_reg3.d2c_coeff5, 0x000FA95C)
+        self.assertEqual(cout.dm_reg3.b2a_coeff1, 0xFE8B42E9)
+        self.assertEqual(cout.dm_reg3.b2a_coeff5, 0x000E42E9)
+        self.assertEqual(cout.dm_reg3.ipt_scale, 0x0FFF)
+        self.assertEqual(cout.dm_reg3.ipt_off1, 0)
+        self.assertEqual(cout.dm_reg3.ipt_off2, 0x0800)
+        self.assertEqual(cout.dm_reg3.ipt_off3, 0x0800)
+        self.assertEqual(cout.dm_reg3.output_range1, 0x0000FFF0)
+        self.assertEqual(cout.dm_reg3.rgb2yuv_coeff_reg1, 0x06660666)
+        self.assertEqual(cout.dm_reg3.rgb2yuv_coeff_reg5, 0x000CED65)
+        self.assertEqual(cout.dm_reg3.rgb2yuv_off0, 0)
+        self.assertEqual(cout.dm_reg3.rgb2yuv_off1, 0x0800)
+        self.assertEqual(cout.dm_reg3.rgb2yuv_off2, 0x0800)
+        # 71B header + 7B L254 block = 78B; output DM must be 12-bit full-range IPT
+        self.assertEqual(cout.dm_bytes_len, 78)
+        self.assertEqual(cout.dm_bytes[60], 12)
+        self.assertEqual(cout.dm_bytes[61], 2)
+        self.assertEqual(cout.dm_bytes[63], 1)
+        self.assertEqual(cout.dm_bytes[70], 1)
+        self.assertEqual(cout.dm_bytes[75], 254)
+        self.assertEqual(cout.md_reg3.size, 21)
+
+        # 2. TV-LED with rpu=NULL still synthesizes valid default IPT output DM
+        cin.rpu = None
+        self.assertEqual(self.lib.dovi_control_path(ctypes.byref(cin), ctypes.byref(cout)), 0)
+        self.assertEqual(cout.dm_bytes_len, 78)
+        self.assertEqual(cout.dm_bytes[61], 2)
+        self.assertEqual(cout.md_reg3.size, 21)
+        cin.rpu = ctypes.pointer(parsed)
+
+        # 3. LLDV YUV422: mode=2, DIAG_CTRL=0x20, Q15 BT.2020 rgb2yuv
+        cin.dst_format = 3
+        cin.use_ll_flag = True
+        cin.ll_rgb_desired = False
+        self.assertEqual(self.lib.dovi_control_path(ctypes.byref(cin), ctypes.byref(cout)), 0)
+        self.assertEqual(cout.core3_op_mode, 2)
+        self.assertEqual(cout.core3_diag_ctrl, 0x20)
+        self.assertEqual(cout.dm_reg3.ipt_scale, 0x0DB0)
+        self.assertEqual(cout.dm_reg3.ipt_off1, 0x0100)
+        self.assertEqual(cout.dm_reg3.output_range1, 0x00010000)
+        self.assertEqual(cout.dm_reg3.rgb2yuv_coeff_reg1, 0x4A421CC5)
+        self.assertEqual(cout.dm_reg3.rgb2yuv_coeff_reg5, 0x000FFB7E)
+
+        # 4. LLDV RGB444: mode=2, DIAG_CTRL=0x03, Q0 identity rgb2yuv
+        cin.ll_rgb_desired = True
+        self.assertEqual(self.lib.dovi_control_path(ctypes.byref(cin), ctypes.byref(cout)), 0)
+        self.assertEqual(cout.core3_op_mode, 2)
+        self.assertEqual(cout.core3_diag_ctrl, 0x03)
+        self.assertEqual(cout.dm_reg3.ipt_scale, 0x0FFF)
+        self.assertEqual(cout.dm_reg3.output_range1, 0x00010000)
+        self.assertEqual(cout.dm_reg3.rgb2yuv_coeff_reg1, 0x00000001)
+        self.assertEqual(cout.dm_reg3.rgb2yuv_coeff_reg2, 0x00000000)
+        self.assertEqual(cout.dm_reg3.rgb2yuv_coeff_reg3, 0x00000001)
+        self.assertEqual(cout.dm_reg3.rgb2yuv_coeff_reg4, 0x00000000)
+        self.assertEqual(cout.dm_reg3.rgb2yuv_coeff_reg5, 0x00000001)
+
+        # 5. HDR10: mode=2, DIAG_CTRL=0, Q15 BT.2020 rgb2yuv
+        cin.dst_format = 1
+        cin.use_ll_flag = False
+        cin.ll_rgb_desired = False
+        self.assertEqual(self.lib.dovi_control_path(ctypes.byref(cin), ctypes.byref(cout)), 0)
+        self.assertEqual(cout.core3_op_mode, 2)
+        self.assertEqual(cout.core3_diag_ctrl, 0)
+        self.assertEqual(cout.dm_reg3.rgb2yuv_coeff_reg1, 0x4A421CC5)
+        self.assertEqual(cout.dm_reg3.rgb2yuv_coeff_reg5, 0x000FFB7E)
+
+        # 6. SDR8: mode=4, DIAG_CTRL=0, BT.709 b2a & Q15 BT.709 rgb2yuv
+        cin.dst_format = 2
+        self.assertEqual(self.lib.dovi_control_path(ctypes.byref(cin), ctypes.byref(cout)), 0)
+        self.assertEqual(cout.core3_op_mode, 4)
+        self.assertEqual(cout.core3_diag_ctrl, 0)
+        self.assertEqual(cout.dm_reg3.eotf_param2, 0x01900000)
+        self.assertEqual(cout.dm_reg3.rgb2yuv_coeff_reg1, 0x4E531749)
+        self.assertEqual(cout.dm_reg3.rgb2yuv_coeff_reg5, 0x000FFADC)
 
 
 if __name__ == "__main__":
