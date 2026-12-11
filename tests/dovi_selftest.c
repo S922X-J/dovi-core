@@ -630,6 +630,58 @@ static void test_vsem_trims_and_g2l(void)
 	/* Trims must alter midtone I and chroma scale S relative to untrimmed curve */
 	assert(lut_trim.tm_lut_i[128] != lut_base.tm_lut_i[128]);
 	assert(lut_trim.tm_lut_s[128] != lut_base.tm_lut_s[128]);
+
+	/* 4. TM LUT edge cases: fits+neutral trim, degenerate+trim, knee>t_max, s_max<=knee */
+	{
+		struct dovi_dm_lut_ipcore lut_id, lut_edge;
+		struct dovi_trim_params t;
+		dovi_fill_identity_lut(&lut_id);
+
+		/* Source fits target (62..3079 inside 62..3696) + neutral trim stays identity in range */
+		memset(&t, 0, sizeof(t));
+		t.src_min_pq = 62;
+		t.src_max_pq = 3079;
+		t.trim_slope = 2048;
+		t.trim_offset = 2048;
+		t.trim_power = 2048;
+		t.trim_chroma_wt = 2048;
+		t.trim_sat_gain = 2048;
+		t.has_trim = true;
+		dovi_fill_tm_lut_ext(&t, 62, 3696, &lut_edge);
+		/* i=374 (x=2997) -> word 187 low 15 bits; i=408 (x=3270) -> word 204 low 15 bits */
+		assert((lut_edge.tm_lut_i[187] & 0x7fffu) == 2997u);
+		assert((lut_edge.tm_lut_i[204] & 0x7fffu) == 3270u);
+		assert(lut_edge.tm_lut_s[187] == 0x08001000u);
+
+		/* Degenerate range + trim must return exact identity LUT */
+		t.src_min_pq = 3000;
+		t.src_max_pq = 3000;
+		t.trim_slope = 2500;
+		dovi_fill_tm_lut_ext(&t, 62, 3696, &lut_edge);
+		assert(memcmp(&lut_edge, &lut_id, sizeof(lut_id)) == 0);
+		t.src_min_pq = 62;
+		t.src_max_pq = 3079;
+		dovi_fill_tm_lut_ext(&t, 3000, 2000, &lut_edge);
+		assert(memcmp(&lut_edge, &lut_id, sizeof(lut_id)) == 0);
+
+		/* knee (= s_min) > t_max must clamp at t_max (never exceed t_max) */
+		dovi_fill_tm_lut(2500, 3500, 62, 2000, &lut_edge);
+		for (uint32_t i = 0; i < 256u; i++) {
+			uint16_t a = (uint16_t)(lut_edge.tm_lut_i[i] & 0x7fffu);
+			uint16_t b = (uint16_t)((lut_edge.tm_lut_i[i] >> 15) & 0x7fffu);
+			assert(a <= 2000u && b <= 2000u);
+		}
+
+		/* s_max <= knee with s_min < t_min must smoothly follow min(x, t_max), no jump */
+		dovi_fill_tm_lut(10, 2000, 100, 3000, &lut_edge);
+		for (uint32_t i = 0; i < 512u; i++) {
+			uint32_t x = (i * 4095u + 255u) / 511u;
+			uint32_t exp_y = (x <= 100u) ? 100u : ((x < 3000u) ? x : 3000u);
+			uint32_t word = lut_edge.tm_lut_i[i >> 1];
+			uint32_t got_y = (i & 1u) ? ((word >> 15) & 0x7fffu) : (word & 0x7fffu);
+			assert(got_y == exp_y);
+		}
+	}
 }
 
 int main(void)

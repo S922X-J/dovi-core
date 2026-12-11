@@ -835,8 +835,8 @@ void dovi_fill_tm_lut(uint16_t src_min_pq, uint16_t src_max_pq,
 
 		if (x <= t_min) {
 			y = t_min;
-		} else if (x <= knee) {
-			y = x;
+		} else if (x <= knee || s_max <= knee) {
+			y = (x < t_max) ? x : t_max;
 		} else if (x >= s_max) {
 			y = t_max;
 		} else {
@@ -1034,7 +1034,8 @@ void dovi_fill_tm_lut_ext(const struct dovi_trim_params *trim,
 {
 	if (!lut)
 		return;
-	if (!trim) {
+	if (!trim || trim->src_max_pq <= trim->src_min_pq ||
+	    tgt_max_pq <= tgt_min_pq) {
 		dovi_fill_identity_lut(lut);
 		return;
 	}

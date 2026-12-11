@@ -824,6 +824,57 @@ class CleanDoviTests(unittest.TestCase):
         self.assertEqual(cout.dm_reg1.s_range, 65535)
         self.assertEqual(cout.dm_reg1.s_range_inverse, 0xFFFFFFFF // 65535)
 
+    def test_tm_lut_edge_cases_and_neutral_trim(self):
+        # Verify LLDV control path with source fitting target + neutral L2 trim
+        # stays identity within [t_min, t_max] instead of stretching to t_max.
+        parsed = DoviRpuParsed()
+        parsed.has_dm = True
+        parsed.dm.signal_color_space = 0
+        parsed.dm.signal_bit_depth = 12
+        parsed.dm.signal_full_range_flag = 1
+        parsed.dm.source_min_pq = 62
+        parsed.dm.source_max_pq = 3079
+        parsed.dm.num_ext_blocks = 1
+        # L2 trim targeting 3696 PQ with neutral 2048 controls
+        blk = parsed.dm.ext_blocks[0]
+        blk.level = 2
+        blk.length = 14
+        vals = [3696, 2048, 2048, 2048, 2048, 2048, 2048]
+        for idx, val in enumerate(vals):
+            blk.payload[2 * idx] = (val >> 8) & 0xFF
+            blk.payload[2 * idx + 1] = val & 0xFF
+
+        # VSVDB v2 with t_min_pq=60 (code 3 -> 3*20=60), t_max_pq=3680 (code 25 -> 2055+25*65=3680)
+        vsvdb_hi = bytes([0xEB, 0x01, 0x46, 0xD0, 0x00, 0x45, 0x18, 0xCA, 0x5C, 0x80, 0xA8, 0x35])
+        vsvdb_arr = (ctypes.c_uint8 * len(vsvdb_hi))(*vsvdb_hi)
+        cin = DoviCtrlInput(
+            src_format=0,
+            dst_format=3,  # FORMAT_DOVI_LL
+            video_width=3840,
+            video_height=2160,
+            vout_width=3840,
+            vout_height=2160,
+            use_ll_flag=True,
+            ll_rgb_desired=False,
+            el_enabled=False,
+            el_halfsize=False,
+            dovi2hdr10_nomapping=False,
+            rpu=ctypes.pointer(parsed),
+            hdr10_in=None,
+            vsvdb=vsvdb_arr,
+            vsvdb_len=len(vsvdb_hi),
+            osd_width=1920,
+            osd_height=1080,
+        )
+        cout = DoviCtrlOutput()
+        self.assertEqual(
+            self.lib.dovi_control_path(ctypes.byref(cin), ctypes.byref(cout)), 0
+        )
+        # i=374 (x=2997) -> word 187 low 15 bits must remain 2997 (not stretched)
+        self.assertEqual(cout.dm_lut1.tm_lut_i[187] & 0x7FFF, 2997)
+        self.assertEqual(cout.dm_lut1.tm_lut_i[204] & 0x7FFF, 3270)
+        self.assertEqual(cout.dm_lut1.tm_lut_s[187], 0x08001000)
+
 
 if __name__ == "__main__":
     unittest.main()
