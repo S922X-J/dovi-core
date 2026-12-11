@@ -22,31 +22,34 @@ On Amlogic G12A/G12B (`S905X2`, `S922X`, `S922X-J`, `A311D`), all VPU and Dolby 
 
 ## 4.2 Global VIU, VPP, and Path-Routing Registers `[VERIFIED-HW]` / `[OBSERVED-KO]`
 
-### Complete Mode-by-Mode VPU Register Table `[VERIFIED-HW]` / `[OBSERVED-KO]`
+### Complete Mode-by-Mode VPU Register Table `[OBSERVED-KO]` / `[INFERRED]`
 
-| Register | VCBUS | Phys Addr | TV-LED (`mode=5`)<br/>`[VERIFIED-HW]` | LLDV YUV422<br/>`[OBSERVED-KO]` | LLDV RGB444<br/>`[OBSERVED-KO]` | HDR10 (`mode=2`)<br/>`[OBSERVED-KO]` | SDR8 (`mode=4`)<br/>`[OBSERVED-KO]` | DV Off (SDR Teardown)<br/>`[VERIFIED-HW]` |
+| Register | VCBUS | Phys Addr | TV-LED (`mode=5`)<br/>`[OBSERVED-KO]`† | LLDV YUV422<br/>`[OBSERVED-KO]` | LLDV RGB444<br/>`[OBSERVED-KO]` | HDR10 (`mode=2`)<br/>`[OBSERVED-KO]` | SDR8 (`mode=4`)<br/>`[OBSERVED-KO]` | DV Off (SDR Teardown)<br/>`[INFERRED]`‡ |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `VIU_SW_RESET` | `0x1a01` | `0xff906804` | RMW pulse `BIT(1)` (C1A), `BIT(2)` (C2A) on 1st enable | same | same | same | same | `0` |
-| `DOLBY_PATH_CTRL` `[3:0]` | `0x1a0c` | `0xff906830` | `0x8 \| (!el<<1) \| (!osd1<<2) \| !vd1` (`0xb` OSD, `0xa` VD1+OSD, `0x8` FEL+OSD) | same | same | same | same | `0xf` (all bypass) |
+| `DOLBY_PATH_CTRL` `[3:0]` | `0x1a0c` | `0xff906830` | `0x8 \| ((!vd1 \|\| !el)<<1) \| (!osd1<<2) \| !vd1` (`0xb` OSD, `0xa` VD1+OSD, `0x8` FEL+OSD) | same | same | same | same | `0xf` (all bypass) |
 | `VPP_WRAP_OSD1_MATRIX_EN_CTRL` | `0x3d6d` | `0xff90f5b4` | **`0x00000000`** | **`0x00000000`** | **`0x00000000`** | **`0x00000000`** | **`0x00000000`** | **`0x00000001`** (unconditional!) |
-| `VPP_POST_BLEND_BLEND_DUMMY_DATA` | `0x3968` | `0xff90e5a0` | **`0x00008080`** | **`0x00008080`** | **`0x00008080`** | **`0x00008080`** | **`0x00008080`** | **`0x00108080`** |
-| `VPP_DUMMY_DATA1` | `0x1d69` | `0xff9075a4` | `0x00080200` | `0x00080200` | `0x00080200` | `0x00080200` | `0x00080200` | `0x00108080` (or valid saved) |
+| `VPP_POST_BLEND_BLEND_DUMMY_DATA` | `0x3968` | `0xff90e5a0` | **`0x00008080`** | **`0x00008080`** | **`0x00008080`** | **`0x00008080`** | **`0x00008080`** | **`0x00108080`** (fallback) |
+| `VPP_DUMMY_DATA1` | `0x1d69` | `0xff9075a4` | `0x00080200` | `0x00080200` | `0x00080200` | `0x00080200` | `0x00080200` | `0x00108080` (fallback) |
 | `VPP_VADJ_CTRL` | `0x1d40` | `0xff907500` | `0x00000000` | `0x00000000` | `0x00000000` | `0x00000000` | `0x00000000` | **`0x00000002`** (`BIT(1)`) |
 | `VPP_GAINOFF_CTRL0` | `0x1d6a` | `0xff9075a8` | `0x00000000` | `0x00000000` | `0x00000000` | `0x00000000` | `0x00000000` | save/restore (`0`) |
 | `VPP_DOLBY_CTRL` | `0x1d93` | `0xff90764c` | **`0x00000008`** | **`0x000000ca`** | **`0x00000008`** | **`0x00000008`** | **`0x00000008`** | **`0x00000000`** |
 | `VPP_MATRIX_CTRL` | `0x1d5f` | `0xff90757c` | **`0x00000000`** | **`0x00000001`** | **`0x00000000`** | **`0x00000000`** | **`0x00000000`** | **`0x00000000`** |
 | `VPP_MATRIX_CLIP` | **`0x1d58`** | **`0xff907560`** | unchanged | `(old & ~0xf8) \| 0x40` | unchanged | unchanged | unchanged | save/restore |
 
-### Critical Silicon Quirks Uncovered During G12B Hardware Bring-Up `[VERIFIED-HW]`
+*†Programmed values `[OBSERVED-KO]`; end-to-end Core 2A -> Core 3 TV-LED visual output is `[VERIFIED-HW]` (`IMG_0691.HEIC`).*
+*‡Planned SDR teardown restore values `[INFERRED]`, pending `meson-drm.ko` rebuild and live verification. In the initial live teardown test (`IMG_0689.HEIC`, `[VERIFIED-HW]`), naive save/restore left the SDR console bright green with observed post-exit `/dev/mem` readback `0x3d6d=0x0`, `0x3968=0x8080`, `0x1d69=0x80200`, `0x1d40=0x0`, `0x1d6a=0x0`, `0x1d5f=0x0`, `0x1d58=0x0` (while `0x1d93=0x0`, `0x1a0c=0xf`).*
 
-1. **`VPP_WRAP_OSD1_MATRIX_EN_CTRL` (`0x3d6d` / `0xff90f5b4`) Reads-As-Zero on G12B (`[VERIFIED-HW]` Readback; `[INFERRED]` Cause):**
+### Critical Silicon Quirks Uncovered During G12B Hardware Bring-Up `[VERIFIED-HW]` / `[INFERRED]`
+
+1. **`VPP_WRAP_OSD1_MATRIX_EN_CTRL` (`0x3d6d` / `0xff90f5b4`) Reads-As-Zero on G12B (`[VERIFIED-HW]` Readback; `[INFERRED]` Cause & Planned Fix):**
    - Mainline `meson_viu_init()` writes `BIT(0) = 1` to `0x3d6d` so SDR `OSD1` (`XRGB8888`) converts from `RGB709 -> YUV709` limited (`+16, +128, +128`) before VPP blending.
    - When Core 2A is active, `0x3d6d` **must** be cleared to `0` so raw sRGB feeds Core 2A (`dm_reg2.y2rgb = Identity`). Leaving `0x3d6d = 1` feeds `(16, 128, 128)` black into Core 2A, turning the entire screen background bright green/cyan.
-   - **Silicon Trap:** On G12B (`S922X-J`), live `/dev/mem` reads across the entire `VPP_WRAP_OSD1_MATRIX_*` block (`0x3d60..0x3d6d`) **always return `0x00000000`** even immediately after writing `BIT(0) = 1` (`[VERIFIED-HW]`; whether the RTL implements `0x3d60..0x3d6d` as write-only or gates readback behind a shadow/clock domain is `[INFERRED]`, as vendor `osd_hw.c` still lists `0x3d6d` in its register dump array). Saving `readl(0x3d6d)` (`0`) and restoring `0` on DV exit leaves `OSD1` RGB->YUV disabled in SDR mode, turning `fbcon` `(0,0,0)` into YUV `(0,0,0)` = bright green screen. Teardown **must unconditionally write `BIT(0) = 1`** to `0x3d6d`.
-2. **G12B Postblend Neutral Background (`VPP_POST_BLEND_BLEND_DUMMY_DATA` `0x3968` / `0xff90e5a0`, `[VERIFIED-HW]`):**
+   - **Silicon Trap:** On G12B (`S922X-J`), live `/dev/mem` reads across the entire `VPP_WRAP_OSD1_MATRIX_*` block (`0x3d60..0x3d6d`) **always return `0x00000000`** even immediately after writing `BIT(0) = 1` (`[VERIFIED-HW]`; whether the RTL implements `0x3d60..0x3d6d` as write-only or gates readback behind a shadow/clock domain is `[INFERRED]`, as vendor `osd_hw.c` still lists `0x3d6d` in its register dump array). Saving `readl(0x3d6d)` (`0`) and restoring `0` on DV exit left `OSD1` RGB->YUV disabled in SDR mode (`IMG_0689.HEIC` green SDR console, `[VERIFIED-HW]`). The planned teardown fix (`[INFERRED]`, pending rebuild and live test) unconditionally writes `BIT(0) = 1` to `0x3d6d`.
+2. **G12B Postblend Neutral Background (`VPP_POST_BLEND_BLEND_DUMMY_DATA` `0x3968` / `0xff90e5a0`, `[VERIFIED-HW]` Active / `[INFERRED]` Teardown Fallback):**
    - On G12A/G12B (`!legacy_vpp`), the active VPP postblend background register is `0x3968` (`VPP_DUMMY_DATA1` `0x1d69` is legacy GX/GXL VPP).
    - During DV/IPT operation, `0x3968` **must** be `0x00008080` (`I = 0x00, P = 0x80, T = 0x80` neutral IPT black; `0x00000000` corresponds to `P = -0.5, T = -0.5` saturated green).
-   - Because mainline `meson_vpp_init()` leaves `0x3968` uninitialized at boot, teardown **must** restore `0x00108080` (`Y = 0x10, Cb = 0x80, Cr = 0x80` SDR YUV black) whenever any saved value is `0` or `0x8080`, and restore `VPP_VADJ_CTRL` (`0x1d40`) `BIT(1)` (`VPP_MINUS_BLACK_LVL_VADJ1_ENABLE`).
+   - Because mainline `meson_vpp_init()` leaves `0x3968` and `0x1d69` uninitialized at boot, live post-exit `/dev/mem` readback (`[VERIFIED-HW]`) observed stale `0x3968 = 0x8080`, `0x1d69 = 0x80200`, and `0x1d40 = 0x0`. The planned teardown fix (`[INFERRED]`, pending rebuild and live test) falls back to `0x00108080` (`Y = 0x10, Cb = 0x80, Cr = 0x80` SDR YUV black) whenever saved values are `0` or DV-active (`0x8080`/`0x80200`), and restores `VPP_VADJ_CTRL` (`0x1d40`) `BIT(1)` (`VPP_MINUS_BLACK_LVL_VADJ1_ENABLE`).
 3. **`DOLBY_PATH_CTRL` (`0x1a0c` / `0xff906830`) Active-Low Bypass Bits (`[VERIFIED-HW]`):**
    - Bits `[3:0]` control path bypass (`1 = bypass core`, `0 = route plane through core`):
      - `BIT(0)`: `VD1` Base Layer -> Core 1A (`MUST be 1` whenever `!vd1_enabled` so an unclocked/idle Core 1A does not stall VPP!).
@@ -160,15 +163,17 @@ For deep-color (>8b) **and** 8-bit TV-LED RGB tunneling (`MEDIA_BUS_FMT_RGB888_1
 
 ---
 
-## 4.6 Concrete G12B Hardware Register Snapshots (`3840x2160`) `[VERIFIED-HW]` / `[OBSERVED-KO]`
+## 4.6 Concrete G12B Programmed Register Vectors (`3840x2160`) `[OBSERVED-KO]`
 
-### Snapshot 4A: 4K (`3840x2160`) TV-LED `mode=5` (OSD1 + Core 2A + Core 3) `[VERIFIED-HW]`
+### Snapshot 4A: 4K (`3840x2160`) TV-LED `mode=5` Expected Programmed Registers (OSD1 + Core 2A + Core 3) `[OBSERVED-KO]`
 
-Live-verified on Ugoos AM6B+ (`root@10.11.0.22`) driving an LG OLED in Dolby Vision mode (`IMG_0691.HEIC`, pitch-black background, crisp white console text, accurate ARGB8888 OSD swatches):
+Expected register values programmed by `meson_dovi_hw.c` (`[OBSERVED-KO]`; no live `/dev/mem` register dump was captured *during* active TV-LED—live `/dev/mem` readback was only captured post-exit). The resulting end-to-end visual output on Ugoos AM6B+ + LG OLED is `[VERIFIED-HW]` (`IMG_0691.HEIC`: active LG Dolby Vision badge, pitch-black background, crisp white console text, and accurate ARGB8888 OSD swatches):
 
 ```text
 # VPP / VIU / Path Mux (OSD1 active, VD1 idle/bypassed -> DOLBY_PATH_CTRL = 0x0b)
-0xff90f5b4 (0x3d6d VPP_WRAP_OSD1_MATRIX_EN_CTRL)    = 0x00000000
+# Note: 0x3d6d always reads back 0x00000000 on G12B, so 0x00000000 is the
+# software-programmed write, never readback evidence.
+0xff90f5b4 (0x3d6d VPP_WRAP_OSD1_MATRIX_EN_CTRL)    = 0x00000000  (write; readback is always 0)
 0xff90e5a0 (0x3968 VPP_POST_BLEND_BLEND_DUMMY_DATA) = 0x00008080
 0xff907500 (0x1d40 VPP_VADJ_CTRL)                   = 0x00000000
 0xff9075a8 (0x1d6a VPP_GAINOFF_CTRL0)               = 0x00000000

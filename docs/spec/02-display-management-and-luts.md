@@ -51,26 +51,26 @@ Dolby Vision uses two distinct LMS crosstalk matrices `CT(c) = (1 - 2c) * I + c 
    - **Critical Core 1A Rule (`CommitMds2KsIMap` `0xebb0..0xece8`, `CommitIptRgb2LmsM33` `0xef74`):** When Core 3 runs `mode=5` OMap (or LLDV/HDR10/SDR), Core 1A **must not** bypass IMap (`core1_bypass_imap = false`) on Profile 5. Instead, Core 1A converts `IPT -> LMS_0.02` via `y2rgb = dm->ycc_to_rgb_coef`, then applies **`a2b = CT(0.04) * inv(CT(0.02))`** (`{15686, 349, 349}` Q14) and `c2d = k_lms_to_ipt_q12` so Profile 5 video blends with Core 2A OSD in `4%`-crosstalk VPP IPT. Bypassing Core 1A IMap would double-apply `CT(0.02) * inv(CT(0.04))` in Core 3!
    - **Critical Core 3 TV-LED `mode=5` Rule (`CommitSigEnv2KsOMap` `0xf9d0..0x10024`):** Core 3 converts blended VPP `4%`-CT IPT -> LMS via `d2c = k_ipt_to_lms_q15`, applies **`b2a = CT(0.02) * inv(CT(0.04))`** (`{17129, -373, -373}` Q14), and re-encodes 12-bit full-range `2%`-CT IPT via `rgb2yuv = k_lms_to_ipt_q12`, matching `rgb_to_lms_coef = CT(0.02)` advertised to the TV in `md_reg3`.
 
-### Canonical Fixed-Point Matrices `[VERIFIED-HW]` / `[OBSERVED-KO]`
+### Canonical Fixed-Point Matrices `[OBSERVED-KO]`
 
-All D65-preserving matrices satisfy per-row sum `= 2^shift` (`±1` LSB rounding) for white/neutral preservation (preventing red/green tint errors):
+All D65-preserving matrices satisfy per-row sum `= 2^shift` (`±1` LSB rounding) for white/neutral preservation (preventing red/green tint errors). Individual matrix coefficients are `[OBSERVED-KO]` (or `[INFERRED]` for the clean-room D65 `k_bt709_rgb_to_lms_q14` preset); the Core 2A -> Core 3 TV-LED chain is end-to-end visually consistent on AM6B+ / LG OLED (`IMG_0691.HEIC`, `[VERIFIED-HW]`), whereas `k_lms_to_ipt_q12` also feeds Core 1A `c2d` (currently under active `VD1` debug):
 
 | Matrix Symbol | Stage / Mode | Shift | Row-Major `int16_t[9]` Coefficients | Packed `u32[0..4]` (Hex) | Provenance |
 | --- | --- | :---: | --- | --- | --- |
-| `k_lms_to_ipt_q12` | Core 1A/2A `c2d`, Core 3 TV-LED `rgb2yuv` | `12` | `1638, 1638, 819,`<br/>`18248, -19870, 1622,`<br/>`3300, 1463, -4763` | `0x06660666, 0x47480333,`<br/>`0x0656b262, 0x05b70ce4,`<br/>`0x000ced65` | `[VERIFIED-HW]` |
-| `k_ipt_to_lms_q15` | Core 3 `d2c` (all active OMap modes) | `15` | `32767, 3196, 6725,`<br/>`32767, -3731, 4365,`<br/>`32767, 1069, -22180` | `0x0c7c7fff, 0x7fff1a45,`<br/>`0x110df16d, 0x042d7fff,`<br/>`0x000fa95c` | `[VERIFIED-HW]` |
-| `k_lms_ct_ratio_q14` | Core 3 TV-LED `mode=5` `b2a` (`CT(0.02)*inv(CT(0.04))`) | `14` | `17129, -373, -373,`<br/>`-373, 17129, -373,`<br/>`-373, -373, 17129` | `0xfe8b42e9, 0xfe8bfe8b,`<br/>`0xfe8b42e9, 0xfe8bfe8b,`<br/>`0x000e42e9` | `[VERIFIED-HW]` |
+| `k_lms_to_ipt_q12` | Core 1A/2A `c2d`, Core 3 TV-LED `rgb2yuv` | `12` | `1638, 1638, 819,`<br/>`18248, -19870, 1622,`<br/>`3300, 1463, -4763` | `0x06660666, 0x47480333,`<br/>`0x0656b262, 0x05b70ce4,`<br/>`0x000ced65` | `[OBSERVED-KO]`† |
+| `k_ipt_to_lms_q15` | Core 3 `d2c` (all active OMap modes) | `15` | `32767, 3196, 6725,`<br/>`32767, -3731, 4365,`<br/>`32767, 1069, -22180` | `0x0c7c7fff, 0x7fff1a45,`<br/>`0x110df16d, 0x042d7fff,`<br/>`0x000fa95c` | `[OBSERVED-KO]`† |
+| `k_lms_ct_ratio_q14` | Core 3 TV-LED `mode=5` `b2a` (`CT(0.02)*inv(CT(0.04))`) | `14` | `17129, -373, -373,`<br/>`-373, 17129, -373,`<br/>`-373, -373, 17129` | `0xfe8b42e9, 0xfe8bfe8b,`<br/>`0xfe8b42e9, 0xfe8bfe8b,`<br/>`0x000e42e9` | `[OBSERVED-KO]`† |
 | `k_lms_inv_ct_ratio_q14` | Core 1A Profile 5 `a2b` (`CT(0.04)*inv(CT(0.02))`) | `14` | `15686, 349, 349,`<br/>`349, 15686, 349,`<br/>`349, 349, 15686` | `0x015d3d46, 0x015d015d,`<br/>`0x015d3d46, 0x015d015d,`<br/>`0x000e3d46` | `[OBSERVED-KO]` |
-| `k_bt709_rgb_to_lms_q14` | Core 2A OSD `a2b` (BT.709 -> 4%-CT LMS) | `14` | `5638, 9601, 1145,`<br/>`2736, 11761, 1887,`<br/>`279, 1491, 14614` | `0x25811606, 0x0ab00479,`<br/>`0x075f2df1, 0x05d30117,`<br/>`0x000e3916` | `[VERIFIED-HW]` |
+| `k_bt709_rgb_to_lms_q14` | Core 2A OSD `a2b` (BT.709 -> 4%-CT LMS) | `14` | `5638, 9601, 1145,`<br/>`2736, 11761, 1887,`<br/>`279, 1491, 14614` | `0x25811606, 0x0ab00479,`<br/>`0x075f2df1, 0x05d30117,`<br/>`0x000e3916` | `[INFERRED]`† |
 | `k_lms_to_bt2020_rgb_q12` | Core 3 LLDV / HDR10 `b2a` (D65 row sum `4096`) | `12` | `14084, -10855, 867,`<br/>`-3071, 7378, -211,`<br/>`100, -416, 4412` | `0xd5993704, 0xf4010363,`<br/>`0xff2d1cd2, 0xfe600064,`<br/>`0x000c113c` | `[OBSERVED-KO]` |
 | `k_bt2020_rgb_to_ycc_q15` | Core 3 LLDV YUV422 / HDR10 `rgb2yuv` | `15` | `7365, 19010, 1662,`<br/>`-4005, -10336, 14339,`<br/>`14339, -13187, -1154` | `0x4a421cc5, 0xf05b067e,`<br/>`0x3803d7a0, 0xcc7d3803,`<br/>`0x000ffb7e` | `[OBSERVED-KO]` |
 | `k_lms_to_bt709_rgb_q12` | Core 3 SDR8 / SDR10 `b2a` | `12` | `19723, -16169, 543,`<br/>`-4603, 9575, -876,`<br/>`93, -668, 4671` | `0xc0d74d0b, 0xee05021f,`<br/>`0xfc942567, 0xfd64005d,`<br/>`0x000c123f` | `[OBSERVED-KO]` |
 | `k_bt709_rgb_to_ycc_q15` | Core 3 SDR8 / SDR10 `rgb2yuv` | `15` | `5961, 20051, 2023,`<br/>`-3288, -11054, 14339,`<br/>`14339, -13026, -1316` | `0x4e531749, 0xf32807e7,`<br/>`0x3803d4d2, 0xcd1e3803,`<br/>`0x000ffadc` | `[OBSERVED-KO]` |
 | `k_identity_q0` | Core 3 LLDV RGB444 `rgb2yuv` | `0` | `1, 0, 0, 0, 1, 0, 0, 0, 1` | `0x00000001, 0x00000000,`<br/>`0x00000001, 0x00000000,`<br/>`0x00000001` | `[OBSERVED-KO]` |
-| `k_out_dm_ipt_to_lms_q13` | TV-LED Output DM `ycc_to_rgb_coef` (`Inv(LMS->IPT)`) | `13` | `8192, 799, 1681,`<br/>`8192, -933, 1091,`<br/>`8192, 267, -5545` | Serialized as `9 * BE16` in `md_reg3` | `[VERIFIED-HW]` |
-| `k_out_dm_ct02_q14` | TV-LED Output DM `rgb_to_lms_coef` (`CT(0.02)`) | `14` | `15729, 328, 328,`<br/>`328, 15729, 328,`<br/>`328, 328, 15729` | Serialized as `9 * BE16` in `md_reg3` | `[VERIFIED-HW]` |
+| `k_out_dm_ipt_to_lms_q13` | TV-LED Output DM `ycc_to_rgb_coef` (`Inv(LMS->IPT)`) | `13` | `8192, 799, 1681,`<br/>`8192, -933, 1091,`<br/>`8192, 267, -5545` | Serialized as `9 * BE16` in `md_reg3` | `[OBSERVED-KO]`† |
+| `k_out_dm_ct02_q14` | TV-LED Output DM `rgb_to_lms_coef` (`CT(0.02)`) | `14` | `15729, 328, 328,`<br/>`328, 15729, 328,`<br/>`328, 328, 15729` | Serialized as `9 * BE16` in `md_reg3` | `[OBSERVED-KO]`† |
 
-*(Note: Core 2A `k_bt709_rgb_to_lms_q14` in `src/dovi_ctrl.c` uses D65-balanced `{5638, 9601, 1145; ...}` -> `0x25811606..0x000e3916`, live-verified in `IMG_0691.HEIC` with pure white borders and accurate OSD swatches; vendor `dovi.ko` also has a slightly different BT.709 preset `0x21ef1442..0x000e3c78`.)*
+*†End-to-end visually consistent via the Core 2A -> Core 3 TV-LED path (`IMG_0691.HEIC`, `[VERIFIED-HW]`); individual register words were not read back live during TV-LED. Vendor `dovi.ko` uses a slightly different BT.709 OSD preset `0x21ef1442..0x000e3c78` (`[OBSERVED-KO]`) vs the clean-room D65 `{5638, 9601, 1145; ...}` preset (`[INFERRED]`) programmed in `0056`.*
 
 ---
 
@@ -103,9 +103,9 @@ Derived registers:
 | `24` | `0x331e` | `c2d_off` | `0x00000000` |
 | `25..26` | `0x331f..0x3320` | `active_left_top`, `active_bottom_right` | L5 `((top << 16) \| left)`, `((bot << 16) \| right)` (`0` if L5 absent) |
 
-### Core 2A Graphics DM Layout (`dm_reg_ipcore2`, `96 B` / `24 * u32`, VCBUS `0x3406..0x341d`) `[VERIFIED-HW]`
+### Core 2A Graphics DM Layout (`dm_reg_ipcore2`, `96 B` / `24 * u32`, VCBUS `0x3406..0x341d`) `[OBSERVED-KO]`
 
-Configured identically across all DV/HDR10/SDR modes for 8-bit full-range sRGB `OSD1` (with `VPP_WRAP_OSD1_MATRIX_EN_CTRL = 0`):
+Programmed identically across all DV/HDR10/SDR modes for 8-bit full-range sRGB `OSD1` (with `VPP_WRAP_OSD1_MATRIX_EN_CTRL = 0`; end-to-end visually consistent via the Core 2A -> Core 3 TV-LED path in `IMG_0691.HEIC`, `[VERIFIED-HW]`):
 
 | Word | VCBUS | Field | Exact Value (`3840x2160` OSD) | Notes |
 | ---: | --- | --- | --- | --- |
@@ -171,9 +171,9 @@ Core 3 (`DOLBY_CORE3_REG_START = 0x3600`) converts blended 12-bit 4%-CT VPP IPT 
    - `[OBSERVED-KO]` (`amdv.c:1756-1770` `get_mute_type`, `amdv_hw.c:4877-4903`, `hdmi_tx_hw.c:145`): Vendor G12B runs `mode=2/3/4` with `CORE3_DIAG_CTRL = 0`, `VPP_MATRIX_CTRL = 0`, and `VPP_DOLBY_CTRL = 0x08` while feeding YUV-only `hdmitx`, and classifies modes `2/3/4` as `MUTE_TYPE_YUV` (muted by zeroing `dm_reg3[16..17]`). From this it is **`[INFERRED]`** that Core 3 executes its internal 12-bit `rgb2yuv` stage (`dm_reg3[18..25]`) in RTL when `CORE3_DIAG_CTRL == 0` and outputs YUV directly to VENC.
    - `[OBSERVED-KO]` (`amdv_hw.c:3087-3132`, `amcsc.c:2952-3010`): When `CORE3_DIAG_CTRL == 0x20` (`LLDV YUV422`) or `0x03` (`LLDV RGB444`), Core 3 taps its diagnostic `(G, B, R)` bus *before* internal `rgb2yuv`; `LLDV RGB444` sends RGB straight to HDMI, whereas `LLDV YUV422` converts `(G, B, R) -> YUV` in VPP's post-matrix (`VPP_DOLBY_CTRL = 0xca`, `VPP_MATRIX_CTRL = 1`; see Part 4 §4.4).
 
-### Bit-Exact Core 3 Mode and `dm_reg3[0..25]` Register Table `[VERIFIED-HW]` / `[OBSERVED-KO]`
+### Bit-Exact Core 3 Mode and `dm_reg3[0..25]` Register Table `[OBSERVED-KO]`
 
-| Idx | VCBUS | Field | TV-LED `mode=5`<br/>`[VERIFIED-HW]` | Legacy `mode=1`<br/>`[OBSERVED-KO]` | LLDV YUV422<br/>`[OBSERVED-KO]` | LLDV RGB444<br/>`[OBSERVED-KO]` | HDR10 `mode=2`<br/>`[OBSERVED-KO]` | SDR8 `mode=4` (`3`=10b)<br/>`[OBSERVED-KO]` |
+| Idx | VCBUS | Field | TV-LED `mode=5`<br/>`[OBSERVED-KO]`† | Legacy `mode=1`<br/>`[OBSERVED-KO]` | LLDV YUV422<br/>`[OBSERVED-KO]` | LLDV RGB444<br/>`[OBSERVED-KO]` | HDR10 `mode=2`<br/>`[OBSERVED-KO]` | SDR8 `mode=4` (`3`=10b)<br/>`[OBSERVED-KO]` |
 | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | — | `0x3601` | `CORE3_REG_START+1` | **`0x00000005`** | `0x00000001` | **`0x00000002`** | **`0x00000002`** | **`0x00000002`** | **`0x00000004`** (`3`) |
 | — | `0x36f7` | `CORE3_SWAP_CTRL6` | **`0x10000000`** | `0x10000000` | `0x00000000` | `0x00000000` | `0x00000000` | `0x00000000` |
@@ -204,5 +204,7 @@ Core 3 (`DOLBY_CORE3_REG_START = 0x3600`) converts blended 12-bit 4%-CT VPP IPT 
 | `23` | `0x361d` | `rgb2yuv_off0` | **`0x00000000`** | `0x00000000` | **`0x00000100`** | **`0x00000000`** | **`0x00000100`** | **`0x00000100`** |
 | `24` | `0x361e` | `rgb2yuv_off1` | `0x00000800` | `0x00000000` | `0x00000800` | `0x00000000` | `0x00000800` | `0x00000800` |
 | `25` | `0x361f` | `rgb2yuv_off2` | `0x00000800` | `0x00000000` | `0x00000800` | `0x00000000` | `0x00000800` | `0x00000800` |
+
+*†End-to-end visually consistent via the Core 2A -> Core 3 TV-LED path (`IMG_0691.HEIC`, `[VERIFIED-HW]`); individual `dm_reg3` words were not read back live during TV-LED.*
 
 *\*`[INFERRED]` RTL Width Check on `0x3616` (`0xff90d858`): `dovi.ko` (`0xfe64..0xfeb0`) computes `output_range1 = (span << 16) / ((1 << bd) - 1) = 0x00010000` for full-range Core 3 RGB (`0x0000fff0` only on TV-LED IPT `0xfc4c`). During live LLDV/HDR10 bring-up, verify `devmem 0xff90d858` readback: if G12B RTL implements `0x3616` as 16-bit `[15:0]`, `0x10000` wraps to `0` (which mutes Core 3 YUV) and must be clamped to `0x0000ffff`.*

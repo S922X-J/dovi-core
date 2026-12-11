@@ -151,9 +151,9 @@ Captured live from an LG OLED connected to Ugoos AM6B+:
 - **Decoded Fields:** `version = 2`, `length = 12`, `dm_version = 4`, `v2_interface = 2` (`std_mode = true`, `low_latency = true`), `supports_2160p60 = true`, `supports_yuv422_12bit = false`, `supports_backlight_ctrl = false`, `supports_global_dimming = false`, `supports_10b_12b_444 = 0`, `t_min_pq = 20`, `t_max_pq = 3030` (`0x0bd6`).
 - **Decoded Q26 Primaries:** `rx = 0x02b80000` (`0.6796875`), `ry = 0x01480000` (`0.3203125`), `gx = 0x010c0000` (`0.26171875`), `gy = 0x02c00000` (`0.6875`), `bx = 0x00980000` (`0.1484375`), `by = 0x00300000` (`0.046875`), `wx = 0x0140346e`, `wy = 0x0150e560`.
 
-### Vector 3B: VSIF Wire Packets for LG OLED (`dm_version = 4, eff_tmax_pq = 3030`) `[VERIFIED-HW]` / `[OBSERVED-KO]`
+### Vector 3B: VSIF Wire Packets for LG OLED (`dm_version = 4, eff_tmax_pq = 3030`) `[OBSERVED-KO]`
 
-- **31-Byte TV-LED Dolby VSIF (`[VERIFIED-HW]`, triggered LG OLED Dolby Vision badge in `IMG_0691.HEIC`):**
+- **31-Byte TV-LED Dolby VSIF (`[OBSERVED-KO]` packet construction; end-to-end LG OLED Dolby Vision trigger `[VERIFIED-HW]` in `IMG_0691.HEIC`):**
   ```text
   81 01 1b ea 46 d0 00 82 0b d6 00 00 00 00 00 00
   00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
@@ -169,9 +169,9 @@ Captured live from an LG OLED connected to Ugoos AM6B+:
   00 00 00 00 00 00 00 00 00 00 00 00
   ```
 
-### Vector 3C: Synthesized 78-Byte TV-LED Output IPT DM and 21-Word `md_reg3` `[VERIFIED-HW]`
+### Vector 3C: Synthesized 78-Byte TV-LED Output IPT DM and 21-Word `md_reg3` `[OBSERVED-KO]`
 
-Default TV-LED output IPT DM (`in_dm = NULL`, `min_pq = 0, max_pq = 3079 [0x0c07], diag = 42 [0x002a]`, auto-appended `L254 {0x00, 0x02}`):
+Default TV-LED output IPT DM (`in_dm = NULL`, `min_pq = 0, max_pq = 3079 [0x0c07], diag = 42 [0x002a]`, auto-appended `L254 {0x00, 0x02}`; programmed word framing `[OBSERVED-KO]`, end-to-end TV-LED decoding visually confirmed `[VERIFIED-HW]` in `IMG_0691.HEIC`):
 - **`dm_bytes[0..77]` (`78` bytes = `0x4e`):**
   ```text
   00 00 20 00 03 1f 06 91 20 00 fc 5b 04 43 20 00
