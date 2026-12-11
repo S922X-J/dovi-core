@@ -441,17 +441,19 @@ int dovi_build_vsif(const struct dovi_vsvdb_info *vsvdb,
 		out[7] = pb4;
 
 		/* PB5: bit7=backlight_ctrl_md, bit6=auxi_md, bit5=l11_md, [3:0]=eff_tmax_pq[11:8] */
-		uint8_t pb5 = (uint8_t)((param->eff_tmax_pq >> 8) & 0x0fu);
-		if (param->backlight_ctrl_md_present)
+		uint8_t pb5 = 0;
+		if (param->backlight_ctrl_md_present) {
 			pb5 |= 0x80u;
+			pb5 |= (uint8_t)((param->eff_tmax_pq >> 8) & 0x0fu);
+			out[9] = (uint8_t)(param->eff_tmax_pq & 0xffu);
+		} else {
+			out[9] = 0;
+		}
 		if (param->auxi_md_present)
 			pb5 |= 0x40u;
 		if (param->l11_md_present)
 			pb5 |= 0x20u;
 		out[8] = pb5;
-
-		/* PB6: eff_tmax_pq[7:0] */
-		out[9] = (uint8_t)(param->eff_tmax_pq & 0xffu);
 
 		/* PB7..PB9: auxi (L255) metadata */
 		if (param->auxi_md_present) {
@@ -1703,8 +1705,9 @@ int dovi_control_path(const struct dovi_ctrl_input *in,
 	if (dst_is_dv) {
 		out->vsif_param.dolby_vision_signal = 1;
 		out->vsif_param.lowlatency = ll_mode ? 1 : 0;
-		out->vsif_param.src_dm_version = out->vsvdb.valid ? out->vsvdb.dm_version : 3;
-		out->vsif_param.eff_tmax_pq = out->vsvdb.valid ? out->vsvdb.t_max_pq : 3079;
+		out->vsif_param.src_dm_version = 0;
+		out->vsif_param.backlight_ctrl_md_present = 0;
+		out->vsif_param.eff_tmax_pq = 0;
 		out->vsif_param.bt2020_container = 1;
 
 		/* Extract L11 & L255 from DM if present */

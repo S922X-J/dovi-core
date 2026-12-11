@@ -383,10 +383,10 @@ static void test_profile5_mmr_and_ext_blocks(void)
 		assert(synth_dm.ext_blocks[1].level == 254u && synth_dm.ext_blocks[1].length == 2u);
 	}
 	assert(out.vsif_len == 31u);
-	/* PB4: [7:5]=src_dm_version(3), bit1=DV_signal(1), bit0=low_latency(0) -> 0x62 */
-	assert((out.vsif_buf[7] & 0x03u) == 0x02u);
-	assert((out.vsif_buf[7] >> 5) == 3u);
-	assert(out.vsif_buf[7] == ((3u << 5) | 0x02u));
+	/* PB4: [7:5]=src_dm_version(0), bit1=DV_signal(1), bit0=low_latency(0) -> 0x02 */
+	assert(out.vsif_buf[7] == 0x02u);
+	/* PB5: auxi(0x40) | l11(0x20), backlight_ctrl_md_present=0 -> low nibble & PB6 zero */
+	assert(out.vsif_buf[8] == 0x60u && out.vsif_buf[9] == 0x00u);
 	assert(out.vsif_buf[13] == 0x01u && out.vsif_buf[16] == 0x04u);
 
 	/* Verify InfoFrame checksum = 0 mod 256 */
@@ -395,7 +395,7 @@ static void test_profile5_mmr_and_ext_blocks(void)
 		cksum += out.vsif_buf[i];
 	assert((cksum & 0xffu) == 0u);
 
-	/* Verify LLDV YUV422: mode=2, DIAG_CTRL=0x20, Q15 BT.2020 rgb2yuv, PB4=0x63 */
+	/* Verify LLDV YUV422: mode=2, DIAG_CTRL=0x20, Q15 BT.2020 rgb2yuv, PB4=0x03 */
 	in.dst_format = DOVI_FORMAT_DOVI_LL;
 	in.use_ll_flag = true;
 	in.ll_rgb_desired = false;
@@ -411,9 +411,8 @@ static void test_profile5_mmr_and_ext_blocks(void)
 	assert(out.dm_reg3.rgb2yuv_off0 == 0x0100u && out.dm_reg3.rgb2yuv_off1 == 0x0800u &&
 	       out.dm_reg3.rgb2yuv_off2 == 0x0800u);
 	assert(out.vsif_len == 31u);
-	assert((out.vsif_buf[7] & 0x03u) == 0x03u);
-	assert((out.vsif_buf[7] >> 5) == 3u);
-	assert(out.vsif_buf[7] == ((3u << 5) | 0x03u));
+	assert(out.vsif_buf[7] == 0x03u);
+	assert(out.vsif_buf[8] == 0x60u && out.vsif_buf[9] == 0x00u);
 	cksum = 0;
 	for (uint32_t i = 0; i < out.vsif_len; i++)
 		cksum += out.vsif_buf[i];
@@ -593,7 +592,23 @@ static void test_ctrl_edge_cases(void)
 	assert(out.vsvdb.valid && out.vsvdb.version == 1 && out.vsvdb.low_latency);
 	assert(out.vsif_len == 31u);
 	assert(out.vsif_buf[4] == 0x46u && out.vsif_buf[5] == 0xd0u && out.vsif_buf[6] == 0x00u);
-	assert(out.vsif_buf[7] == (((uint8_t)out.vsvdb.dm_version << 5) | 0x02u));
+	assert(out.vsif_buf[7] == 0x02u && out.vsif_buf[8] == 0x00u && out.vsif_buf[9] == 0x00u);
+
+	/* Direct dovi_build_vsif(): eff_tmax_pq packed only when backlight_ctrl_md_present != 0 */
+	{
+		struct dovi_vsif_param vp;
+		uint8_t vbuf[32];
+		memset(&vp, 0, sizeof(vp));
+		vp.dolby_vision_signal = 1;
+		vp.eff_tmax_pq = 0x0bd6;
+		vp.backlight_ctrl_md_present = 0;
+		assert(dovi_build_vsif(&out.vsvdb, &vp, vbuf, sizeof(vbuf)) == 31);
+		assert(vbuf[7] == 0x02u && vbuf[8] == 0x00u && vbuf[9] == 0x00u);
+
+		vp.backlight_ctrl_md_present = 1;
+		assert(dovi_build_vsif(&out.vsvdb, &vp, vbuf, sizeof(vbuf)) == 31);
+		assert(vbuf[7] == 0x02u && vbuf[8] == 0x8bu && vbuf[9] == 0xd6u);
+	}
 
 	/* 3. parse_ext_blocks overflow-prone ext_len (0x20000000) rejected cleanly */
 	struct bsw w;

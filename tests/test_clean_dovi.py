@@ -435,6 +435,13 @@ class CleanDoviTests(unittest.TestCase):
             ctypes.POINTER(DoviCtrlOutput),
         ]
         cls.lib.dovi_control_path.restype = ctypes.c_int
+        cls.lib.dovi_build_vsif.argtypes = [
+            ctypes.POINTER(DoviVsvdbInfo),
+            ctypes.POINTER(DoviVsifParam),
+            ctypes.POINTER(ctypes.c_uint8),
+            ctypes.c_size_t,
+        ]
+        cls.lib.dovi_build_vsif.restype = ctypes.c_int
 
     def test_abi_struct_sizes(self):
         self.assertEqual(ctypes.sizeof(DoviCompCfg), 0x708)
@@ -600,8 +607,10 @@ class CleanDoviTests(unittest.TestCase):
         self.assertEqual(cout.dm_reg3.b2a_coeff1, 0xFE8B42E9)
         self.assertEqual(cout.dm_reg3.rgb2yuv_coeff_reg1, 0x06660666)
         self.assertEqual(cout.vsif_len, 31)
-        # PB4: [7:5]=src_dm_version(3), bit1=DV_signal(1), bit0=low_latency(0) -> 0x62
-        self.assertEqual(cout.vsif_buf[7] & 0x03, 0x02)
+        # PB4: [7:5]=src_dm_version(0), bit1=DV_signal(1), bit0=low_latency(0) -> 0x02
+        self.assertEqual(cout.vsif_buf[7], 0x02)
+        self.assertEqual(cout.vsif_buf[8], 0x00)
+        self.assertEqual(cout.vsif_buf[9], 0x00)
 
         # When el_enabled=False on a FEL RPU, EL NLQ registers must be zeroed
         cin.el_enabled = False
@@ -616,8 +625,6 @@ class CleanDoviTests(unittest.TestCase):
         self.assertEqual(list(cout_noel.comp_reg.el_coefficient_y), [0, 0, 0])
         self.assertEqual(list(cout_noel.comp_reg.el_coefficient_u), [0, 0, 0])
         self.assertEqual(list(cout_noel.comp_reg.el_coefficient_v), [0, 0, 0])
-        self.assertEqual(cout.vsif_buf[7] >> 5, cout.vsvdb.dm_version)
-        self.assertEqual(cout.vsif_buf[7], (3 << 5) | 0x02)
         self.assertEqual(sum(cout.vsif_buf[: cout.vsif_len]) & 0xFF, 0)
 
         # Also test LLDV 12-bit YCbCr 4:2:2 tone-mapping path
@@ -632,11 +639,11 @@ class CleanDoviTests(unittest.TestCase):
         self.assertEqual(cout.core3_diag_ctrl, 0x20)
         self.assertEqual(cout.dm_reg3.rgb2yuv_coeff_reg1, 0x4A421CC5)
         self.assertEqual(cout.dm_reg3.output_range1, 0x00010000)
-        # LLDV PB4: [7:5]=src_dm_version(3), bit1=DV_signal(1), bit0=low_latency(1) -> 0x63
+        # LLDV PB4: [7:5]=src_dm_version(0), bit1=DV_signal(1), bit0=low_latency(1) -> 0x03
         self.assertEqual(cout.vsif_len, 31)
-        self.assertEqual(cout.vsif_buf[7] & 0x03, 0x03)
-        self.assertEqual(cout.vsif_buf[7] >> 5, cout.vsvdb.dm_version)
-        self.assertEqual(cout.vsif_buf[7], (3 << 5) | 0x03)
+        self.assertEqual(cout.vsif_buf[7], 0x03)
+        self.assertEqual(cout.vsif_buf[8], 0x00)
+        self.assertEqual(cout.vsif_buf[9], 0x00)
         self.assertEqual(sum(cout.vsif_buf[: cout.vsif_len]) & 0xFF, 0)
         # Verify tone curve is monotonically non-decreasing and rolls off below 4095
         unpacked = []
@@ -736,7 +743,9 @@ class CleanDoviTests(unittest.TestCase):
         )
         self.assertEqual(cout_v1.vsif_len, 31)
         self.assertEqual(bytes(cout_v1.vsif_buf[4:7]), b"\x46\xd0\x00")
-        self.assertEqual(cout_v1.vsif_buf[7], (info.dm_version << 5) | 0x02)
+        self.assertEqual(cout_v1.vsif_buf[7], 0x02)
+        self.assertEqual(cout_v1.vsif_buf[8], 0x00)
+        self.assertEqual(cout_v1.vsif_buf[9], 0x00)
         self.assertEqual(sum(cout_v1.vsif_buf[:31]) & 0xFF, 0)
 
         # VSVDB v1 12-byte low-latency=0 -> 28-byte legacy HDMI 1.4b VSIF
@@ -759,21 +768,39 @@ class CleanDoviTests(unittest.TestCase):
         self.assertEqual(bytes(cout_v1.vsif_buf[4:7]), b"\x03\x0c\x00")
         self.assertEqual(sum(cout_v1.vsif_buf[:28]) & 0xFF, 0)
 
-        # LG OLED VSVDB v2 (dm_version=4) -> TV-LED PB4=0x82, LLDV PB4=0x83
+        # LG OLED VSVDB v2 (dm_version=4) -> TV-LED PB4..6=0x02,0x00,0x00; LLDV PB4..6=0x03,0x00,0x00
         cin_v1_ll.vsvdb = arr_lg
         cin_v1_ll.vsvdb_len = len(lg_v2)
         self.assertEqual(
             self.lib.dovi_control_path(ctypes.byref(cin_v1_ll), ctypes.byref(cout_v1)), 0
         )
         self.assertEqual(cout_v1.vsif_len, 31)
-        self.assertEqual(cout_v1.vsif_buf[7], (4 << 5) | 0x02)
+        self.assertEqual(cout_v1.vsif_buf[7], 0x02)
+        self.assertEqual(cout_v1.vsif_buf[8], 0x00)
+        self.assertEqual(cout_v1.vsif_buf[9], 0x00)
         cin_v1_ll.dst_format = 3
         cin_v1_ll.use_ll_flag = True
         self.assertEqual(
             self.lib.dovi_control_path(ctypes.byref(cin_v1_ll), ctypes.byref(cout_v1)), 0
         )
         self.assertEqual(cout_v1.vsif_len, 31)
-        self.assertEqual(cout_v1.vsif_buf[7], (4 << 5) | 0x03)
+        self.assertEqual(cout_v1.vsif_buf[7], 0x03)
+        self.assertEqual(cout_v1.vsif_buf[8], 0x00)
+        self.assertEqual(cout_v1.vsif_buf[9], 0x00)
+
+        # Direct dovi_build_vsif(): eff_tmax_pq packed only when backlight_ctrl_md_present != 0
+        vp = DoviVsifParam(dolby_vision_signal=1, eff_tmax_pq=0x0BD6, backlight_ctrl_md_present=0)
+        vbuf = (ctypes.c_uint8 * 32)()
+        self.assertEqual(
+            self.lib.dovi_build_vsif(ctypes.byref(cout_v1.vsvdb), ctypes.byref(vp), vbuf, 32), 31
+        )
+        self.assertEqual((vbuf[7], vbuf[8], vbuf[9]), (0x02, 0x00, 0x00))
+        vp.backlight_ctrl_md_present = 1
+        self.assertEqual(
+            self.lib.dovi_build_vsif(ctypes.byref(cout_v1.vsvdb), ctypes.byref(vp), vbuf, 32), 31
+        )
+        self.assertEqual((vbuf[7], vbuf[8], vbuf[9]), (0x02, 0x8B, 0xD6))
+        self.assertEqual(sum(vbuf[:31]) & 0xFF, 0)
 
         # VSVDB v0 22-byte (legacy standard TV-led only -> 28-byte HDMI 1.4b VSIF)
         v0_22 = bytes([0xF5, 0x01, 0x46, 0xD0, 0x00, 0x01] + [0x00] * 16)
