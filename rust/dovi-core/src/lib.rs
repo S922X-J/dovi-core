@@ -48,9 +48,10 @@ mod tests {
     use crate::bitstream::{strip_emulation, BitReader};
     use crate::crc32::crc32_mpeg2;
     use crate::ctrl::{
-        build_output_dm, compute_vpp_gbr_post_matrix, pack_composer_regs, pack_md_core3,
-        rpu_to_comp_cfg, synthesize_composer, synthesize_core3, synthesize_core3_tv_led_bypass,
-        ComposerRegIpcore, Core3OpMode, MdRegIpcore3, RpuExtConfigFixptMain, SignalFormat,
+        build_hdr10_infoframe, build_output_dm, compute_vpp_gbr_post_matrix, pack_composer_regs,
+        pack_md_core3, rpu_to_comp_cfg, synthesize_composer, synthesize_core3,
+        synthesize_core3_tv_led_bypass, synthesize_dm_reg1, synthesize_dm_reg2, ComposerRegIpcore,
+        Core3OpMode, Hdr10InfoFrame, MdRegIpcore3, RpuExtConfigFixptMain, SignalFormat,
         CORE3_DIAG_LLDV_RGB444, CORE3_DIAG_LLDV_YUV422, CORE3_DIAG_NONE,
     };
     use crate::rpu::{
@@ -255,6 +256,8 @@ mod tests {
     #[test]
     fn st2084_and_tm_lut_monotonicity() {
         assert_eq!(pq12_to_l(0), 0);
+        assert_eq!(pq12_to_l(20), 0x0000_00a7); // Golden LG OLED LLDV t_min_pq=20
+        assert_eq!(pq12_to_l(3030), 0x0dfc_4017); // Golden LG OLED LLDV t_max_pq=3030
         assert_eq!(pq12_to_l(4095), 2_621_440_000);
         assert_eq!(l_to_pq12(0), 0);
         assert_eq!(l_to_pq12(2_621_440_000), 4095);
@@ -270,6 +273,8 @@ mod tests {
 
         let mut lut = DmLut::default();
         fill_identity_lut(&mut lut);
+        assert_eq!(lut.tm_lut_i[0], 0x0004_0000); // e0=0, e1=8 -> 8<<15
+        assert_eq!(lut.tm_lut_i[255], 0x07fc_0ff0); // e0=4080, e1=4088 (Golden tv-led-dv-dump)
         assert_eq!(lut.tm_lut_s[0], 0x0800_1000);
 
         let trim = TrimParams {
@@ -303,18 +308,18 @@ mod tests {
 
     #[test]
     fn core3_dm_reg3_all_modes_and_vpp_matrix() {
-        // 1. TV-LED mode 5 (v2.6 standard IPT OMap)
-        let tv5 = synthesize_core3(SignalFormat::Dovi, false, false);
+        // 1. TV-LED mode 5 (v2.6 standard ICtCp_DM -> IPT OMap, CoreELEC Golden verified)
+        let tv5 = synthesize_core3(SignalFormat::Dovi, false, false, None);
         assert_eq!(tv5.core3_op_mode, Core3OpMode::YccTunnelRgb8 as i32);
         assert_eq!(tv5.core3_diag_ctrl, CORE3_DIAG_NONE);
         assert!(!tv5.core3_bypass_omap);
         assert!(!tv5.dovi_ll_enable);
-        assert_eq!(tv5.dm_reg3.d2c_coeff1, 0x0c7c_7fff);
-        assert_eq!(tv5.dm_reg3.d2c_coeff2, 0x7fff_1a45);
-        assert_eq!(tv5.dm_reg3.d2c_coeff3, 0x110d_f16d);
-        assert_eq!(tv5.dm_reg3.d2c_coeff4, 0x042d_7fff);
-        assert_eq!(tv5.dm_reg3.d2c_coeff5, 0x000f_a95c);
-        assert_eq!(tv5.dm_reg3.b2a_coeff1, 0xfe8b_42e9);
+        assert_eq!(tv5.dm_reg3.d2c_coeff1, 0x011a_4000);
+        assert_eq!(tv5.dm_reg3.d2c_coeff2, 0x4000_071b);
+        assert_eq!(tv5.dm_reg3.d2c_coeff3, 0xf8e5_fee6);
+        assert_eq!(tv5.dm_reg3.d2c_coeff4, 0x47af_4000);
+        assert_eq!(tv5.dm_reg3.d2c_coeff5, 0x000e_eb7b);
+        assert_eq!(tv5.dm_reg3.b2a_coeff1, 0xfe8b_42e8);
         assert_eq!(tv5.dm_reg3.b2a_coeff2, 0xfe8b_fe8b);
         assert_eq!(tv5.dm_reg3.b2a_coeff3, 0xfe8b_42e9);
         assert_eq!(tv5.dm_reg3.b2a_coeff4, 0xfe8b_fe8b);
@@ -345,15 +350,17 @@ mod tests {
         assert_eq!(tv1.dm_reg3.output_range1, 0);
         assert_eq!(tv1.dm_reg3.rgb2yuv_coeff_reg1, 0);
 
-        // 3. LLDV YUV422 (mode=2, DIAG_CTRL=0x20) + exact VPP GBR->YUV post-matrix
-        let ll_yuv = synthesize_core3(SignalFormat::DoviLl, true, false);
+        // 3. LLDV YUV422 (mode=2, DIAG_CTRL=0x20, fallback !vsvdb) + exact VPP GBR->YUV post-matrix
+        let ll_yuv = synthesize_core3(SignalFormat::DoviLl, true, false, None);
         assert_eq!(ll_yuv.core3_op_mode, Core3OpMode::Hdr10Rgb10 as i32);
         assert_eq!(ll_yuv.core3_diag_ctrl, CORE3_DIAG_LLDV_YUV422);
         assert!(ll_yuv.dovi_ll_enable);
+        assert_eq!(ll_yuv.dm_reg3.eotf_param1, 0);
+        assert_eq!(ll_yuv.dm_reg3.eotf_param2, 0x0fa0_0000);
         assert_eq!(ll_yuv.dm_reg3.ipt_scale, 0x0000_0db0);
         assert_eq!(ll_yuv.dm_reg3.ipt_off1, 0x0000_0100);
         assert_eq!(ll_yuv.dm_reg3.output_range1, 0x0001_0000);
-        assert_eq!(ll_yuv.dm_reg3.rgb2yuv_coeff_reg1, 0x4a42_1cc5);
+        assert_eq!(ll_yuv.dm_reg3.rgb2yuv_coeff_reg1, 0x4a41_1cc5);
         assert_eq!(ll_yuv.dm_reg3.rgb2yuv_coeff_reg2, 0xf05b_067e);
         assert_eq!(ll_yuv.dm_reg3.rgb2yuv_coeff_reg3, 0x3803_d7a0);
         assert_eq!(ll_yuv.dm_reg3.rgb2yuv_coeff_reg4, 0xcc7d_3803);
@@ -372,8 +379,20 @@ mod tests {
         assert_eq!(vpp.offset2, 0);
         assert_eq!(vpp.clip_bits, 0x0000_0040);
 
+        // 3b. LLDV YUV422 with live LG OLED VSVDB (CoreELEC Golden lldv-yuv422.json)
+        let lg_vsvdb = parse_vsvdb(&LG_OLED_VSVDB).unwrap();
+        let ll_lg = synthesize_core3(SignalFormat::DoviLl, true, false, Some(&lg_vsvdb));
+        assert_eq!(ll_lg.dm_reg3.eotf_param1, 0x0000_00a7);
+        assert_eq!(ll_lg.dm_reg3.eotf_param2, 0x0dfc_4017);
+        assert_eq!(ll_lg.dm_reg3.b2a_coeff1, 0xc1e5_4ced);
+        assert_eq!(ll_lg.dm_reg3.b2a_coeff2, 0xef35_012d);
+        assert_eq!(ll_lg.dm_reg3.b2a_coeff3, 0xfd03_23c6);
+        assert_eq!(ll_lg.dm_reg3.b2a_coeff4, 0xfd6d_0016);
+        assert_eq!(ll_lg.dm_reg3.b2a_coeff5, 0x000c_127d);
+        assert_eq!(ll_lg.dm_reg3.rgb2yuv_coeff_reg1, 0x4a41_1cc5);
+
         // 4. LLDV RGB444 (mode=2, DIAG_CTRL=0x03, Q0 identity rgb2yuv)
-        let ll_rgb = synthesize_core3(SignalFormat::Dovi, true, true);
+        let ll_rgb = synthesize_core3(SignalFormat::Dovi, true, true, None);
         assert_eq!(ll_rgb.core3_op_mode, Core3OpMode::Hdr10Rgb10 as i32);
         assert_eq!(ll_rgb.core3_diag_ctrl, CORE3_DIAG_LLDV_RGB444);
         assert!(ll_rgb.dovi_ll_enable);
@@ -389,24 +408,80 @@ mod tests {
         assert_eq!(ll_rgb.dm_reg3.rgb2yuv_off1, 0);
         assert_eq!(ll_rgb.dm_reg3.rgb2yuv_off2, 0);
 
-        // 5. HDR10 (mode=2, DIAG_CTRL=0, same dm_reg3 as LLDV YUV422)
-        let hdr10 = synthesize_core3(SignalFormat::Hdr10, false, false);
+        // 5. HDR10 (mode=2, DIAG_CTRL=0, same dm_reg3 as fallback LLDV YUV422)
+        let hdr10 = synthesize_core3(SignalFormat::Hdr10, false, false, None);
         assert_eq!(hdr10.core3_op_mode, Core3OpMode::Hdr10Rgb10 as i32);
         assert_eq!(hdr10.core3_diag_ctrl, CORE3_DIAG_NONE);
         assert_eq!(hdr10.dm_reg3, ll_yuv.dm_reg3);
 
         // 6. SDR8 (mode=4) & SDR10 (mode=3)
-        let sdr8 = synthesize_core3(SignalFormat::Sdr, false, false);
-        let sdr10 = synthesize_core3(SignalFormat::Sdr10, false, false);
+        let sdr8 = synthesize_core3(SignalFormat::Sdr, false, false, None);
+        let sdr10 = synthesize_core3(SignalFormat::Sdr10, false, false, None);
         assert_eq!(sdr8.core3_op_mode, Core3OpMode::SdrRgb8 as i32);
         assert_eq!(sdr10.core3_op_mode, Core3OpMode::SdrRgb10 as i32);
         assert_eq!(sdr8.dm_reg3, sdr10.dm_reg3);
+        assert_eq!(sdr8.dm_reg3.eotf_param1, 0x0000_999a);
         assert_eq!(sdr8.dm_reg3.eotf_param2, 0x0190_0000);
         assert_eq!(sdr8.dm_reg3.rgb2yuv_coeff_reg1, 0x4e53_1749);
         assert_eq!(sdr8.dm_reg3.rgb2yuv_coeff_reg2, 0xf328_07e7);
         assert_eq!(sdr8.dm_reg3.rgb2yuv_coeff_reg3, 0x3803_d4d2);
         assert_eq!(sdr8.dm_reg3.rgb2yuv_coeff_reg4, 0xcd1e_3803);
         assert_eq!(sdr8.dm_reg3.rgb2yuv_coeff_reg5, 0x000f_fadc);
+
+        // 7. Golden Core 1A (DM_REG1_00..03 & 14..23) & Core 2A SDR OSD (DM_REG2_12..21)
+        // Real studio P7/P8.1 RPU: signal_full_range_flag=1 (FULL s_range) + off_y!=0 (SMPTE CVM norm)
+        let mut ycc_studio_dm = DmData {
+            ycc_to_rgb_coef: [9574, 0, 13802, 9574, -1540, -5348, 9574, 17610, 0],
+            ycc_to_rgb_offset: [16_777_216, 134_217_728, 134_217_728],
+            rgb_to_lms_coef: [7222, 8771, 390, 2654, 12430, 1300, 0, 422, 15962],
+            signal_bit_depth: 12,
+            signal_color_space: 0, // YCbCr
+            signal_full_range_flag: 1, // FULL s_range
+            ..DmData::default()
+        };
+        let dm1 = synthesize_dm_reg1(Some(&ycc_studio_dm), SignalFormat::Dovi);
+        assert_eq!(dm1.s_range, 0x0000_0fff);
+        assert_eq!(dm1.s_range_inverse, 0x0001_0010);
+        assert_eq!(dm1.frame_fmt1, 0x0012_b404); // SMPTE CVM norm (off_y != 0)
+        assert_eq!(dm1.frame_fmt2, 0x0800_0100);
+        assert_eq!(dm1.a2b_coeff1, 0x430f_34bd); // Golden BT.2020 * CT(0.04) Q15
+        assert_eq!(dm1.a2b_coeff2, 0x1555_0833);
+        assert_eq!(dm1.a2b_coeff3, 0x0e74_5c36);
+        assert_eq!(dm1.a2b_coeff4, 0x09a9_0316);
+        assert_eq!(dm1.a2b_coeff5, 0x000f_7341);
+        assert_eq!(dm1.c2d_coeff1, 0x0800_0800); // Golden ICtCp_DM Q12
+        assert_eq!(dm1.c2d_coeff2, 0x0ce9_0000);
+        assert_eq!(dm1.c2d_coeff3, 0x0dad_e56a);
+        assert_eq!(dm1.c2d_coeff4, 0xbc12_460d);
+        assert_eq!(dm1.c2d_coeff5, 0x000c_fde1);
+
+        // Profile 5 IPT with signal_full_range_flag=0 keeps SMPTE s_range and uses CT(0.04)*inv(CT(0.02))
+        ycc_studio_dm.signal_color_space = 2; // IPT
+        ycc_studio_dm.signal_full_range_flag = 0; // SMPTE
+        ycc_studio_dm.ycc_to_rgb_offset[0] = 0;
+        let dm1_p5 = synthesize_dm_reg1(Some(&ycc_studio_dm), SignalFormat::Dovi);
+        assert_eq!(dm1_p5.s_range, (256 << 16) | 3504);
+        assert_eq!(dm1_p5.frame_fmt1, 0x0010_0100); // FULL CVM norm (off_y == 0)
+        assert_eq!(dm1_p5.a2b_coeff1, 0x015d_3d46);
+        assert_eq!(dm1_p5.c2d_coeff1, 0x0800_0800);
+
+        let dm2 = synthesize_dm_reg2(1920, 1080);
+        assert_eq!(dm2.a2b_coeff1, 0x4fc0_25db); // Golden hdr10.json Core 2A SDR BT.709 * CT(0.04) Q15
+        assert_eq!(dm2.a2b_coeff2, 0x13fe_0a64);
+        assert_eq!(dm2.a2b_coeff3, 0x0eeb_5d16);
+        assert_eq!(dm2.a2b_coeff4, 0x140b_047e);
+        assert_eq!(dm2.a2b_coeff5, 0x000f_6775);
+        assert_eq!(dm2.c2d_coeff1, 0x0800_0800); // Golden ICtCp_DM Q12
+        assert_eq!(dm2.c2d_coeff5, 0x000c_fde1);
+
+        // 8. HDR10 InfoFrame always uses BT.2020 + D65 primaries (no VSVDB override)
+        let mut hdr_if = Hdr10InfoFrame::default();
+        build_hdr10_infoframe(None, None, &mut hdr_if);
+        assert_eq!(hdr_if.type_code, 0x87);
+        assert_eq!(u16::from_le_bytes([hdr_if.primaries_x_0_lsb, hdr_if.primaries_x_0_msb]), 8500);
+        assert_eq!(u16::from_le_bytes([hdr_if.primaries_y_0_lsb, hdr_if.primaries_y_0_msb]), 39850);
+        assert_eq!(u16::from_le_bytes([hdr_if.primaries_x_2_lsb, hdr_if.primaries_x_2_msb]), 35400);
+        assert_eq!(u16::from_le_bytes([hdr_if.primaries_y_2_lsb, hdr_if.primaries_y_2_msb]), 14600);
     }
 
     #[test]
@@ -439,6 +514,14 @@ mod tests {
         pack_md_core3(&dm_bytes[..dm_len], &mut md).unwrap();
         assert_eq!(md.size, 23); // 1 + ceil(88/4)
         assert_eq!(md.raw_metadata[0], ((dm_len as u32) << 8) | (dm_bytes[0] as u32));
+        // Golden MD_REG3_001 (col-0 8194 = 0x2002 -> LE32 0x0302_2000) and MD_REG3_008..013 (inv CT(0.02))
+        assert_eq!(md.raw_metadata[1] & 0xffff_ff00, 0x0302_2000);
+        assert_eq!(md.raw_metadata[8], 0x4200_0000);
+        assert_eq!(md.raw_metadata[9], 0xfea4_feb8);
+        assert_eq!(md.raw_metadata[10], 0x42a4_fea4);
+        assert_eq!(md.raw_metadata[11], 0xfea4_feb8);
+        assert_eq!(md.raw_metadata[12], 0x42a4_fea4);
+        assert_eq!(md.raw_metadata[13], 0x00ff_ffb8);
 
         // Existing L1 + L254 must not be duplicated
         let mut out_dm2 = DmData::default();

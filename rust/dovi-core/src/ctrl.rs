@@ -11,6 +11,8 @@ use crate::rpu::{
     DmData, DmExtBlock, RpuParsed, MAX_EXT_BLOCKS, MAX_EXT_PAYLOAD, MAX_MMR_COEFFS, MAX_PIVOTS,
     MAX_POLY_PIECES,
 };
+use crate::tm_lut::pq12_to_l;
+use crate::vsvdb::VsvdbInfo;
 use crate::Error;
 
 /// Signal format identifiers matching `enum dovi_signal_format` in `include/dovi_abi.h`.
@@ -84,6 +86,122 @@ pub enum SignalRange {
 pub const CORE3_DIAG_NONE: u32 = 0x00;
 pub const CORE3_DIAG_LLDV_RGB444: u32 = 0x03;
 pub const CORE3_DIAG_LLDV_YUV422: u32 = 0x20;
+
+/// Core 1 DM registers matching `struct dovi_dm_reg_ipcore1` (108 bytes / `0x6c`).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DmRegIpcore1 {
+    pub s_range: u32,
+    pub s_range_inverse: u32,
+    pub frame_fmt1: u32,
+    pub frame_fmt2: u32,
+    pub frame_pixel_def: u32,
+    pub y2rgb_coeff1: u32,
+    pub y2rgb_coeff2: u32,
+    pub y2rgb_coeff3: u32,
+    pub y2rgb_coeff4: u32,
+    pub y2rgb_coeff5: u32,
+    pub y2rgb_off1: u32,
+    pub y2rgb_off2: u32,
+    pub y2rgb_off3: u32,
+    pub eotf: u32,
+    pub a2b_coeff1: u32,
+    pub a2b_coeff2: u32,
+    pub a2b_coeff3: u32,
+    pub a2b_coeff4: u32,
+    pub a2b_coeff5: u32,
+    pub c2d_coeff1: u32,
+    pub c2d_coeff2: u32,
+    pub c2d_coeff3: u32,
+    pub c2d_coeff4: u32,
+    pub c2d_coeff5: u32,
+    pub c2d_off: u32,
+    pub active_left_top: u32,
+    pub active_bottom_right: u32,
+}
+
+/// Core 2 (OSD/Graphics) DM registers matching `struct dovi_dm_reg_ipcore2` (96 bytes / `0x60`).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DmRegIpcore2 {
+    pub s_range: u32,
+    pub s_range_inverse: u32,
+    pub y2rgb_coeff1: u32,
+    pub y2rgb_coeff2: u32,
+    pub y2rgb_coeff3: u32,
+    pub y2rgb_coeff4: u32,
+    pub y2rgb_coeff5: u32,
+    pub y2rgb_off1: u32,
+    pub y2rgb_off2: u32,
+    pub y2rgb_off3: u32,
+    pub frame_fmt: u32,
+    pub eotf: u32,
+    pub a2b_coeff1: u32,
+    pub a2b_coeff2: u32,
+    pub a2b_coeff3: u32,
+    pub a2b_coeff4: u32,
+    pub a2b_coeff5: u32,
+    pub c2d_coeff1: u32,
+    pub c2d_coeff2: u32,
+    pub c2d_coeff3: u32,
+    pub c2d_coeff4: u32,
+    pub c2d_coeff5: u32,
+    pub c2d_off: u32,
+    pub vdr_res: u32,
+}
+
+/// CTA-861.3 Dynamic Range and Mastering InfoFrame matching `struct dovi_hdr10_infoframe` (29 bytes).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Hdr10InfoFrame {
+    pub type_code: u8,
+    pub version_number: u8,
+    pub len_of_info_frame: u8,
+    pub data_byte1: u8,
+    pub data_byte2: u8,
+    pub primaries_x_0_lsb: u8,
+    pub primaries_x_0_msb: u8,
+    pub primaries_y_0_lsb: u8,
+    pub primaries_y_0_msb: u8,
+    pub primaries_x_1_lsb: u8,
+    pub primaries_x_1_msb: u8,
+    pub primaries_y_1_lsb: u8,
+    pub primaries_y_1_msb: u8,
+    pub primaries_x_2_lsb: u8,
+    pub primaries_x_2_msb: u8,
+    pub primaries_y_2_lsb: u8,
+    pub primaries_y_2_msb: u8,
+    pub white_point_x_lsb: u8,
+    pub white_point_x_msb: u8,
+    pub white_point_y_lsb: u8,
+    pub white_point_y_msb: u8,
+    pub max_display_mastering_lum_lsb: u8,
+    pub max_display_mastering_lum_msb: u8,
+    pub min_display_mastering_lum_lsb: u8,
+    pub min_display_mastering_lum_msb: u8,
+    pub max_content_light_level_lsb: u8,
+    pub max_content_light_level_msb: u8,
+    pub max_frame_avg_light_level_lsb: u8,
+    pub max_frame_avg_light_level_msb: u8,
+}
+
+/// Static HDR10 mastering metadata input matching `struct dovi_hdr10_param`.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Hdr10Param {
+    pub min_display_mastering_lum: u32,
+    pub max_display_mastering_lum: u32,
+    pub r_x: u16,
+    pub r_y: u16,
+    pub g_x: u16,
+    pub g_y: u16,
+    pub b_x: u16,
+    pub b_y: u16,
+    pub w_x: u16,
+    pub w_y: u16,
+    pub max_content_light_level: u16,
+    pub max_frame_avg_light_level: u16,
+}
 
 /// Core 3 Output DM registers matching `struct dovi_dm_reg_ipcore3` (104 bytes / `0x68`).
 #[repr(C)]
@@ -297,40 +415,57 @@ impl Default for ComposerRegIpcore {
 
 const _: () = assert!(size_of::<RpuExtConfigFixptMain>() == 0x708);
 const _: () = assert!(size_of::<ComposerRegIpcore>() == 0x2b4);
+const _: () = assert!(size_of::<DmRegIpcore1>() == 0x6c);
+const _: () = assert!(size_of::<DmRegIpcore2>() == 0x60);
 const _: () = assert!(size_of::<DmRegIpcore3>() == 0x68);
 const _: () = assert!(size_of::<MdRegIpcore3>() == 0x804);
+const _: () = assert!(size_of::<Hdr10InfoFrame>() == 29);
 
-/// IPT -> LMS (Q15, `Inv(k_lms_to_ipt_q12)`).
-pub const K_IPT_TO_LMS_Q15: [i16; 9] = [
-    32767, 3196, 6725,
-    32767, -3731, 4365,
-    32767, 1069, -22180,
+/// LMS -> ICtCp_DM (Q12, `GetLms2IctcpDmM33` `0x178e0`) for Core 1A & Core 2A `c2d`.
+pub const K_LMS_TO_ICTCP_DM_Q12: [i16; 9] = [
+    2048, 2048, 0,
+    3305, -6806, 3501,
+    17933, -17390, -543,
 ];
 
-/// TV-LED LMS -> LMS crosstalk ratio `CT(0.02) * inv(CT(0.04))` (Q14).
+/// ICtCp_DM -> LMS (Q14, `GetIctcpDm2LmsM33` `0x17914`) for Core 3 `d2c`.
+pub const K_ICTCP_DM_TO_LMS_Q14: [i16; 9] = [
+    16384, 282, 1819,
+    16384, -282, -1819,
+    16384, 18351, -5253,
+];
+
+/// Profile 5 Core 1A LMS -> LMS `CT(0.04) * inv(CT(0.02))` (Q14).
+pub const K_LMS_INV_CT_RATIO_Q14: [i16; 9] = [
+    15686, 349, 349,
+    349, 15686, 349,
+    349, 349, 15686,
+];
+
+/// TV-LED Core 3 LMS -> LMS crosstalk ratio `CT(0.02) * inv(CT(0.04))` (Q14, `RE_CT2RIGHT_M33`).
 pub const K_TVLED_CT_RATIO_Q14: [i16; 9] = [
-    17129, -373, -373,
+    17128, -373, -373,
     -373, 17129, -373,
     -373, -373, 17129,
 ];
 
-/// LMS -> IPT (Q12, matches `GetLms2IptM33Fxp`).
+/// LMS -> IPT (Q12, matches `GetLms2IptM33Fxp`) for Core 3 TV-LED `rgb2yuv` ONLY.
 pub const K_LMS_TO_IPT_Q12: [i16; 9] = [
     1638, 1638, 819,
     18248, -19870, 1622,
     3300, 1463, -4763,
 ];
 
-/// LMS -> Rec.2020 RGB (Q12, D65 white-balanced).
-pub const K_LMS_TO_BT2020_RGB_Q12: [i16; 9] = [
-    14084, -10855, 867,
-    -3071, 7378, -211,
-    100, -416, 4412,
+/// LMS_CT(0.04) -> Rec.2020 RGB (Q12, `DE_CT2LEFT_rounded(1311)` fallback for HDR10 / !vsvdb LLDV).
+pub const K_LMS_TO_BT2020_RGB_CT_Q12: [i16; 9] = [
+    14078, -10268, 286,
+    -3240, 8125, -788,
+    -105, -406, 4607,
 ];
 
-/// Rec.2020 RGB -> YCbCr SMPTE (Q15).
+/// Rec.2020 RGB -> YCbCr SMPTE (Q15, truncated per `GetRgb2YuvM33NarrowFxp`).
 pub const K_BT2020_RGB_TO_YCC_Q15: [i16; 9] = [
-    7365, 19010, 1662,
+    7365, 19009, 1662,
     -4005, -10336, 14339,
     14339, -13187, -1154,
 ];
@@ -342,11 +477,11 @@ pub const K_IDENTITY_Q0: [i16; 9] = [
     0, 0, 1,
 ];
 
-/// LMS -> Rec.709 RGB (Q12, inverse of `k_bt709_rgb_to_lms_q14`).
-pub const K_LMS_TO_BT709_RGB_Q12: [i16; 9] = [
-    19723, -16169, 543,
-    -4603, 9575, -876,
-    93, -668, 4671,
+/// LMS_CT(0.04) -> Rec.709 RGB (Q12, `DE_CT2LEFT_rounded(1311)` for SDR).
+pub const K_LMS_TO_BT709_RGB_CT_Q12: [i16; 9] = [
+    25289, -21796, 603,
+    -5424, 10487, -967,
+    -47, -1085, 5229,
 ];
 
 /// Rec.709 RGB -> YCbCr SMPTE (Q15).
@@ -356,18 +491,25 @@ pub const K_BT709_RGB_TO_YCC_Q15: [i16; 9] = [
     14339, -13026, -1316,
 ];
 
-/// TV-LED output DM `ycc_to_rgb_coef` (Q13 `Inv(k_lms_to_ipt_q12)`).
-pub const K_OUT_DM_IPT_TO_LMS_Q13: [i16; 9] = [
-    8192, 799, 1681,
-    8192, -933, 1091,
-    8192, 267, -5545,
+/// Rec.709 RGB -> LMS * CT(0.04) (Q15, HPE D65 `InitSrcSigEnvSec` for Core 2A SDR OSD `a2b`).
+pub const K_BT709_RGB_TO_LMS_CT_Q15: [i16; 9] = [
+    9691, 20416, 2660,
+    5118, 23830, 3819,
+    1150, 5131, 26485,
 ];
 
-/// TV-LED output DM `rgb_to_lms_coef` (Q14 `CT(0.02)` paired with `K_TVLED_CT_RATIO_Q14`).
-pub const K_OUT_DM_CT002_Q14: [i16; 9] = [
-    15729, 328, 328,
-    328, 15729, 328,
-    328, 328, 15729,
+/// TV-LED output DM `ycc_to_rgb_coef` (Q13 `InvM33(k_lms_to_ipt_q12)`).
+pub const K_OUT_DM_IPT_TO_LMS_Q13: [i16; 9] = [
+    8194, 799, 1681,
+    8194, -933, 1091,
+    8194, 267, -5545,
+];
+
+/// TV-LED output DM `rgb_to_lms_coef` (Q14 inverse `CT(0.02)^{-1}` for sink un-crosstalk).
+pub const K_OUT_DM_CT002_INV_Q14: [i16; 9] = [
+    17080, -348, -348,
+    -348, 17080, -348,
+    -348, -348, 17080,
 ];
 
 /// Packs a 3x3 signed 16-bit matrix and shift value into 5 hardware 32-bit registers.
@@ -382,19 +524,511 @@ pub const fn pack_m33_regs(m: &[i16; 9], shift: u16) -> [u32; 5] {
     ]
 }
 
+/// Signed saturating division matching `dovi_sdiv` in `src/dovi_ctrl.c`.
+#[inline]
+fn dovi_sdiv(num: i64, den: i32) -> i32 {
+    if den == 0 {
+        return i32::MAX;
+    }
+    let q = num / (den as i64);
+    if q > i32::MAX as i64 {
+        i32::MAX
+    } else if q < i32::MIN as i64 {
+        i32::MIN
+    } else {
+        q as i32
+    }
+}
+
+/// Normalizes a 64-bit 3x3 matrix into signed 16-bit entries, matching
+/// `Adjust64M33ScaleTo16M33` (`rounded=false`) and `Adjust64M33ScaleTo16M33Rounded`
+/// (`rounded=true`, signed half-away-from-zero).
+pub fn adjust64_m33_scale_to_16(m64: &[i64; 9], scale: u16, rounded: bool) -> ([i16; 9], u16) {
+    let mut max_abs = 0u64;
+    for &v in m64 {
+        let a = v.unsigned_abs();
+        if a > max_abs {
+            max_abs = a;
+        }
+    }
+    let mut shift = 0u32;
+    while shift < 48 && (max_abs >> shift) > 32767 {
+        shift += 1;
+    }
+    let half = if rounded && shift > 0 { 1i64 << (shift - 1) } else { 0 };
+    let mut out = [0i16; 9];
+    for i in 0..9 {
+        let mut v = m64[i];
+        if rounded && shift > 0 {
+            v = v.wrapping_add(if v > 0 { half } else { -half });
+        }
+        v >>= shift;
+        out[i] = v.clamp(i16::MIN as i64, i16::MAX as i64) as i16;
+    }
+    let out_scale = scale.saturating_sub(shift as u16);
+    (out, out_scale)
+}
+
+/// Left-multiplies a 3x3 `RGB -> LMS` matrix by `CT(0.04)` (`c = 1311/32768`)
+/// and normalizes to signed 16-bit with rounding (`GetRgb2LmsCtWpM33Fxp`).
+pub fn apply_ct04_left(m: &[i16; 9], s_in: u16) -> ([i16; 9], u16) {
+    const C: i64 = 1311;
+    const DIAG: i64 = 32768 - 3 * C; // 28835
+    let mut col_sum = [0i64; 3];
+    for j in 0..3 {
+        col_sum[j] = (m[j] as i64) + (m[3 + j] as i64) + (m[6 + j] as i64);
+    }
+    let mut out64 = [0i64; 9];
+    for i in 0..3 {
+        for j in 0..3 {
+            out64[3 * i + j] = (m[3 * i + j] as i64) * DIAG + col_sum[j] * C;
+        }
+    }
+    adjust64_m33_scale_to_16(&out64, s_in.saturating_add(15), true)
+}
+
+/// Removes `CT(0.04)` (`c = 1311/32768`) from the left of an `LMS -> RGB` matrix
+/// (`DE_CT2LEFT_rounded` at `0x15654`).
+pub fn de_ct2left_rounded(m: &[i16; 9], s_in: u16) -> ([i16; 9], u16) {
+    const C: i64 = 1311;
+    const DENOM: i64 = 32768 - 3 * C; // 28835
+    const HALF: i64 = (DENOM + 1) >> 1; // 14418
+    let mut q64 = [0i64; 9];
+    for i in 0..3 {
+        let row_sum = (m[3 * i] as i64) + (m[3 * i + 1] as i64) + (m[3 * i + 2] as i64);
+        for j in 0..3 {
+            let num = (m[3 * i + j] as i64) * 32768 - row_sum * C;
+            let n12 = num.wrapping_mul(4096);
+            let bias = if num > 0 { HALF } else { -HALF };
+            q64[3 * i + j] = (n12.wrapping_add(bias) / DENOM) as i32 as i64;
+        }
+    }
+    adjust64_m33_scale_to_16(&q64, s_in.saturating_add(12), true)
+}
+
+/// Derives Core 3 LLDV `b2a` (`LMS_CT(0.04) -> Target RGB`) from 8 VSVDB Q26 primaries
+/// (`GetRgb2XyzM33ByPrims` -> HPE D65 `GetRgb2LmsByPrimsM33Fxp` -> `InvM33` -> `DE_CT2LEFT_rounded(1311)`).
+pub fn vsvdb_lms_to_rgb_b2a(vsvdb: &VsvdbInfo) -> ([i16; 9], u16) {
+    const HPE_Q28: [i64; 9] = [
+        0x0667_6031, 0x0b52_4d33, -0x014a_facb,
+        -0x039e_eac2, 0x12a5_21f6, 0x00bb_30bc,
+        0, 0, 0x0eb1_0ca5,
+    ];
+    if !vsvdb.valid || vsvdb.wy == 0 {
+        return (K_LMS_TO_BT2020_RGB_CT_Q12, 12);
+    }
+
+    let rx = vsvdb.rx as i64;
+    let ry = vsvdb.ry as i64;
+    let gx = vsvdb.gx as i64;
+    let gy = vsvdb.gy as i64;
+    let bx = vsvdb.bx as i64;
+    let by = vsvdb.by as i64;
+    let wx = vsvdb.wx as i64;
+    let wy = vsvdb.wy as i64;
+
+    let dx_rb = rx - bx;
+    let dy_rb = ry - by;
+    let dx_gb = gx - bx;
+    let dy_gb = gy - by;
+    let det52 = dy_gb.wrapping_mul(dx_rb).wrapping_sub(dy_rb.wrapping_mul(dx_gb));
+    let det26 = (det52 >> 26) as i32;
+    if det26 == 0 {
+        return (K_LMS_TO_BT2020_RGB_CT_Q12, 12);
+    }
+
+    let dx_wb = wx - bx;
+    let dy_wb = wy - by;
+    let lr = dy_gb
+        .wrapping_mul(dx_wb)
+        .wrapping_sub(dx_gb.wrapping_mul(dy_wb))
+        .wrapping_div(det26 as i64);
+    let lg = dx_rb
+        .wrapping_mul(dy_wb)
+        .wrapping_sub(dy_rb.wrapping_mul(dx_wb))
+        .wrapping_div(det26 as i64);
+    let sr = lr.wrapping_mul(1i64 << 26).wrapping_div(wy);
+    let sg = lg.wrapping_mul(1i64 << 26).wrapping_div(wy);
+    let sb = (1i64 << 52)
+        .wrapping_sub(lr.wrapping_add(lg).wrapping_mul(1i64 << 26))
+        .wrapping_div(wy);
+
+    let rz = (1i32 << 26).wrapping_sub(vsvdb.rx).wrapping_sub(vsvdb.ry) as i64;
+    let gz = (1i32 << 26).wrapping_sub(vsvdb.gx).wrapping_sub(vsvdb.gy) as i64;
+    let bz = (1i32 << 26).wrapping_sub(vsvdb.bx).wrapping_sub(vsvdb.by) as i64;
+
+    let rgb2xyz = [
+        ((sr.wrapping_mul(rx) as u64) >> 26) as i32,
+        ((sg.wrapping_mul(gx) as u64) >> 26) as i32,
+        ((sb.wrapping_mul(bx) as u64) >> 26) as i32,
+        ((sr.wrapping_mul(ry) as u64) >> 26) as i32,
+        ((sg.wrapping_mul(gy) as u64) >> 26) as i32,
+        ((sb.wrapping_mul(by) as u64) >> 26) as i32,
+        ((sr.wrapping_mul(rz) as u64) >> 26) as i32,
+        ((sg.wrapping_mul(gz) as u64) >> 26) as i32,
+        ((sb.wrapping_mul(bz) as u64) >> 26) as i32,
+    ];
+
+    let mut m64 = [0i64; 9];
+    for i in 0..3 {
+        for j in 0..3 {
+            let acc = HPE_Q28[3 * i].wrapping_mul(rgb2xyz[j] as i64)
+                .wrapping_add(HPE_Q28[3 * i + 1].wrapping_mul(rgb2xyz[3 + j] as i64))
+                .wrapping_add(HPE_Q28[3 * i + 2].wrapping_mul(rgb2xyz[6 + j] as i64));
+            m64[3 * i + j] = acc >> 23;
+        }
+    }
+
+    let (rgb2lms, s_lms) = adjust64_m33_scale_to_16(&m64, 31, false);
+
+    // InvM33(rgb2lms, lms2rgb, s_lms, s_lms)
+    let a = rgb2lms[0] as i64;
+    let b = rgb2lms[1] as i64;
+    let c = rgb2lms[2] as i64;
+    let d = rgb2lms[3] as i64;
+    let e = rgb2lms[4] as i64;
+    let f = rgb2lms[5] as i64;
+    let g = rgb2lms[6] as i64;
+    let h = rgb2lms[7] as i64;
+    let k = rgb2lms[8] as i64;
+    let cof = [
+        e * k - f * h, -(b * k - c * h), b * f - c * e,
+        -(d * k - f * g), a * k - c * g, -(a * f - c * d),
+        d * h - e * g, -(a * h - b * g), a * e - b * d,
+    ];
+    let det = a * cof[0] + b * cof[3] + c * cof[6];
+    if det == 0 {
+        return (K_LMS_TO_BT2020_RGB_CT_Q12, 12);
+    }
+
+    let sh = ((2 * (s_lms as u32)) + 3).min(34);
+    let mut tmp = [0i32; 9];
+    let mut hi = 0i32;
+    let mut lo = -1i32;
+    for i in 0..9 {
+        let num = (cof[i] as u64).wrapping_shl(sh) as i64;
+        let q = num.wrapping_div(det);
+        let u = (((q as u64) >> 2).wrapping_add(1)) >> 1;
+        let w = (u as u32) as i32;
+        tmp[i] = w;
+        if w > hi {
+            hi = w;
+        }
+        if w < lo {
+            lo = w;
+        }
+    }
+
+    let mut d_sh = 0u32;
+    while hi >= 32768 || lo < -32768 {
+        hi = ((hi as u32) >> 1) as i32;
+        lo >>= 1;
+        d_sh += 1;
+    }
+
+    let mut lms2rgb = [0i16; 9];
+    for i in 0..9 {
+        let v = if d_sh > 0 {
+            ((tmp[i] >> (d_sh - 1)).wrapping_add(1)) >> 1
+        } else {
+            tmp[i]
+        };
+        lms2rgb[i] = v.clamp(i16::MIN as i32, i16::MAX as i32) as i16;
+    }
+    let s_inv = s_lms.saturating_sub(d_sh as u16);
+    de_ct2left_rounded(&lms2rgb, s_inv)
+}
+
+fn compute_yuv2rgb_offsets(m: &[i16; 9], off_y: u32, off_uv: u32) -> [u32; 3] {
+    let mut out = [0u32; 3];
+    for r in 0..3 {
+        let acc = (m[3 * r] as i64) * (off_y as i64)
+            + ((m[3 * r + 1] as i64) + (m[3 * r + 2] as i64)) * (off_uv as i64);
+        out[r] = ((acc as u64) >> 16) as u32;
+    }
+    out
+}
+
+fn get_signal_range(bit_depth: u32, range_type: SignalRange) -> (u16, u16) {
+    let bd = bit_depth.clamp(8, 16);
+    match range_type {
+        SignalRange::Smpte => ((16u32 << (bd - 8)) as u16, (219u32 << (bd - 8)) as u16),
+        SignalRange::Full => (0, ((1u32 << bd) - 1) as u16),
+        SignalRange::Sdi => {
+            let mn = 1u32 << (bd - 8);
+            let mx = if bd >= 10 { 1019u32 << (bd - 10) } else { 254 };
+            (mn as u16, (mx - mn) as u16)
+        }
+    }
+}
+
+fn compute_cvm_bypass_norm(bit_depth: u32, is_full_range: bool) -> ([u32; 3], u32) {
+    if bit_depth == 0 {
+        return ([0; 3], i32::MAX as u32);
+    }
+    let bd = bit_depth.min(16);
+    let off0 = if is_full_range {
+        0
+    } else if bd >= 4 {
+        1u32 << (bd - 4)
+    } else {
+        0
+    };
+    let off12 = 1u32 << (bd - 1);
+    let denom = if is_full_range {
+        ((1u32 << bd) - 1) as i32
+    } else {
+        let b = bd.max(8);
+        (219u32 << (b - 8)) as i32
+    };
+    let scale = dovi_sdiv(0xffff_ffffi64, denom) as u32;
+    ([off0, off12, off12], scale)
+}
+
+#[inline]
+fn get_be16(p: &[u8], off: usize) -> u16 {
+    u16::from_be_bytes([p[off], p[off + 1]])
+}
+
+/// Synthesizes Core 1A DM registers (`dm_reg1`) matching `dovi_control_path`
+/// (`CommitMds2KsIMap`: `s_range` from `signal_full_range_flag` or FULL when `!dm`,
+/// `frame_fmt1/2` from `ycc_to_rgb_offset[0] == 0`, `CT(0.04)` left-multiply on
+/// non-IPT `a2b`, Profile 5 `CT(0.04)*inv(CT(0.02))`, and `ICtCp_DM` `c2d`).
+pub fn synthesize_dm_reg1(dm: Option<&DmData>, src_format: SignalFormat) -> DmRegIpcore1 {
+    let mut reg = DmRegIpcore1::default();
+    let is_profile5_ipt = dm.map_or(false, |d| d.signal_color_space == ColorSpace::Ipt as u8);
+    let src_bits = dm
+        .filter(|d| d.signal_bit_depth >= 8)
+        .map_or(12u32, |d| (d.signal_bit_depth as u32).min(16));
+    let src_range_type = match dm {
+        None => SignalRange::Full,
+        Some(d) => match d.signal_full_range_flag {
+            0 => SignalRange::Smpte,
+            1 => SignalRange::Full,
+            _ => SignalRange::Sdi,
+        },
+    };
+
+    let (r_min, r_span) = get_signal_range(src_bits, src_range_type);
+    reg.s_range = ((r_min as u32) << 16) | (r_span as u32);
+    reg.s_range_inverse =
+        dovi_sdiv(0xffff_ffffi64, ((r_span as u32) << (16 - src_bits)) as i32) as u32;
+
+    let y2rgb = dm.map_or(
+        [9574i16, 0, 13802, 9574, -1540, -5348, 9574, 17610, 0],
+        |d| d.ycc_to_rgb_coef,
+    );
+    let (off_y, off_uv) = dm.map_or((16_777_216u32, 134_217_728u32), |d| {
+        (d.ycc_to_rgb_offset[0], d.ycc_to_rgb_offset[1])
+    });
+
+    // CommitMds2KsIMap 0xedbc..0xedd4: is_full_range = (off_y == 0)
+    let (norm_off, norm_scale) = compute_cvm_bypass_norm(src_bits, off_y == 0);
+    reg.frame_fmt1 = norm_scale;
+    reg.frame_fmt2 = (norm_off[0] & 0xffff) | ((norm_off[1] & 0xffff) << 16);
+    reg.frame_pixel_def = norm_off[2];
+    let p_y2r = pack_m33_regs(&y2rgb, 13);
+    reg.y2rgb_coeff1 = p_y2r[0];
+    reg.y2rgb_coeff2 = p_y2r[1];
+    reg.y2rgb_coeff3 = p_y2r[2];
+    reg.y2rgb_coeff4 = p_y2r[3];
+    reg.y2rgb_coeff5 = p_y2r[4];
+
+    let rgb_off = compute_yuv2rgb_offsets(&y2rgb, off_y, off_uv);
+    reg.y2rgb_off1 = rgb_off[0];
+    reg.y2rgb_off2 = rgb_off[1];
+    reg.y2rgb_off3 = rgb_off[2];
+
+    reg.eotf = match src_format {
+        SignalFormat::Sdr | SignalFormat::Sdr10 | SignalFormat::Sdr2020 | SignalFormat::Hlg => 0,
+        _ => 1,
+    };
+
+    // Bug 3: Core 1A a2b — Profile 5 uses CT(0.04)*inv(CT(0.02)) Q14;
+    // non-IPT inputs left-multiply RPU rgb_to_lms by CT(0.04) -> Q15.
+    let p_a2b = if is_profile5_ipt {
+        pack_m33_regs(&K_LMS_INV_CT_RATIO_Q14, 14)
+    } else {
+        let base_rgb2lms = dm.map_or(
+            [7222i16, 8771, 390, 2654, 12430, 1300, 0, 422, 15962],
+            |d| d.rgb_to_lms_coef,
+        );
+        let (ct_m, ct_s) = apply_ct04_left(&base_rgb2lms, 14);
+        pack_m33_regs(&ct_m, ct_s)
+    };
+    reg.a2b_coeff1 = p_a2b[0];
+    reg.a2b_coeff2 = p_a2b[1];
+    reg.a2b_coeff3 = p_a2b[2];
+    reg.a2b_coeff4 = p_a2b[3];
+    reg.a2b_coeff5 = p_a2b[4];
+
+    // Bug 2: Core 1A c2d is unconditionally LMS -> ICtCp_DM (Q12)
+    let p_c2d = pack_m33_regs(&K_LMS_TO_ICTCP_DM_Q12, 12);
+    reg.c2d_coeff1 = p_c2d[0];
+    reg.c2d_coeff2 = p_c2d[1];
+    reg.c2d_coeff3 = p_c2d[2];
+    reg.c2d_coeff4 = p_c2d[3];
+    reg.c2d_coeff5 = p_c2d[4];
+    reg.c2d_off = 0;
+
+    if let Some(d) = dm {
+        let n = (d.num_ext_blocks as usize).min(MAX_EXT_BLOCKS);
+        for i in 0..n {
+            let blk = &d.ext_blocks[i];
+            if blk.level == 5 && blk.length >= 8 {
+                let left = get_be16(&blk.payload, 0) as u32;
+                let right = get_be16(&blk.payload, 2) as u32;
+                let top = get_be16(&blk.payload, 4) as u32;
+                let bot = get_be16(&blk.payload, 6) as u32;
+                reg.active_left_top = (top << 16) | left;
+                reg.active_bottom_right = (bot << 16) | right;
+                break;
+            }
+        }
+    }
+
+    reg
+}
+
+/// Synthesizes Core 2A (SDR BT.709 sRGB OSD) DM registers (`dm_reg2`),
+/// using Q15 `K_BT709_RGB_TO_LMS_CT_Q15` (`a2b`) and Q12 `K_LMS_TO_ICTCP_DM_Q12` (`c2d`).
+pub fn synthesize_dm_reg2(osd_width: u32, osd_height: u32) -> DmRegIpcore2 {
+    let gw = if osd_width != 0 { osd_width } else { 1920 };
+    let gh = if osd_height != 0 { osd_height } else { 1080 };
+    let g_span = 255u32;
+    let id_q13 = [8192i16, 0, 0, 0, 8192, 0, 0, 0, 8192];
+    let p_y2r = pack_m33_regs(&id_q13, 13);
+    let p_a2b = pack_m33_regs(&K_BT709_RGB_TO_LMS_CT_Q15, 15);
+    let p_c2d = pack_m33_regs(&K_LMS_TO_ICTCP_DM_Q12, 12);
+
+    DmRegIpcore2 {
+        s_range: g_span,
+        s_range_inverse: dovi_sdiv(0xffff_ffffi64, (g_span << 8) as i32) as u32,
+        y2rgb_coeff1: p_y2r[0],
+        y2rgb_coeff2: p_y2r[1],
+        y2rgb_coeff3: p_y2r[2],
+        y2rgb_coeff4: p_y2r[3],
+        y2rgb_coeff5: p_y2r[4],
+        y2rgb_off1: 0,
+        y2rgb_off2: 0,
+        y2rgb_off3: 0,
+        frame_fmt: 0,
+        eotf: 0,
+        a2b_coeff1: p_a2b[0],
+        a2b_coeff2: p_a2b[1],
+        a2b_coeff3: p_a2b[2],
+        a2b_coeff4: p_a2b[3],
+        a2b_coeff5: p_a2b[4],
+        c2d_coeff1: p_c2d[0],
+        c2d_coeff2: p_c2d[1],
+        c2d_coeff3: p_c2d[2],
+        c2d_coeff4: p_c2d[3],
+        c2d_coeff5: p_c2d[4],
+        c2d_off: 0,
+        vdr_res: (gw & 0x1fff) | ((gh & 0x1fff) << 13),
+    }
+}
+
+/// Builds a 29-byte CTA-861.3 HDR10 InfoFrame.
+/// Always uses BT.2020 + D65 display primaries unless `hdr10_in` supplies explicit primaries
+/// (never overrides from sink VSVDB, matching `dovi.ko` `get_info_frame`).
+pub fn build_hdr10_infoframe(
+    dm: Option<&DmData>,
+    hdr10_in: Option<&Hdr10Param>,
+    out: &mut Hdr10InfoFrame,
+) {
+    *out = Hdr10InfoFrame {
+        type_code: 0x87,
+        version_number: 0x01,
+        len_of_info_frame: 0x1a,
+        data_byte1: 0x02, // SMPTE ST 2084
+        data_byte2: 0x00,
+        ..Hdr10InfoFrame::default()
+    };
+
+    let (rx, ry, gx, gy, bx, by, wx, wy) = if let Some(h) = hdr10_in.filter(|h| h.r_x > 0) {
+        (h.r_x, h.r_y, h.g_x, h.g_y, h.b_x, h.b_y, h.w_x, h.w_y)
+    } else {
+        // BT.2020 + D65
+        (35400u16, 14600, 8500, 39850, 6550, 2300, 15635, 16450)
+    };
+
+    // CTA-861.3 ordering: G, B, R, W
+    out.primaries_x_0_lsb = (gx & 0xff) as u8;
+    out.primaries_x_0_msb = (gx >> 8) as u8;
+    out.primaries_y_0_lsb = (gy & 0xff) as u8;
+    out.primaries_y_0_msb = (gy >> 8) as u8;
+    out.primaries_x_1_lsb = (bx & 0xff) as u8;
+    out.primaries_x_1_msb = (bx >> 8) as u8;
+    out.primaries_y_1_lsb = (by & 0xff) as u8;
+    out.primaries_y_1_msb = (by >> 8) as u8;
+    out.primaries_x_2_lsb = (rx & 0xff) as u8;
+    out.primaries_x_2_msb = (rx >> 8) as u8;
+    out.primaries_y_2_lsb = (ry & 0xff) as u8;
+    out.primaries_y_2_msb = (ry >> 8) as u8;
+    out.white_point_x_lsb = (wx & 0xff) as u8;
+    out.white_point_x_msb = (wx >> 8) as u8;
+    out.white_point_y_lsb = (wy & 0xff) as u8;
+    out.white_point_y_msb = (wy >> 8) as u8;
+
+    let mut max_lum = 1000u16;
+    let mut min_lum = 50u16;
+    let mut max_cll = 0u16;
+    let mut max_fall = 0u16;
+
+    if let Some(d) = dm {
+        let lmax = pq12_to_l(d.source_max_pq);
+        let lmin = pq12_to_l(d.source_min_pq);
+        max_lum = (lmax >> 18) as u16;
+        min_lum = (((lmin as u64) * 10000) >> 18) as u16;
+
+        let n = (d.num_ext_blocks as usize).min(MAX_EXT_BLOCKS);
+        for i in 0..n {
+            let blk = &d.ext_blocks[i];
+            if blk.level == 6 && blk.length >= 8 {
+                let l6_max = get_be16(&blk.payload, 0);
+                let l6_min = get_be16(&blk.payload, 2);
+                if l6_max != 0 || l6_min != 0 {
+                    max_lum = l6_max;
+                    min_lum = l6_min;
+                }
+                max_cll = get_be16(&blk.payload, 4);
+                max_fall = get_be16(&blk.payload, 6);
+                break;
+            }
+        }
+    } else if let Some(h) = hdr10_in {
+        max_lum = h.max_display_mastering_lum as u16;
+        min_lum = h.min_display_mastering_lum as u16;
+        max_cll = h.max_content_light_level;
+        max_fall = h.max_frame_avg_light_level;
+    }
+
+    out.max_display_mastering_lum_lsb = (max_lum & 0xff) as u8;
+    out.max_display_mastering_lum_msb = (max_lum >> 8) as u8;
+    out.min_display_mastering_lum_lsb = (min_lum & 0xff) as u8;
+    out.min_display_mastering_lum_msb = (min_lum >> 8) as u8;
+    out.max_content_light_level_lsb = (max_cll & 0xff) as u8;
+    out.max_content_light_level_msb = (max_cll >> 8) as u8;
+    out.max_frame_avg_light_level_lsb = (max_fall & 0xff) as u8;
+    out.max_frame_avg_light_level_msb = (max_fall >> 8) as u8;
+}
+
 /// Synthesizes Core 3 DM registers (`dm_reg3`), operating mode, and `DIAG_CTRL`
 /// matching `dovi_control_path` in `src/dovi_ctrl.c`.
 pub fn synthesize_core3(
     dst_format: SignalFormat,
     use_ll_flag: bool,
     ll_rgb_desired: bool,
+    vsvdb: Option<&VsvdbInfo>,
 ) -> Core3Config {
     let dst_is_dv = matches!(dst_format, SignalFormat::Dovi | SignalFormat::DoviLl);
     let ll_mode = matches!(dst_format, SignalFormat::DoviLl)
         || (matches!(dst_format, SignalFormat::Dovi) && use_ll_flag);
     let tv_led = dst_is_dv && !ll_mode;
 
-    let d2c = pack_m33_regs(&K_IPT_TO_LMS_Q15, 15);
+    // Bug 2: Core 3 d2c is unconditionally ICtCp_DM -> LMS (Q14)
+    let d2c = pack_m33_regs(&K_ICTCP_DM_TO_LMS_Q14, 14);
     let mut reg = DmRegIpcore3 {
         d2c_coeff1: d2c[0],
         d2c_coeff2: d2c[1],
@@ -414,6 +1048,7 @@ pub fn synthesize_core3(
         reg.b2a_coeff3 = b2a[2];
         reg.b2a_coeff4 = b2a[3];
         reg.b2a_coeff5 = b2a[4];
+        reg.eotf_param1 = 0x0000_0000;
         reg.eotf_param2 = 0x9c40_0000;
         reg.ipt_scale = 0x0000_0fff;
         reg.ipt_off1 = 0x0000_0000;
@@ -430,13 +1065,26 @@ pub fn synthesize_core3(
         reg.rgb2yuv_off2 = 0x0000_0800;
         (Core3OpMode::YccTunnelRgb8, CORE3_DIAG_NONE)
     } else if ll_mode {
-        let b2a = pack_m33_regs(&K_LMS_TO_BT2020_RGB_Q12, 12);
+        let (b2a_m, b2a_s) = match vsvdb {
+            Some(v) if v.valid => vsvdb_lms_to_rgb_b2a(v),
+            _ => (K_LMS_TO_BT2020_RGB_CT_Q12, 12),
+        };
+        let b2a = pack_m33_regs(&b2a_m, b2a_s);
         reg.b2a_coeff1 = b2a[0];
         reg.b2a_coeff2 = b2a[1];
         reg.b2a_coeff3 = b2a[2];
         reg.b2a_coeff4 = b2a[3];
         reg.b2a_coeff5 = b2a[4];
-        reg.eotf_param2 = 0x9c40_0000;
+        match vsvdb {
+            Some(v) if v.valid => {
+                reg.eotf_param1 = pq12_to_l(v.t_min_pq);
+                reg.eotf_param2 = pq12_to_l(v.t_max_pq);
+            }
+            _ => {
+                reg.eotf_param1 = 0x0000_0000;
+                reg.eotf_param2 = 0x0fa0_0000; // 1000 nits Q18
+            }
+        }
         reg.output_range1 = 0x0001_0000;
         if ll_rgb_desired {
             let r2y = pack_m33_regs(&K_IDENTITY_Q0, 0);
@@ -470,14 +1118,15 @@ pub fn synthesize_core3(
             (Core3OpMode::Hdr10Rgb10, CORE3_DIAG_LLDV_YUV422)
         }
     } else if matches!(dst_format, SignalFormat::Hdr10) {
-        let b2a = pack_m33_regs(&K_LMS_TO_BT2020_RGB_Q12, 12);
+        let b2a = pack_m33_regs(&K_LMS_TO_BT2020_RGB_CT_Q12, 12);
         let r2y = pack_m33_regs(&K_BT2020_RGB_TO_YCC_Q15, 15);
         reg.b2a_coeff1 = b2a[0];
         reg.b2a_coeff2 = b2a[1];
         reg.b2a_coeff3 = b2a[2];
         reg.b2a_coeff4 = b2a[3];
         reg.b2a_coeff5 = b2a[4];
-        reg.eotf_param2 = 0x9c40_0000;
+        reg.eotf_param1 = 0x0000_0000;
+        reg.eotf_param2 = 0x0fa0_0000; // 1000 nits Q18
         reg.ipt_scale = 0x0000_0db0;
         reg.ipt_off1 = 0x0000_0100;
         reg.ipt_off2 = 0x0000_0800;
@@ -493,14 +1142,15 @@ pub fn synthesize_core3(
         reg.rgb2yuv_off2 = 0x0000_0800;
         (Core3OpMode::Hdr10Rgb10, CORE3_DIAG_NONE)
     } else {
-        let b2a = pack_m33_regs(&K_LMS_TO_BT709_RGB_Q12, 12);
+        let b2a = pack_m33_regs(&K_LMS_TO_BT709_RGB_CT_Q12, 12);
         let r2y = pack_m33_regs(&K_BT709_RGB_TO_YCC_Q15, 15);
         reg.b2a_coeff1 = b2a[0];
         reg.b2a_coeff2 = b2a[1];
         reg.b2a_coeff3 = b2a[2];
         reg.b2a_coeff4 = b2a[3];
         reg.b2a_coeff5 = b2a[4];
-        reg.eotf_param2 = 0x0190_0000; // 100 nits in Q18
+        reg.eotf_param1 = 0x0000_999a; // 0.15 nits Q18
+        reg.eotf_param2 = 0x0190_0000; // 100 nits Q18
         reg.ipt_scale = 0x0000_0db0;
         reg.ipt_off1 = 0x0000_0100;
         reg.ipt_off2 = 0x0000_0800;
@@ -601,7 +1251,7 @@ pub fn build_output_dm(in_dm: Option<&DmData>, out_dm: &mut DmData) {
     out_dm.signal_full_range_flag = 1;
     out_dm.ycc_to_rgb_coef = K_OUT_DM_IPT_TO_LMS_Q13;
     out_dm.ycc_to_rgb_offset = [0x0000_0000, 0x0800_0000, 0x0800_0000];
-    out_dm.rgb_to_lms_coef = K_OUT_DM_CT002_Q14;
+    out_dm.rgb_to_lms_coef = K_OUT_DM_CT002_INV_Q14;
 
     let n = (out_dm.num_ext_blocks as usize).min(MAX_EXT_BLOCKS);
     let mut l1_idx: Option<usize> = None;

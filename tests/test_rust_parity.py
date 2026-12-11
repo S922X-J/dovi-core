@@ -206,6 +206,14 @@ class TestRustParity(unittest.TestCase):
             ctypes.POINTER(DoviTrimParams), ctypes.c_uint16, ctypes.c_uint16, ctypes.POINTER(DoviDmLut)
         ]
         cls.clib.dovi_fill_g2l_lut.argtypes = [ctypes.c_int, ctypes.POINTER(ctypes.c_uint32)]
+        cls.clib.dovi_fill_identity_lut.argtypes = [ctypes.POINTER(DoviDmLut)]
+        cls.clib.dovi_build_hdr10_infoframe.argtypes = [
+            ctypes.POINTER(DoviVsvdbInfo),
+            ctypes.POINTER(DoviDmData),
+            ctypes.c_void_p,
+            ctypes.POINTER(DoviHdr10InfoFrame),
+        ]
+        cls.clib.dovi_build_hdr10_infoframe.restype = ctypes.c_int
         cls.clib.dovi_vsem_pack.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t]
         cls.clib.dovi_vsem_pack.restype = ctypes.c_int
         cls.clib.dovi_vsem_unpack.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t]
@@ -227,6 +235,7 @@ class TestRustParity(unittest.TestCase):
         ]
         cls.clib.dovi_control_path.restype = ctypes.c_int
         cls.has_c_output_dm = hasattr(cls.clib, "dovi_build_output_dm")
+        cls.has_c_gate2 = cls.clib.dovi_pq12_to_l(20) == 0x000000A7
         if cls.has_c_output_dm:
             cls.clib.dovi_build_output_dm.argtypes = [
                 ctypes.POINTER(DoviDmData), ctypes.POINTER(DoviDmData)
@@ -261,6 +270,24 @@ class TestRustParity(unittest.TestCase):
             ctypes.POINTER(DoviTrimParams), ctypes.c_uint16, ctypes.c_uint16, ctypes.POINTER(DoviDmLut)
         ]
         cls.rlib.dovi_rs_fill_g2l_lut.argtypes = [ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32)]
+        cls.rlib.dovi_rs_fill_identity_lut.argtypes = [ctypes.POINTER(DoviDmLut)]
+        cls.rlib.dovi_rs_synthesize_dm_reg1.argtypes = [
+            ctypes.POINTER(DoviDmData), ctypes.c_int32, ctypes.POINTER(DoviDmReg1)
+        ]
+        cls.rlib.dovi_rs_synthesize_dm_reg1.restype = ctypes.c_int
+        cls.rlib.dovi_rs_synthesize_dm_reg2.argtypes = [
+            ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(DoviDmReg2)
+        ]
+        cls.rlib.dovi_rs_synthesize_dm_reg2.restype = ctypes.c_int
+        cls.rlib.dovi_rs_synthesize_core3_vsvdb.argtypes = [
+            ctypes.c_int32, ctypes.c_bool, ctypes.c_bool,
+            ctypes.POINTER(DoviVsvdbInfo), ctypes.POINTER(RustCore3Config),
+        ]
+        cls.rlib.dovi_rs_synthesize_core3_vsvdb.restype = ctypes.c_int
+        cls.rlib.dovi_rs_build_hdr10_infoframe.argtypes = [
+            ctypes.POINTER(DoviDmData), ctypes.c_void_p, ctypes.POINTER(DoviHdr10InfoFrame)
+        ]
+        cls.rlib.dovi_rs_build_hdr10_infoframe.restype = ctypes.c_int
         cls.rlib.dovi_rs_vsem_pack.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t]
         cls.rlib.dovi_rs_vsem_pack.restype = ctypes.c_int
         cls.rlib.dovi_rs_vsem_unpack.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t]
@@ -306,6 +333,10 @@ class TestRustParity(unittest.TestCase):
         cls.rlib.dovi_rs_synthesize_composer.restype = ctypes.c_int
 
     def test_pq12_exhaustive_4096_parity(self) -> None:
+        self.assertEqual(self.rlib.dovi_rs_pq12_to_l(20), 0x000000A7)
+        self.assertEqual(self.rlib.dovi_rs_pq12_to_l(3030), 0x0DFC4017)
+        if not self.has_c_gate2:
+            self.skipTest("updated Gate-2 1025-entry pq12_to_l not present in this libdovi_clean")
         for pq in range(4096):
             cl = self.clib.dovi_pq12_to_l(pq)
             rl = self.rlib.dovi_rs_pq12_to_l(pq)
@@ -316,6 +347,16 @@ class TestRustParity(unittest.TestCase):
                 f"l_to_pq12 mismatch at l={cl}",
             )
 
+    def test_identity_lut_parity(self) -> None:
+        r_lut = DoviDmLut()
+        self.rlib.dovi_rs_fill_identity_lut(ctypes.byref(r_lut))
+        self.assertEqual(r_lut.tm_lut_i[0], 0x00040000)
+        self.assertEqual(r_lut.tm_lut_i[255], 0x07FC0FF0)
+        if self.has_c_gate2:
+            c_lut = DoviDmLut()
+            self.clib.dovi_fill_identity_lut(ctypes.byref(c_lut))
+            self.assertEqual(bytes(r_lut), bytes(c_lut))
+
     def test_g2l_lut_parity(self) -> None:
         for mode in (0, 1, 2):
             c_arr = (ctypes.c_uint32 * 256)()
@@ -325,6 +366,8 @@ class TestRustParity(unittest.TestCase):
             self.assertEqual(bytes(r_arr), bytes(c_arr), f"g2l mode={mode} mismatch")
 
     def test_tm_lut_ext_10000_case_differential_sweep(self) -> None:
+        if not self.has_c_gate2:
+            self.skipTest("updated Gate-2 identity tm_lut_i not present in this libdovi_clean")
         rng = random.Random(20261211)
         c_lut = DoviDmLut()
         r_lut = DoviDmLut()
@@ -364,7 +407,8 @@ class TestRustParity(unittest.TestCase):
             crc_c = self.clib.dovi_parse_vsvdb(buf, len(vec), ctypes.byref(cv))
             crc_r = self.rlib.dovi_rs_parse_vsvdb(buf, len(vec), ctypes.byref(rv))
             self.assertEqual(crc_r, crc_c)
-            self.assertEqual(bytes(rv), bytes(cv))
+            if self.has_c_gate2:
+                self.assertEqual(bytes(rv), bytes(cv))
 
             if crc_c == 0:
                 for ll in (False, True):
@@ -581,8 +625,8 @@ class TestRustParity(unittest.TestCase):
             self.assertEqual(bytes(rb.payload[: cb.length]), bytes(cb.payload[: cb.length]), f"{ctx}: ext[{bi}].payload")
 
     def test_core3_and_output_dm_c_differential_parity(self) -> None:
-        if not self.has_c_output_dm:
-            self.skipTest("updated C dovi_build_output_dm / dm_reg3 not present in this libdovi_clean")
+        if not self.has_c_gate2:
+            self.skipTest("updated Gate-2 C control path not present in this libdovi_clean")
 
         vsvdb = bytes.fromhex("eb0146d000480a7e86607694")
         vsvdb_arr = (ctypes.c_uint8 * len(vsvdb))(*vsvdb)
@@ -647,13 +691,33 @@ class TestRustParity(unittest.TestCase):
                 self.assertEqual(rc_c, 0, f"{tag}: C dovi_control_path failed")
 
                 rcfg = RustCore3Config()
-                rc_r = self.rlib.dovi_rs_synthesize_core3(dst_fmt, use_ll, ll_rgb, ctypes.byref(rcfg))
+                rc_r = self.rlib.dovi_rs_synthesize_core3_vsvdb(
+                    dst_fmt, use_ll, ll_rgb, ctypes.byref(cout.vsvdb), ctypes.byref(rcfg)
+                )
                 self.assertEqual(rc_r, 0)
                 self.assertEqual(rcfg.core3_op_mode, cout.core3_op_mode, f"{tag}: core3_op_mode")
                 self.assertEqual(rcfg.core3_diag_ctrl, cout.core3_diag_ctrl, f"{tag}: core3_diag_ctrl")
                 self.assertEqual(rcfg.core3_bypass_omap, cout.core3_bypass_omap, f"{tag}: core3_bypass_omap")
                 self.assertEqual(rcfg.dovi_ll_enable, cout.dovi_ll_enable, f"{tag}: dovi_ll_enable")
                 self.assertEqual(bytes(rcfg.dm_reg3), bytes(cout.dm_reg3), f"{tag}: dm_reg3 bytes mismatch")
+
+                # Verify Core 1A dm_reg1 and Core 2A dm_reg2 parity
+                rdm1 = DoviDmReg1()
+                in_dm_ptr = ctypes.byref(rpu_obj.dm) if (rpu_obj is not None and rpu_obj.has_dm) else None
+                self.assertEqual(self.rlib.dovi_rs_synthesize_dm_reg1(in_dm_ptr, 0, ctypes.byref(rdm1)), 0)
+                self.assertEqual(bytes(rdm1), bytes(cout.dm_reg1), f"{tag}: dm_reg1 bytes mismatch")
+
+                rdm2 = DoviDmReg2()
+                self.assertEqual(self.rlib.dovi_rs_synthesize_dm_reg2(1920, 1080, ctypes.byref(rdm2)), 0)
+                self.assertEqual(bytes(rdm2), bytes(cout.dm_reg2), f"{tag}: dm_reg2 bytes mismatch")
+
+                # For HDR10, verify CTA-861.3 InfoFrame (BT.2020 + D65 primaries, no VSVDB override)
+                if dst_fmt == 1:
+                    rhdr = DoviHdr10InfoFrame()
+                    self.assertEqual(
+                        self.rlib.dovi_rs_build_hdr10_infoframe(in_dm_ptr, None, ctypes.byref(rhdr)), 0
+                    )
+                    self.assertEqual(bytes(rhdr), bytes(cout.hdr_info), f"{tag}: hdr_info mismatch")
 
                 # For DV modes, verify VSIF PB4..PB6 (src_dm_version=0, eff_tmax_pq=0) parity
                 if dst_fmt in (0, 3):

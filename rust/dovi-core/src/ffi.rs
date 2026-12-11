@@ -7,13 +7,17 @@ use core::slice;
 use crate::bitstream::strip_emulation;
 use crate::crc32::crc32_mpeg2;
 use crate::ctrl::{
-    build_output_dm, compute_vpp_gbr_post_matrix, pack_composer_regs, pack_md_core3,
-    rpu_to_comp_cfg, synthesize_composer, synthesize_core3, synthesize_core3_tv_led_bypass,
-    ComposerRegIpcore, Core3Config, DmRegIpcore3, MdRegIpcore3, RpuExtConfigFixptMain,
-    SignalFormat, VppPostMatrix,
+    build_hdr10_infoframe, build_output_dm, compute_vpp_gbr_post_matrix, pack_composer_regs,
+    pack_md_core3, rpu_to_comp_cfg, synthesize_composer, synthesize_core3,
+    synthesize_core3_tv_led_bypass, synthesize_dm_reg1, synthesize_dm_reg2, ComposerRegIpcore,
+    Core3Config, DmRegIpcore1, DmRegIpcore2, DmRegIpcore3, Hdr10InfoFrame, Hdr10Param,
+    MdRegIpcore3, RpuExtConfigFixptMain, SignalFormat, VppPostMatrix,
 };
 use crate::rpu::{dm_to_bytes, parse_rpu, DmData, ParseOptions, RpuParsed};
-use crate::tm_lut::{fill_g2l_lut, fill_tm_lut_ext, l_to_pq12, pq12_to_l, DmLut, G2lMode, TrimParams};
+use crate::tm_lut::{
+    fill_g2l_lut, fill_identity_lut, fill_tm_lut_ext, l_to_pq12, pq12_to_l, DmLut, G2lMode,
+    TrimParams,
+};
 use crate::vsvdb::{build_vsif, parse_vsvdb, vsem_pack, vsem_unpack, VsifParam, VsvdbInfo};
 
 /// Compact C-ABI summary returned by `dovi_rs_parse_rpu_summary`.
@@ -234,6 +238,41 @@ pub unsafe extern "C" fn dovi_rs_vsem_unpack(
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn dovi_rs_fill_identity_lut(lut: *mut DmLut) {
+    if lut.is_null() {
+        return;
+    }
+    fill_identity_lut(&mut *lut);
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn dovi_rs_synthesize_dm_reg1(
+    dm: *const DmData,
+    src_format: i32,
+    out: *mut DmRegIpcore1,
+) -> i32 {
+    if out.is_null() {
+        return -1;
+    }
+    let d = if dm.is_null() { None } else { Some(&*dm) };
+    *out = synthesize_dm_reg1(d, SignalFormat::from_i32(src_format));
+    0
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn dovi_rs_synthesize_dm_reg2(
+    osd_width: u32,
+    osd_height: u32,
+    out: *mut DmRegIpcore2,
+) -> i32 {
+    if out.is_null() {
+        return -1;
+    }
+    *out = synthesize_dm_reg2(osd_width, osd_height);
+    0
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn dovi_rs_synthesize_core3(
     dst_format: i32,
     use_ll_flag: bool,
@@ -243,7 +282,38 @@ pub unsafe extern "C" fn dovi_rs_synthesize_core3(
     if out.is_null() {
         return -1;
     }
-    *out = synthesize_core3(SignalFormat::from_i32(dst_format), use_ll_flag, ll_rgb_desired);
+    *out = synthesize_core3(SignalFormat::from_i32(dst_format), use_ll_flag, ll_rgb_desired, None);
+    0
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn dovi_rs_synthesize_core3_vsvdb(
+    dst_format: i32,
+    use_ll_flag: bool,
+    ll_rgb_desired: bool,
+    vsvdb: *const VsvdbInfo,
+    out: *mut Core3Config,
+) -> i32 {
+    if out.is_null() {
+        return -1;
+    }
+    let v = if vsvdb.is_null() { None } else { Some(&*vsvdb) };
+    *out = synthesize_core3(SignalFormat::from_i32(dst_format), use_ll_flag, ll_rgb_desired, v);
+    0
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn dovi_rs_build_hdr10_infoframe(
+    dm: *const DmData,
+    hdr10_in: *const Hdr10Param,
+    out: *mut Hdr10InfoFrame,
+) -> i32 {
+    if out.is_null() {
+        return -1;
+    }
+    let d = if dm.is_null() { None } else { Some(&*dm) };
+    let h = if hdr10_in.is_null() { None } else { Some(&*hdr10_in) };
+    build_hdr10_infoframe(d, h, &mut *out);
     0
 }
 
