@@ -1014,9 +1014,9 @@ class CleanDoviTests(unittest.TestCase):
         self.assertEqual(cout.dm_reg3.rgb2yuv_off0, 0)
         self.assertEqual(cout.dm_reg3.rgb2yuv_off1, 0x0800)
         self.assertEqual(cout.dm_reg3.rgb2yuv_off2, 0x0800)
-        # 71B header + 11B L1 + 7B L254 = 89B; output DM must be 12-bit full-range IPT
-        # with col-0 ipt_to_lms = 8194 (0x2002) and inv(CT(0.02)) = 17080 (0x42b8), -348 (0xfea4)
-        self.assertEqual(cout.dm_bytes_len, 89)
+        # 71B header + 11B L1 = 82B (no unsolicited synthetic L254); output DM must be
+        # 12-bit 4:2:2 full-range IPT with col-0 ipt_to_lms = 8194 (0x2002) and inv(CT(0.02))
+        self.assertEqual(cout.dm_bytes_len, 82)
         self.assertEqual((cout.dm_bytes[2], cout.dm_bytes[3]), (0x20, 0x02))
         self.assertEqual((cout.dm_bytes[32], cout.dm_bytes[33]), (0x42, 0xB8))
         self.assertEqual((cout.dm_bytes[34], cout.dm_bytes[35]), (0xFE, 0xA4))
@@ -1025,25 +1025,23 @@ class CleanDoviTests(unittest.TestCase):
         self.assertEqual(cout.dm_bytes[62], 1)
         self.assertEqual(cout.dm_bytes[63], 1)
         self.assertEqual(cout.md_reg3.raw_metadata[16], 0x00010102)
-        self.assertEqual(cout.dm_bytes[70], 2)
+        self.assertEqual(cout.dm_bytes[70], 1)
         self.assertEqual(cout.dm_bytes[74], 6)
         self.assertEqual(cout.dm_bytes[75], 1)
-        self.assertEqual(cout.dm_bytes[86], 254)
-        self.assertEqual(cout.md_reg3.size, 23)
+        self.assertEqual(cout.md_reg3.size, 22)
 
-        # 2. TV-LED with rpu=NULL still synthesizes valid default IPT output DM (L1 + L254)
+        # 2. TV-LED with rpu=NULL still synthesizes valid default IPT output DM (leading L1)
         cin.rpu = None
         self.assertEqual(self.lib.dovi_control_path(ctypes.byref(cin), ctypes.byref(cout)), 0)
-        self.assertEqual(cout.dm_bytes_len, 89)
+        self.assertEqual(cout.dm_bytes_len, 82)
         self.assertEqual(cout.dm_bytes[61], 2)
-        self.assertEqual(cout.dm_bytes[70], 2)
+        self.assertEqual(cout.dm_bytes[70], 1)
         self.assertEqual(cout.dm_bytes[75], 1)
         # Default source_min_pq=0, source_max_pq=3079, avg_pq=1539
         self.assertEqual((cout.dm_bytes[76] << 8) | cout.dm_bytes[77], 0)
         self.assertEqual((cout.dm_bytes[78] << 8) | cout.dm_bytes[79], 3079)
         self.assertEqual((cout.dm_bytes[80] << 8) | cout.dm_bytes[81], 1539)
-        self.assertEqual(cout.dm_bytes[86], 254)
-        self.assertEqual(cout.md_reg3.size, 23)
+        self.assertEqual(cout.md_reg3.size, 22)
         cin.rpu = ctypes.pointer(parsed)
 
         # 3. LLDV YUV422: mode=2, DIAG_CTRL=0x20, LG OLED VSVDB gamut b2a & Q18 clamp, Q15 BT.2020 rgb2yuv

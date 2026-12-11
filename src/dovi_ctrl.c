@@ -1229,12 +1229,9 @@ void dovi_build_output_dm(const struct dovi_dm_data *in_dm,
 	out_dm->signal_full_range_flag = 1u;
 
 	int l1_idx = -1;
-	bool has_l254 = false;
 	for (uint32_t i = 0; i < out_dm->num_ext_blocks; i++) {
 		if (out_dm->ext_blocks[i].level == 1u && l1_idx < 0)
 			l1_idx = (int)i;
-		if (out_dm->ext_blocks[i].level == 254u)
-			has_l254 = true;
 	}
 	if (l1_idx > 0) {
 		struct dovi_dm_ext_block l1 = out_dm->ext_blocks[l1_idx];
@@ -1265,14 +1262,6 @@ void dovi_build_output_dm(const struct dovi_dm_data *in_dm,
 		l1->payload[3] = (uint8_t)(max_pq & 0xffu);
 		l1->payload[4] = (uint8_t)(avg_pq >> 8);
 		l1->payload[5] = (uint8_t)(avg_pq & 0xffu);
-	}
-	if (!has_l254 && out_dm->num_ext_blocks < DOVI_RPU_MAX_EXT_BLOCKS) {
-		struct dovi_dm_ext_block *blk = &out_dm->ext_blocks[out_dm->num_ext_blocks++];
-		memset(blk, 0, sizeof(*blk));
-		blk->level = 254u;
-		blk->length = 2u;
-		blk->payload[0] = 0x00u; /* dm_mode = 0 */
-		blk->payload[1] = 0x02u; /* dm_version_index = 2 */
 	}
 }
 
