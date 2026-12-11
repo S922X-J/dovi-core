@@ -343,13 +343,28 @@ static void test_profile5_mmr_and_ext_blocks(void)
 	assert(out.core1_bypass_imap == false);
 	assert(out.dm_reg1.a2b_coeff1 == 0x015d3d46u);
 	assert(out.dm_reg1.a2b_coeff5 == 0x000e3d46u);
+	assert(out.dm_reg1.c2d_coeff1 == 0x08000800u);
+	assert(out.dm_reg1.c2d_coeff5 == 0x000cfde1u);
+	assert(out.dm_reg2.a2b_coeff1 == 0x4fc025dbu);
+	assert(out.dm_reg2.a2b_coeff5 == 0x000f6775u);
+	assert(out.dm_reg2.c2d_coeff1 == 0x08000800u);
+	assert(out.dm_reg2.c2d_coeff5 == 0x000cfde1u);
 	assert(out.core3_bypass_omap == false);
 	assert(out.core3_op_mode == DOVI_CORE3_MODE_YCC_TUNNEL_RGB8);
 	assert(out.core3_diag_ctrl == 0u);
-	assert(out.dm_reg3.d2c_coeff1 == 0x0c7c7fffu);
-	assert(out.dm_reg3.d2c_coeff5 == 0x000fa95cu);
-	assert(out.dm_reg3.b2a_coeff1 == 0xfe8b42e9u);
+	assert(out.dm_reg3.d2c_coeff1 == 0x011a4000u);
+	assert(out.dm_reg3.d2c_coeff5 == 0x000eeb7bu);
+	assert(out.dm_reg3.b2a_coeff1 == 0xfe8b42e8u);
 	assert(out.dm_reg3.b2a_coeff5 == 0x000e42e9u);
+	assert(out.dm_reg3.eotf_param1 == 0u);
+	assert(out.dm_reg3.eotf_param2 == 0x9c400000u);
+	assert(out.dm_lut1.tm_lut_i[255] == 0x07fc0ff0u);
+	assert(out.md_reg3.raw_metadata[8] == 0x42000000u);
+	assert(out.md_reg3.raw_metadata[9] == 0xfea4feb8u);
+	assert(out.md_reg3.raw_metadata[10] == 0x42a4fea4u);
+	assert(out.md_reg3.raw_metadata[11] == 0xfea4feb8u);
+	assert(out.md_reg3.raw_metadata[12] == 0x42a4fea4u);
+	assert(out.md_reg3.raw_metadata[13] == 0x00ffffb8u);
 	assert(out.dm_reg3.ipt_scale == 0x00000fffu);
 	assert(out.dm_reg3.ipt_off1 == 0u && out.dm_reg3.ipt_off2 == 0x800u &&
 	       out.dm_reg3.ipt_off3 == 0x800u);
@@ -405,8 +420,10 @@ static void test_profile5_mmr_and_ext_blocks(void)
 	assert(out.dm_reg3.ipt_scale == 0x00000db0u);
 	assert(out.dm_reg3.ipt_off1 == 0x0100u && out.dm_reg3.ipt_off2 == 0x0800u &&
 	       out.dm_reg3.ipt_off3 == 0x0800u);
+	assert(out.dm_reg3.d2c_coeff1 == 0x011a4000u);
+	assert(out.dm_reg3.d2c_coeff5 == 0x000eeb7bu);
 	assert(out.dm_reg3.output_range1 == 0x00010000u);
-	assert(out.dm_reg3.rgb2yuv_coeff_reg1 == 0x4a421cc5u);
+	assert(out.dm_reg3.rgb2yuv_coeff_reg1 == 0x4a411cc5u);
 	assert(out.dm_reg3.rgb2yuv_coeff_reg5 == 0x000ffb7eu);
 	assert(out.dm_reg3.rgb2yuv_off0 == 0x0100u && out.dm_reg3.rgb2yuv_off1 == 0x0800u &&
 	       out.dm_reg3.rgb2yuv_off2 == 0x0800u);
@@ -417,6 +434,23 @@ static void test_profile5_mmr_and_ext_blocks(void)
 	for (uint32_t i = 0; i < out.vsif_len; i++)
 		cksum += out.vsif_buf[i];
 	assert((cksum & 0xffu) == 0u);
+
+	/* Verify LG OLED VSVDB (eb0146d000480a7e86607694) LLDV gamut & eotf_param1/2 */
+	{
+		uint8_t lg_vsvdb[12] = {
+			0xeb, 0x01, 0x46, 0xd0, 0x00, 0x48, 0x0a, 0x7e, 0x86, 0x60, 0x76, 0x94
+		};
+		struct dovi_ctrl_input lg_in = in;
+		struct dovi_ctrl_output lg_out;
+		lg_in.vsvdb = lg_vsvdb;
+		lg_in.vsvdb_len = sizeof(lg_vsvdb);
+		assert(dovi_control_path(&lg_in, &lg_out) == 0);
+		assert(lg_out.dm_reg3.b2a_coeff2 == 0xef35012du);
+		assert(lg_out.dm_reg3.b2a_coeff3 == 0xfd0323c6u);
+		assert(lg_out.dm_reg3.b2a_coeff5 == 0x000c127du);
+		assert(lg_out.dm_reg3.eotf_param1 == 0x000000a7u);
+		assert(lg_out.dm_reg3.eotf_param2 == 0x0dfc4017u);
+	}
 
 	/* Verify LLDV RGB444: mode=2, DIAG_CTRL=0x03, Q0 identity rgb2yuv, output_range1=0x10000 */
 	in.ll_rgb_desired = true;
@@ -442,10 +476,27 @@ static void test_profile5_mmr_and_ext_blocks(void)
 	assert(out.core3_op_mode == DOVI_CORE3_MODE_HDR10_RGB10);
 	assert(out.core3_diag_ctrl == 0u);
 	assert(out.dm_reg3.ipt_scale == 0x00000db0u);
+	assert(out.dm_reg3.b2a_coeff1 == 0xd7e436feu);
+	assert(out.dm_reg3.b2a_coeff5 == 0x000c11ffu);
+	assert(out.dm_reg3.eotf_param1 == 0u);
+	assert(out.dm_reg3.eotf_param2 == 0x0fa00000u);
 	assert(out.dm_reg3.output_range1 == 0x00010000u);
-	assert(out.dm_reg3.rgb2yuv_coeff_reg1 == 0x4a421cc5u);
+	assert(out.dm_reg3.rgb2yuv_coeff_reg1 == 0x4a411cc5u);
 	assert(out.dm_reg3.rgb2yuv_coeff_reg5 == 0x000ffb7eu);
 	assert(out.hdr_info.type_code == 0x87u);
+	/* HDR10 CTA-861.3 mastering primaries must be BT.2020 + D65, never VSVDB */
+	assert((out.hdr_info.primaries_x_0_lsb |
+		(out.hdr_info.primaries_x_0_msb << 8)) == 8500u);
+	assert((out.hdr_info.primaries_y_0_lsb |
+		(out.hdr_info.primaries_y_0_msb << 8)) == 39850u);
+	assert((out.hdr_info.primaries_x_2_lsb |
+		(out.hdr_info.primaries_x_2_msb << 8)) == 35400u);
+	assert((out.hdr_info.primaries_y_2_lsb |
+		(out.hdr_info.primaries_y_2_msb << 8)) == 14600u);
+	assert((out.hdr_info.white_point_x_lsb |
+		(out.hdr_info.white_point_x_msb << 8)) == 15635u);
+	assert((out.hdr_info.white_point_y_lsb |
+		(out.hdr_info.white_point_y_msb << 8)) == 16450u);
 	assert((out.hdr_info.max_display_mastering_lum_lsb |
 		(out.hdr_info.max_display_mastering_lum_msb << 8)) == 4000u);
 	assert((out.hdr_info.max_content_light_level_lsb |
@@ -458,6 +509,9 @@ static void test_profile5_mmr_and_ext_blocks(void)
 	assert(dovi_control_path(&in, &out) == 0);
 	assert(out.core3_op_mode == DOVI_CORE3_MODE_SDR_RGB8);
 	assert(out.core3_diag_ctrl == 0u);
+	assert(out.dm_reg3.b2a_coeff1 == 0xaadc62c9u);
+	assert(out.dm_reg3.b2a_coeff5 == 0x000c146du);
+	assert(out.dm_reg3.eotf_param1 == 0x0000999au);
 	assert(out.dm_reg3.eotf_param2 == 0x01900000u);
 	assert(out.dm_reg3.ipt_scale == 0x00000db0u);
 	assert(out.dm_reg3.output_range1 == 0x00010000u);
@@ -475,11 +529,12 @@ static void test_pq_and_8bit_promotion(void)
 {
 	/* PQ12 <-> Q18 roundtrip checks */
 	assert(dovi_pq12_to_l(0) == 0u);
+	assert(dovi_pq12_to_l(20) == 0x000000a7u);
+	assert(dovi_pq12_to_l(3030) == 0x0dfc4017u);
 	assert(dovi_pq12_to_l(4095) == 2621440000u);
 	assert(dovi_l_to_pq12(0) == 0u);
 	assert(dovi_l_to_pq12(2621440000u) == 4095u);
 	uint32_t l_mid = dovi_pq12_to_l(2048);
-	assert(l_mid == 24181659u);
 	uint16_t pq_rt = dovi_l_to_pq12(l_mid);
 	assert(pq_rt == 2048u);
 
@@ -565,6 +620,37 @@ static void test_ctrl_edge_cases(void)
 	assert(!out.core1_bypass_imap);
 	assert(out.dm_reg1.a2b_coeff1 == 0x015d3d46u);
 	assert(out.dm_reg1.frame_fmt1 == (0xffffffffu / 65535u));
+
+	/* 1b. Real P7/P8.1 YCbCr RPU: signal_full_range_flag=1 with SMPTE off_y=0x01000000
+	 * must set s_range=FULL (0x00000fff) while frame_fmt1/2 uses limited norm (0x0012b404/0x08000100),
+	 * and CT(0.04) left-multiply on BT.2020 HPE rgb_to_lms yields exact Golden Q15 a2b_coeff1..5. */
+	memset(&parsed, 0, sizeof(parsed));
+	parsed.has_dm = true;
+	parsed.dm.signal_color_space = DOVI_CS_YUV;
+	parsed.dm.signal_bit_depth = 12u;
+	parsed.dm.signal_full_range_flag = 1u;
+	parsed.dm.source_max_pq = 3079u;
+	parsed.dm.ycc_to_rgb_offset[0] = 0x01000000u;
+	parsed.dm.ycc_to_rgb_offset[1] = 0x08000000u;
+	parsed.dm.ycc_to_rgb_offset[2] = 0x08000000u;
+	parsed.dm.rgb_to_lms_coef[0] = 7222;
+	parsed.dm.rgb_to_lms_coef[1] = 8771;
+	parsed.dm.rgb_to_lms_coef[2] = 390;
+	parsed.dm.rgb_to_lms_coef[3] = 2654;
+	parsed.dm.rgb_to_lms_coef[4] = 12430;
+	parsed.dm.rgb_to_lms_coef[5] = 1300;
+	parsed.dm.rgb_to_lms_coef[6] = 0;
+	parsed.dm.rgb_to_lms_coef[7] = 422;
+	parsed.dm.rgb_to_lms_coef[8] = 15962;
+	assert(dovi_control_path(&in, &out) == 0);
+	assert(out.dm_reg1.s_range == 0x00000fffu);
+	assert(out.dm_reg1.frame_fmt1 == 0x0012b404u);
+	assert(out.dm_reg1.frame_fmt2 == 0x08000100u);
+	assert(out.dm_reg1.a2b_coeff1 == 0x430f34bdu);
+	assert(out.dm_reg1.a2b_coeff2 == 0x15550833u);
+	assert(out.dm_reg1.a2b_coeff3 == 0x0e745c36u);
+	assert(out.dm_reg1.a2b_coeff4 == 0x09a90316u);
+	assert(out.dm_reg1.a2b_coeff5 == 0x000f7341u);
 
 	/* 2. VSVDB v1 12-byte low_latency=0 -> legacy 28B HDMI 1.4b VSIF; low_latency=1 -> 31B Dolby VSIF */
 	uint8_t v1_12_noll[12] = {
@@ -751,9 +837,9 @@ static void test_vsem_trims_and_g2l(void)
 		t.trim_sat_gain = 2048;
 		t.has_trim = true;
 		dovi_fill_tm_lut_ext(&t, 62, 3696, &lut_edge);
-		/* i=374 (x=2997) -> word 187 low 15 bits; i=408 (x=3270) -> word 204 low 15 bits */
-		assert((lut_edge.tm_lut_i[187] & 0x7fffu) == 2997u);
-		assert((lut_edge.tm_lut_i[204] & 0x7fffu) == 3270u);
+		/* Exact identity ramp: i=374 (16*187=2992) -> word 187 low 15 bits; i=408 (16*204=3264) -> word 204 low 15 bits */
+		assert((lut_edge.tm_lut_i[187] & 0x7fffu) == 2992u);
+		assert((lut_edge.tm_lut_i[204] & 0x7fffu) == 3264u);
 		assert(lut_edge.tm_lut_s[187] == 0x08001000u);
 
 		/* Degenerate range + trim must return exact identity LUT */

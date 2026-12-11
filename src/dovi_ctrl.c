@@ -22,46 +22,238 @@
 #define DOVI_BT2020_BY_Q26 0x002f1a9f
 
 /*
- * Clean-room 65-point SMPTE ST 2084 EOTF anchor table in Q18 (10000 * 2^18).
- * Entry i corresponds to PQ = (i * 64) / 4096 for i=0..63, and 1.0 for i=64.
+ * Clean-room 1025-point SMPTE ST 2084 EOTF anchor table in Q18 (10000 * 2^18).
+ * Entry k corresponds to PQ = (k * 4) / 4096 for k=0..1023, and 1.0 for k=1024,
+ * matching dovi.ko PQ12ToL (pq=20 -> 0x000000a7, pq=3030 -> 0x0dfc4017).
  */
-static const uint32_t st2084_q18_anchors[65] = {
-	0u, 1404u, 5644u, 13598u, 26377u,
-	45295u, 71896u, 107989u, 155685u, 217445u,
-	296130u, 395060u, 518083u, 669650u, 854906u,
-	1079786u, 1351136u, 1676840u, 2065973u, 2528971u,
-	3077834u, 3726344u, 4490334u, 5387978u, 6440135u,
-	7670742u, 9107266u, 10781216u, 12728746u, 14991336u,
-	17616586u, 20659123u, 24181659u, 28256200u, 32965452u,
-	38404449u, 44682429u, 51925020u, 60276768u, 69904081u,
-	80998645u, 93781409u, 108507220u, 125470247u, 145010299u,
-	167520237u, 193454641u, 223339989u, 257786605u, 297502725u,
-	343311065u, 396168374u, 457188546u, 527669978u, 609128031u,
-	703333575u, 812358882u, 938632343u, 1085003850u, 1254823060u,
-	1452033292u, 1681284410u, 1948068827u, 2258885751u, 2621440000u,
+static const uint32_t st2084_q18_anchors[1025] = {
+	0u, 11u, 34u, 69u, 113u,
+	167u, 230u, 303u, 386u, 478u,
+	580u, 691u, 813u, 945u, 1088u,
+	1240u, 1404u, 1578u, 1764u, 1961u,
+	2169u, 2389u, 2621u, 2865u, 3121u,
+	3390u, 3672u, 3967u, 4275u, 4596u,
+	4931u, 5281u, 5644u, 6022u, 6414u,
+	6822u, 7244u, 7682u, 8136u, 8606u,
+	9092u, 9595u, 10114u, 10650u, 11204u,
+	11775u, 12365u, 12972u, 13598u, 14243u,
+	14907u, 15590u, 16293u, 17016u, 17759u,
+	18523u, 19307u, 20113u, 20941u, 21790u,
+	22662u, 23556u, 24473u, 25413u, 26377u,
+	27365u, 28377u, 29413u, 30475u, 31562u,
+	32674u, 33813u, 34978u, 36170u, 37389u,
+	38635u, 39910u, 41212u, 42544u, 43905u,
+	45295u, 46715u, 48165u, 49647u, 51159u,
+	52703u, 54279u, 55887u, 57528u, 59203u,
+	60911u, 62654u, 64431u, 66244u, 68091u,
+	69975u, 71896u, 73853u, 75848u, 77881u,
+	79952u, 82062u, 84212u, 86401u, 88631u,
+	90902u, 93215u, 95569u, 97966u, 100405u,
+	102889u, 105416u, 107989u, 110606u, 113269u,
+	115979u, 118735u, 121539u, 124391u, 127291u,
+	130241u, 133241u, 136291u, 139392u, 142545u,
+	145750u, 149008u, 152319u, 155685u, 159105u,
+	162581u, 166113u, 169702u, 173348u, 177052u,
+	180815u, 184638u, 188521u, 192464u, 196470u,
+	200537u, 204668u, 208862u, 213121u, 217445u,
+	221835u, 226291u, 230815u, 235408u, 240069u,
+	244800u, 249602u, 254476u, 259421u, 264439u,
+	269532u, 274699u, 279941u, 285260u, 290656u,
+	296130u, 301682u, 307315u, 313028u, 318823u,
+	324701u, 330661u, 336706u, 342837u, 349053u,
+	355356u, 361748u, 368228u, 374799u, 381460u,
+	388213u, 395060u, 402000u, 409035u, 416166u,
+	423394u, 430720u, 438145u, 445670u, 453296u,
+	461025u, 468857u, 476794u, 484836u, 492985u,
+	501241u, 509607u, 518083u, 526670u, 535369u,
+	544182u, 553110u, 562154u, 571315u, 580595u,
+	589994u, 599514u, 609157u, 618923u, 628814u,
+	638830u, 648974u, 659247u, 669650u, 680184u,
+	690851u, 701652u, 712588u, 723661u, 734873u,
+	746224u, 757716u, 769350u, 781129u, 793053u,
+	805123u, 817343u, 829712u, 842232u, 854906u,
+	867734u, 880718u, 893859u, 907160u, 920622u,
+	934246u, 948034u, 961988u, 976109u, 990399u,
+	1004860u, 1019494u, 1034301u, 1049285u, 1064446u,
+	1079786u, 1095308u, 1111013u, 1126902u, 1142978u,
+	1159243u, 1175698u, 1192345u, 1209186u, 1226223u,
+	1243458u, 1260893u, 1278530u, 1296371u, 1314418u,
+	1332672u, 1351136u, 1369813u, 1388703u, 1407809u,
+	1427134u, 1446679u, 1466446u, 1486438u, 1506657u,
+	1527105u, 1547784u, 1568696u, 1589844u, 1611230u,
+	1632857u, 1654726u, 1676840u, 1699202u, 1721813u,
+	1744676u, 1767794u, 1791169u, 1814803u, 1838699u,
+	1862860u, 1887287u, 1911984u, 1936954u, 1962198u,
+	1987719u, 2013520u, 2039604u, 2065973u, 2092630u,
+	2119578u, 2146819u, 2174357u, 2202194u, 2230333u,
+	2258777u, 2287528u, 2316590u, 2345966u, 2375658u,
+	2405669u, 2436003u, 2466663u, 2497651u, 2528971u,
+	2560626u, 2592619u, 2624953u, 2657631u, 2690657u,
+	2724034u, 2757764u, 2791853u, 2826302u, 2861115u,
+	2896296u, 2931847u, 2967773u, 3004078u, 3040763u,
+	3077834u, 3115293u, 3153144u, 3191391u, 3230038u,
+	3269088u, 3308545u, 3348412u, 3388695u, 3429395u,
+	3470518u, 3512067u, 3554046u, 3596460u, 3639311u,
+	3682605u, 3726344u, 3770534u, 3815179u, 3860282u,
+	3905848u, 3951881u, 3998386u, 4045367u, 4092827u,
+	4140772u, 4189206u, 4238134u, 4287560u, 4337488u,
+	4387923u, 4438870u, 4490334u, 4542319u, 4594830u,
+	4647872u, 4701449u, 4755567u, 4810230u, 4865444u,
+	4921213u, 4977542u, 5034438u, 5091903u, 5149945u,
+	5208568u, 5267778u, 5327579u, 5387978u, 5448979u,
+	5510588u, 5572810u, 5635652u, 5699118u, 5763215u,
+	5827948u, 5893323u, 5959345u, 6026021u, 6093357u,
+	6161357u, 6230029u, 6299379u, 6369412u, 6440135u,
+	6511553u, 6583674u, 6656504u, 6730048u, 6804314u,
+	6879307u, 6955035u, 7031504u, 7108721u, 7186691u,
+	7265424u, 7344924u, 7425198u, 7506255u, 7588101u,
+	7670742u, 7754187u, 7838442u, 7923514u, 8009411u,
+	8096140u, 8183709u, 8272126u, 8361397u, 8451530u,
+	8542533u, 8634415u, 8727182u, 8820842u, 8915404u,
+	9010876u, 9107266u, 9204581u, 9302831u, 9402023u,
+	9502167u, 9603269u, 9705340u, 9808387u, 9912419u,
+	10017446u, 10123475u, 10230516u, 10338578u, 10447670u,
+	10557801u, 10668980u, 10781216u, 10894520u, 11008899u,
+	11124365u, 11240927u, 11358594u, 11477376u, 11597283u,
+	11718325u, 11840512u, 11963854u, 12088362u, 12214045u,
+	12340915u, 12468981u, 12598254u, 12728746u, 12860466u,
+	12993426u, 13127636u, 13263108u, 13399853u, 13537882u,
+	13677206u, 13817837u, 13959786u, 14103066u, 14247687u,
+	14393661u, 14541002u, 14689719u, 14839827u, 14991336u,
+	15144260u, 15298611u, 15454401u, 15611643u, 15770350u,
+	15930535u, 16092211u, 16255391u, 16420088u, 16586315u,
+	16754087u, 16923416u, 17094317u, 17266803u, 17440888u,
+	17616586u, 17793911u, 17972879u, 18153502u, 18335797u,
+	18519776u, 18705456u, 18892851u, 19081977u, 19272848u,
+	19465480u, 19659888u, 19856088u, 20054095u, 20253926u,
+	20455597u, 20659123u, 20864522u, 21071808u, 21281000u,
+	21492114u, 21705166u, 21920173u, 22137154u, 22356124u,
+	22577102u, 22800106u, 23025152u, 23252259u, 23481445u,
+	23712728u, 23946126u, 24181659u, 24419345u, 24659202u,
+	24901250u, 25145508u, 25391995u, 25640731u, 25891735u,
+	26145028u, 26400630u, 26658560u, 26918839u, 27181488u,
+	27446528u, 27713979u, 27983862u, 28256200u, 28531013u,
+	28808322u, 29088151u, 29370521u, 29655454u, 29942972u,
+	30233099u, 30525857u, 30821269u, 31119359u, 31420150u,
+	31723665u, 32029929u, 32338965u, 32650798u, 32965452u,
+	33282953u, 33603324u, 33926591u, 34252779u, 34581915u,
+	34914023u, 35249130u, 35587262u, 35928446u, 36272708u,
+	36620075u, 36970574u, 37324234u, 37681081u, 38041143u,
+	38404449u, 38771027u, 39140905u, 39514113u, 39890680u,
+	40270635u, 40654008u, 41040828u, 41431126u, 41824933u,
+	42222279u, 42623194u, 43027712u, 43435862u, 43847676u,
+	44263188u, 44682429u, 45105432u, 45532229u, 45962855u,
+	46397342u, 46835725u, 47278038u, 47724314u, 48174589u,
+	48628899u, 49087277u, 49549760u, 50016384u, 50487185u,
+	50962200u, 51441466u, 51925020u, 52412899u, 52905142u,
+	53401786u, 53902871u, 54408435u, 54918518u, 55433159u,
+	55952398u, 56476276u, 57004834u, 57538111u, 58076151u,
+	58618994u, 59166683u, 59719260u, 60276768u, 60839251u,
+	61406752u, 61979315u, 62556985u, 63139806u, 63727824u,
+	64321085u, 64919635u, 65523519u, 66132785u, 66747481u,
+	67367653u, 67993350u, 68624621u, 69261515u, 69904081u,
+	70552369u, 71206429u, 71866312u, 72532070u, 73203753u,
+	73881415u, 74565108u, 75254884u, 75950798u, 76652904u,
+	77361255u, 78075907u, 78796916u, 79524338u, 80258229u,
+	80998645u, 81745645u, 82499287u, 83259629u, 84026730u,
+	84800651u, 85581450u, 86369188u, 87163928u, 87965730u,
+	88774658u, 89590773u, 90414139u, 91244821u, 92082883u,
+	92928391u, 93781409u, 94642004u, 95510244u, 96386195u,
+	97269927u, 98161508u, 99061006u, 99968493u, 100884039u,
+	101807715u, 102739593u, 103679746u, 104628247u, 105585170u,
+	106550590u, 107524581u, 108507220u, 109498584u, 110498749u,
+	111507794u, 112525797u, 113552838u, 114588998u, 115634356u,
+	116688994u, 117752996u, 118826444u, 119909421u, 121002013u,
+	122104305u, 123216384u, 124338335u, 125470247u, 126612208u,
+	127764308u, 128926637u, 130099286u, 131282347u, 132475911u,
+	133680074u, 134894929u, 136120572u, 137357097u, 138604604u,
+	139863189u, 141132950u, 142413989u, 143706405u, 145010299u,
+	146325775u, 147652935u, 148991884u, 150342727u, 151705570u,
+	153080521u, 154467688u, 155867179u, 157279105u, 158703577u,
+	160140708u, 161590610u, 163053399u, 164529188u, 166018095u,
+	167520237u, 169035733u, 170564701u, 172107264u, 173663543u,
+	175233660u, 176817740u, 178415909u, 180028292u, 181655017u,
+	183296213u, 184952010u, 186622539u, 188307932u, 190008324u,
+	191723848u, 193454641u, 195200841u, 196962585u, 198740014u,
+	200533269u, 202342493u, 204167829u, 206009423u, 207867421u,
+	209741970u, 211633221u, 213541324u, 215466431u, 217408695u,
+	219368272u, 221345317u, 223339989u, 225352446u, 227382851u,
+	229431364u, 231498149u, 233583373u, 235687202u, 237809804u,
+	239951349u, 242112009u, 244291957u, 246491369u, 248710419u,
+	250949288u, 253208153u, 255487198u, 257786605u, 260106558u,
+	262447246u, 264808855u, 267191577u, 269595603u, 272021127u,
+	274468344u, 276937453u, 279428653u, 281942144u, 284478129u,
+	287036815u, 289618408u, 292223116u, 294851150u, 297502725u,
+	300178053u, 302877354u, 305600844u, 308348746u, 311121283u,
+	313918679u, 316741163u, 319588964u, 322462314u, 325361446u,
+	328286597u, 331238006u, 334215913u, 337220562u, 340252196u,
+	343311065u, 346397418u, 349511508u, 352653590u, 355823920u,
+	359022759u, 362250368u, 365507014u, 368792961u, 372108482u,
+	375453848u, 378829333u, 382235217u, 385671778u, 389139301u,
+	392638070u, 396168374u, 399730506u, 403324757u, 406951427u,
+	410610813u, 414303220u, 418028952u, 421788318u, 425581630u,
+	429409201u, 433271350u, 437168398u, 441100667u, 445068484u,
+	449072181u, 453112089u, 457188546u, 461301890u, 465452465u,
+	469640618u, 473866698u, 478131057u, 482434053u, 486776046u,
+	491157399u, 495578478u, 500039655u, 504541304u, 509083802u,
+	513667532u, 518292878u, 522960229u, 527669978u, 532422523u,
+	537218263u, 542057602u, 546940950u, 551868719u, 556841325u,
+	561859189u, 566922735u, 572032393u, 577188595u, 582391778u,
+	587642385u, 592940861u, 598287657u, 603683227u, 609128031u,
+	614622533u, 620167200u, 625762507u, 631408930u, 637106952u,
+	642857060u, 648659747u, 654515508u, 660424847u, 666388269u,
+	672406286u, 678479416u, 684608180u, 690793105u, 697034724u,
+	703333575u, 709690201u, 716105150u, 722578976u, 729112238u,
+	735705502u, 742359339u, 749074324u, 755851039u, 762690074u,
+	769592021u, 776557481u, 783587059u, 790681367u, 797841023u,
+	805066651u, 812358882u, 819718352u, 827145705u, 834641591u,
+	842206665u, 849841590u, 857547036u, 865323679u, 873172202u,
+	881093295u, 889087655u, 897155986u, 905298999u, 913517412u,
+	921811950u, 930183347u, 938632343u, 947159686u, 955766130u,
+	964452440u, 973219385u, 982067745u, 990998306u, 1000011862u,
+	1009109217u, 1018291181u, 1027558573u, 1036912220u, 1046352960u,
+	1055881635u, 1065499099u, 1075206214u, 1085003850u, 1094892887u,
+	1104874213u, 1114948727u, 1125117335u, 1135380952u, 1145740506u,
+	1156196930u, 1166751169u, 1177404178u, 1188156922u, 1199010373u,
+	1209965517u, 1221023348u, 1232184870u, 1243451099u, 1254823060u,
+	1266301788u, 1277888332u, 1289583748u, 1301389106u, 1313305484u,
+	1325333974u, 1337475679u, 1349731711u, 1362103196u, 1374591271u,
+	1387197085u, 1399921799u, 1412766585u, 1425732629u, 1438821128u,
+	1452033292u, 1465370344u, 1478833519u, 1492424065u, 1506143244u,
+	1519992331u, 1533972614u, 1548085393u, 1562331985u, 1576713717u,
+	1591231934u, 1605887993u, 1620683264u, 1635619133u, 1650697001u,
+	1665918283u, 1681284410u, 1696796826u, 1712456992u, 1728266384u,
+	1744226494u, 1760338828u, 1776604911u, 1793026282u, 1809604496u,
+	1826341126u, 1843237762u, 1860296009u, 1877517490u, 1894903845u,
+	1912456733u, 1930177829u, 1948068827u, 1966131437u, 1984367390u,
+	2002778434u, 2021366336u, 2040132882u, 2059079876u, 2078209144u,
+	2097522529u, 2117021895u, 2136709126u, 2156586127u, 2176654820u,
+	2196917152u, 2217375090u, 2238030620u, 2258885751u, 2279942514u,
+	2301202962u, 2322669170u, 2344343233u, 2366227274u, 2388323433u,
+	2410633878u, 2433160798u, 2455906407u, 2478872942u, 2502062664u,
+	2525477861u, 2549120844u, 2572993949u, 2597099538u, 2621440000u,
 };
 
 uint32_t dovi_pq12_to_l(uint16_t pq12)
 {
 	if (pq12 >= 4095u)
-		return st2084_q18_anchors[64];
+		return st2084_q18_anchors[1024];
 
-	uint32_t idx = pq12 >> 6;
-	uint32_t frac = pq12 & 63u;
+	uint32_t idx = pq12 >> 2;
+	uint32_t frac = pq12 & 3u;
 	uint32_t a = st2084_q18_anchors[idx];
 	uint32_t b = st2084_q18_anchors[idx + 1u];
-	uint32_t span = (idx == 63u) ? 63u : 64u;
-	return a + (uint32_t)(((uint64_t)(b - a) * frac) / span);
+	return a + (uint32_t)(((uint64_t)(b - a) * frac) >> 2);
 }
 
 uint16_t dovi_l_to_pq12(uint32_t lum_q18)
 {
 	if (lum_q18 == 0u)
 		return 0u;
-	if (lum_q18 >= st2084_q18_anchors[64])
+	if (lum_q18 >= st2084_q18_anchors[1024])
 		return 4095u;
 
-	uint32_t lo = 0, hi = 64;
+	uint32_t lo = 0, hi = 1024;
 	while (lo + 1u < hi) {
 		uint32_t mid = (lo + hi) >> 1;
 		if (st2084_q18_anchors[mid] <= lum_q18)
@@ -72,11 +264,11 @@ uint16_t dovi_l_to_pq12(uint32_t lum_q18)
 
 	uint32_t a = st2084_q18_anchors[lo];
 	uint32_t b = st2084_q18_anchors[lo + 1u];
-	uint32_t span = (lo == 63u) ? 63u : 64u;
+	uint32_t span = (lo == 1023u) ? 3u : 4u;
 	uint32_t frac = (b > a)
 		? (uint32_t)(((uint64_t)(lum_q18 - a) * span + (b - a) / 2u) / (b - a))
 		: 0u;
-	uint32_t pq = (lo << 6) + frac;
+	uint32_t pq = (lo << 2) + frac;
 	return (pq > 4095u) ? 4095u : (uint16_t)pq;
 }
 
@@ -173,19 +365,229 @@ static void compute_cvm_bypass_norm(uint32_t bit_depth, bool is_full_range,
 	*scale_out = (uint32_t)dovi_sdiv((int64_t)0xffffffffu, denom);
 }
 
+static inline int64_t asr64(int64_t x, unsigned int sh)
+{
+	if (sh == 0u)
+		return x;
+	if (x >= 0)
+		return (int64_t)((uint64_t)x >> sh);
+	return -1LL - (int64_t)((uint64_t)(-1LL - x) >> sh);
+}
+
+static inline int32_t asr32(int32_t x, unsigned int sh)
+{
+	if (sh == 0u)
+		return x;
+	if (x >= 0)
+		return (int32_t)((uint32_t)x >> sh);
+	return -1 - (int32_t)((uint32_t)(-1 - x) >> sh);
+}
+
+static uint16_t adjust64_m33_scale_to_16(const int64_t m64[9], uint16_t s_in,
+					 bool rounded, int16_t out[9])
+{
+	uint64_t mx = 0;
+	for (int i = 0; i < 9; i++) {
+		uint64_t a = (m64[i] < 0) ? (uint64_t)(-(m64[i] + 1LL)) + 1ULL
+					  : (uint64_t)m64[i];
+		if (a > mx)
+			mx = a;
+	}
+	unsigned int d = 0;
+	while (d < 48u && (mx >> d) > 32767ULL)
+		d++;
+
+	int64_t half = (rounded && d > 0u) ? (1LL << (d - 1u)) : 0LL;
+	for (int i = 0; i < 9; i++) {
+		int64_t v = m64[i];
+		if (rounded && d > 0u)
+			v += (v > 0) ? half : -half;
+		v = asr64(v, d);
+		if (v > 32767LL)
+			v = 32767LL;
+		else if (v < -32768LL)
+			v = -32768LL;
+		out[i] = (int16_t)v;
+	}
+	return (s_in >= d) ? (uint16_t)(s_in - d) : 0u;
+}
+
+static uint16_t apply_ct04_left_m33(const int16_t m[9], uint16_t s_in, int16_t out[9])
+{
+	/*
+	 * Left-multiply Q(s_in) RGB->LMS matrix by CT(0.04) (c = 1311/32768),
+	 * matching GetRgb2LmsCtWpM33Fxp (0x1693c..0x16a1c) + Adjust64M33ScaleTo16M33Rounded.
+	 */
+	int64_t m64[9];
+	for (int c = 0; c < 3; c++) {
+		int64_t col_sum = (int64_t)m[c] + (int64_t)m[3 + c] + (int64_t)m[6 + c];
+		for (int r = 0; r < 3; r++)
+			m64[3 * r + c] = (int64_t)m[3 * r + c] * 28835LL + col_sum * 1311LL;
+	}
+	return adjust64_m33_scale_to_16(m64, (uint16_t)(s_in + 15u), true, out);
+}
+
+static uint16_t de_ct2left_rounded(const int16_t m[9], uint16_t s_in,
+				   int32_t c, int16_t out[9])
+{
+	/*
+	 * Undo 4% crosstalk (c = 1311/32768) on right of LMS->RGB matrix,
+	 * matching DE_CT2LEFT_rounded (0x15654..0x15854).
+	 */
+	int64_t denom = 32768LL - 3LL * (int64_t)c;
+	int64_t half = (denom + 1LL) >> 1; /* 14418 for c=1311 */
+	int64_t q64[9];
+
+	for (int i = 0; i < 3; i++) {
+		int64_t rsum = (int64_t)m[3 * i] + (int64_t)m[3 * i + 1] + (int64_t)m[3 * i + 2];
+		for (int j = 0; j < 3; j++) {
+			int64_t num = (int64_t)m[3 * i + j] * 32768LL - rsum * (int64_t)c;
+			int64_t n12 = num * 4096LL;
+			int64_t adj = (num > 0) ? half : -half;
+			q64[3 * i + j] = (int64_t)(int32_t)((n12 + adj) / denom);
+		}
+	}
+	return adjust64_m33_scale_to_16(q64, (uint16_t)(s_in + 12u), true, out);
+}
+
+static bool build_vsvdb_lms_ct_to_rgb(const struct dovi_vsvdb_info *vsvdb,
+				      int16_t out[9], uint16_t *out_shift)
+{
+	/*
+	 * Compute target LMS_ct04 -> RGB_target from sink VSVDB Q26 primaries:
+	 * GetRgb2XyzM33ByPrims (0x15e58) -> GetRgb2LmsByPrimsM33Fxp (0x167ac)
+	 * -> InvM33 (0x14f98) -> DE_CT2LEFT_rounded(1311) (0x15654).
+	 */
+	static const int64_t hpe_q28[9] = {
+		 0x06676031LL,  0x0b524d33LL, -0x014afacbLL,
+		-0x039eeac2LL,  0x12a521f6LL,  0x00bb30bcLL,
+		 0LL,           0LL,           0x0eb10ca5LL,
+	};
+	int32_t rx = vsvdb->rx, ry = vsvdb->ry;
+	int32_t gx = vsvdb->gx, gy = vsvdb->gy;
+	int32_t bx = vsvdb->bx, by = vsvdb->by;
+	int32_t wx = vsvdb->wx, wy = vsvdb->wy;
+	int64_t dx_rb = (int64_t)rx - (int64_t)bx;
+	int64_t dy_rb = (int64_t)ry - (int64_t)by;
+	int64_t dx_gb = (int64_t)gx - (int64_t)bx;
+	int64_t dy_gb = (int64_t)gy - (int64_t)by;
+	int64_t det52 = dy_gb * dx_rb - dy_rb * dx_gb;
+	int32_t det26 = (int32_t)asr64(det52, 26u);
+
+	if (det26 == 0 || wy == 0)
+		return false;
+
+	int64_t dx_wb = (int64_t)wx - (int64_t)bx;
+	int64_t dy_wb = (int64_t)wy - (int64_t)by;
+	int64_t lr = (dy_gb * dx_wb - dx_gb * dy_wb) / (int64_t)det26;
+	int64_t lg = (dx_rb * dy_wb - dy_rb * dx_wb) / (int64_t)det26;
+	int64_t sr = (lr * (1LL << 26)) / (int64_t)wy;
+	int64_t sg = (lg * (1LL << 26)) / (int64_t)wy;
+	int64_t sb = ((1LL << 52) - ((lr + lg) * (1LL << 26))) / (int64_t)wy;
+
+	int32_t rz = (1 << 26) - rx - ry;
+	int32_t gz = (1 << 26) - gx - gy;
+	int32_t bz = (1 << 26) - bx - by;
+
+	int32_t rgb2xyz[9];
+	rgb2xyz[0] = (int32_t)(((uint64_t)(sr * (int64_t)rx)) >> 26);
+	rgb2xyz[1] = (int32_t)(((uint64_t)(sg * (int64_t)gx)) >> 26);
+	rgb2xyz[2] = (int32_t)(((uint64_t)(sb * (int64_t)bx)) >> 26);
+	rgb2xyz[3] = (int32_t)(((uint64_t)(sr * (int64_t)ry)) >> 26);
+	rgb2xyz[4] = (int32_t)(((uint64_t)(sg * (int64_t)gy)) >> 26);
+	rgb2xyz[5] = (int32_t)(((uint64_t)(sb * (int64_t)by)) >> 26);
+	rgb2xyz[6] = (int32_t)(((uint64_t)(sr * (int64_t)rz)) >> 26);
+	rgb2xyz[7] = (int32_t)(((uint64_t)(sg * (int64_t)gz)) >> 26);
+	rgb2xyz[8] = (int32_t)(((uint64_t)(sb * (int64_t)bz)) >> 26);
+
+	int64_t m64[9];
+	for (int i = 0; i < 3; i++) {
+		for (int j = 0; j < 3; j++) {
+			int64_t acc = hpe_q28[3 * i + 0] * (int64_t)rgb2xyz[0 + j] +
+				      hpe_q28[3 * i + 1] * (int64_t)rgb2xyz[3 + j] +
+				      hpe_q28[3 * i + 2] * (int64_t)rgb2xyz[6 + j];
+			m64[3 * i + j] = asr64(acc, 23u);
+		}
+	}
+
+	int16_t rgb2lms[9];
+	uint16_t s_lms = adjust64_m33_scale_to_16(m64, 31u, false, rgb2lms);
+
+	/* InvM33(rgb2lms, lms2rgb, s_lms, s_lms) */
+	int64_t a = rgb2lms[0], b = rgb2lms[1], c = rgb2lms[2];
+	int64_t d = rgb2lms[3], e = rgb2lms[4], f = rgb2lms[5];
+	int64_t g = rgb2lms[6], h = rgb2lms[7], k = rgb2lms[8];
+	int64_t cof[9] = {
+		 e * k - f * h, -(b * k - c * h),  b * f - c * e,
+		-(d * k - f * g),  a * k - c * g, -(a * f - c * d),
+		 d * h - e * g, -(a * h - b * g),  a * e - b * d,
+	};
+	int64_t det = a * cof[0] + b * cof[3] + c * cof[6];
+	if (det == 0)
+		return false;
+
+	unsigned int sh = (unsigned int)(2u * s_lms + 3u);
+	if (sh > 34u)
+		sh = 34u;
+	int32_t tmp[9];
+	int32_t hi = 0, lo = -1;
+	for (int i = 0; i < 9; i++) {
+		int64_t num = (int64_t)((uint64_t)cof[i] << sh);
+		int64_t q = num / det;
+		uint64_t u = (((uint64_t)q >> 2) + 1ULL) >> 1;
+		int32_t w = (int32_t)(uint32_t)u;
+		tmp[i] = w;
+		if (w > hi)
+			hi = w;
+		if (w < lo)
+			lo = w;
+	}
+
+	unsigned int d_sh = 0;
+	while (hi >= 32768 || lo < -32768) {
+		hi = (int32_t)((uint32_t)hi >> 1);
+		lo = asr32(lo, 1u);
+		d_sh++;
+	}
+
+	int16_t lms2rgb[9];
+	for (int i = 0; i < 9; i++) {
+		int32_t v;
+		if (d_sh > 0u)
+			v = asr32(asr32(tmp[i], d_sh - 1u) + 1, 1u);
+		else
+			v = tmp[i];
+		if (v > 32767)
+			v = 32767;
+		else if (v < -32768)
+			v = -32768;
+		lms2rgb[i] = (int16_t)v;
+	}
+	uint16_t s_inv = (s_lms >= d_sh) ? (uint16_t)(s_lms - d_sh) : 0u;
+	*out_shift = de_ct2left_rounded(lms2rgb, s_inv, 1311, out);
+	return true;
+}
+
 /* Standard Dolby Vision fixed-point color matrices */
-/* LMS -> IPT (Q12, matches GetLms2IptM33Fxp) */
+/* LMS -> ICtCp_DM (Q12, matches GetLms2IctcpDmM33 at 0x178e0) for Core 1A/2A c2d */
+static const int16_t k_lms_to_ictcp_dm_q12[9] = {
+	 2048,   2048,     0,
+	 3305,  -6806,  3501,
+	17933, -17390,  -543,
+};
+
+/* ICtCp_DM -> LMS (Q14, matches GetIctcpDm2LmsM33 at 0x17914) for Core 3 d2c */
+static const int16_t k_ictcp_dm_to_lms_q14[9] = {
+	16384,    282,   1819,
+	16384,   -282,  -1819,
+	16384,  18351,  -5253,
+};
+
+/* LMS -> IPT (Q12, matches GetLms2IptM33Fxp) for Core 3 TV-LED mode=5 rgb2yuv */
 static const int16_t k_lms_to_ipt_q12[9] = {
 	1638,   1638,   819,
 	18248, -19870,  1622,
 	3300,   1463,  -4763,
-};
-
-/* IPT -> LMS (Q15, exact inverse of k_lms_to_ipt_q12) */
-static const int16_t k_ipt_to_lms_q15[9] = {
-	32767,   3196,   6725,
-	32767,  -3731,   4365,
-	32767,   1069, -22180,
 };
 
 /* LMS -> LMS inverse crosstalk ratio CT(0.04) * inv(CT(0.02)) (Q14) for Profile 5 Core 1A */
@@ -195,30 +597,30 @@ static const int16_t k_lms_inv_ct_ratio_q14[9] = {
 	  349,   349, 15686,
 };
 
-/* LMS -> LMS crosstalk ratio CT(0.02) * inv(CT(0.04)) (Q14) for TV-LED mode 5 */
+/* LMS -> LMS crosstalk ratio CT(0.02) * inv(CT(0.04)) (Q14, RE_CT2RIGHT_M33) for TV-LED mode 5 */
 static const int16_t k_lms_ct_ratio_q14[9] = {
-	17129,  -373,  -373,
+	17128,  -373,  -373,
 	 -373, 17129,  -373,
 	 -373,  -373, 17129,
 };
 
-/* LMS -> Rec.2020 RGB (Q12, D65 white-balanced) */
-static const int16_t k_lms_to_bt2020_rgb_q12[9] = {
-	14084, -10855,   867,
-	-3071,   7378,  -211,
-	  100,   -416,  4412,
+/* LMS_ct04 -> Rec.2020 RGB (Q12, HPE D65 + DE_CT2LEFT(1311)) for HDR10 / LLDV fallback */
+static const int16_t k_lms_ct_to_bt2020_rgb_q12[9] = {
+	14078, -10268,   286,
+	-3240,   8125,  -788,
+	 -105,   -406,  4607,
 };
 
-/* LMS -> Rec.709 RGB (Q12, exact inverse of k_bt709_rgb_to_lms_q14) */
-static const int16_t k_lms_to_bt709_rgb_q12[9] = {
-	19723, -16169,   543,
-	-4603,   9575,  -876,
-	   93,   -668,  4671,
+/* LMS_ct04 -> Rec.709 RGB (Q12, HPE D65 + DE_CT2LEFT(1311)) for SDR */
+static const int16_t k_lms_ct_to_bt709_rgb_q12[9] = {
+	25289, -21796,   603,
+	-5424,  10487,  -967,
+	  -47,  -1085,  5229,
 };
 
-/* Rec.2020 RGB -> YCbCr SMPTE (Q15) */
+/* Rec.2020 RGB -> YCbCr SMPTE (Q15, matches GetRgb2YuvM33NarrowFxp) */
 static const int16_t k_bt2020_rgb_to_ycc_q15[9] = {
-	  7365,  19010,   1662,
+	  7365,  19009,   1662,
 	 -4005, -10336,  14339,
 	 14339, -13187,  -1154,
 };
@@ -237,24 +639,24 @@ static const int16_t k_identity_q0[9] = {
 	0, 0, 1,
 };
 
-/* TV-LED output DM IPT -> LMS (Q13) and CT(0.02) (Q14) */
+/* TV-LED output DM IPT -> LMS (Q13, InvM33 of Core 3 k_lms_to_ipt_q12) and inv(CT(0.02)) (Q14) */
 static const int16_t k_out_dm_ipt_to_lms_q13[9] = {
-	8192,   799,  1681,
-	8192,  -933,  1091,
-	8192,   267, -5545,
+	8194,   799,  1681,
+	8194,  -933,  1091,
+	8194,   267, -5545,
 };
 
 static const int16_t k_out_dm_ct02_q14[9] = {
-	15729,   328,   328,
-	  328, 15729,   328,
-	  328,   328, 15729,
+	17080,  -348,  -348,
+	 -348, 17080,  -348,
+	 -348,  -348, 17080,
 };
 
-/* Rec.709 RGB -> LMS (Q14) for SDR OSD / Core 2 */
-static const int16_t k_bt709_rgb_to_lms_q14[9] = {
-	 5638,   9601,   1145,
-	 2736,  11761,   1887,
-	  279,   1491,  14614,
+/* Rec.709 RGB -> LMS * CT(0.04) (Q15, HPE D65) for SDR OSD / Core 2A */
+static const int16_t k_bt709_rgb_to_lms_ct_q15[9] = {
+	 9691,  20416,   2660,
+	 5118,  23830,   3819,
+	 1150,   5131,  26485,
 };
 
 /* -------------------------------------------------------------------------
@@ -489,16 +891,6 @@ int dovi_build_vsif(const struct dovi_vsvdb_info *vsvdb,
 /* -------------------------------------------------------------------------
  * CTA-861.3 HDR10 InfoFrame generator (matches get_info_frame at 0x55c)
  * ------------------------------------------------------------------------- */
-static uint16_t scale_q26_to_50000(int32_t q26)
-{
-	int64_t v = ((int64_t)q26 * 50000LL + (1LL << 25)) >> 26;
-	if (v < 0)
-		return 0;
-	if (v > 50000)
-		return 50000;
-	return (uint16_t)v;
-}
-
 static uint16_t get_be16(const uint8_t *p)
 {
 	return (uint16_t)(((uint16_t)p[0] << 8) | p[1]);
@@ -509,6 +901,7 @@ int dovi_build_hdr10_infoframe(const struct dovi_vsvdb_info *vsvdb,
 			       const struct dovi_hdr10_param *hdr10_in,
 			       struct dovi_hdr10_infoframe *out)
 {
+	(void)vsvdb;
 	if (!out)
 		return -1;
 
@@ -525,17 +918,8 @@ int dovi_build_hdr10_infoframe(const struct dovi_vsvdb_info *vsvdb,
 		gx = hdr10_in->g_x; gy = hdr10_in->g_y;
 		bx = hdr10_in->b_x; by = hdr10_in->b_y;
 		wx = hdr10_in->w_x; wy = hdr10_in->w_y;
-	} else if (vsvdb && vsvdb->valid) {
-		rx = scale_q26_to_50000(vsvdb->rx);
-		ry = scale_q26_to_50000(vsvdb->ry);
-		gx = scale_q26_to_50000(vsvdb->gx);
-		gy = scale_q26_to_50000(vsvdb->gy);
-		bx = scale_q26_to_50000(vsvdb->bx);
-		by = scale_q26_to_50000(vsvdb->by);
-		wx = scale_q26_to_50000(vsvdb->wx);
-		wy = scale_q26_to_50000(vsvdb->wy);
 	} else {
-		/* BT.2020 + D65 */
+		/* BT.2020 + D65 (matches set_default_target_param(HDR10) -> get_info_frame) */
 		rx = 35400; ry = 14600;
 		gx = 8500;  gy = 39850;
 		bx = 6550;  by = 2300;
@@ -905,17 +1289,10 @@ void dovi_fill_identity_lut(struct dovi_dm_lut_ipcore *lut)
 	if (!lut)
 		return;
 
-	/* Exact identity ramp matching CreateToneCurve bypass (0x11968..0x11a98) */
+	/* Exact identity ramp matching InitDm (0x5630..0x5644): (2*i)<<3, (2*i+1)<<3 */
 	for (uint32_t i = 0; i < 256u; i++) {
-		uint32_t i0 = 2u * i;
-		uint32_t i1 = 2u * i + 1u;
-
-		uint32_t t0 = (i0 * 0x00080400u) + 0x2000u;
-		uint16_t e0 = ((t0 & 0xffff0000u) < 0x10000000u)
-			      ? (uint16_t)(t0 >> 16) : 0x0fffu;
-		uint32_t t1 = (i1 * 0x00080400u) + 0x2000u;
-		uint16_t e1 = ((t1 & 0xffff0000u) < 0x10000000u)
-			      ? (uint16_t)(t1 >> 16) : 0x0fffu;
+		uint16_t e0 = (uint16_t)(16u * i);
+		uint16_t e1 = (uint16_t)(16u * i + 8u);
 
 		lut->tm_lut_i[i] = pack_lut_pair(e0, e1);
 		/* Q12 1.0 = 0x1000 packed twice -> 0x08001000 */
@@ -1412,8 +1789,15 @@ int dovi_control_path(const struct dovi_ctrl_input *in,
 	uint32_t src_bits = (dm && dm->signal_bit_depth >= 8u) ? dm->signal_bit_depth : 12u;
 	if (src_bits > 16u)
 		src_bits = 16u;
-	uint32_t src_range_type = (dm && dm->signal_full_range_flag == 1u)
-				  ? DOVI_RANGE_FULL : DOVI_RANGE_SMPTE;
+	uint32_t src_range_type;
+	if (!dm)
+		src_range_type = DOVI_RANGE_FULL;
+	else if (dm->signal_full_range_flag == 0u)
+		src_range_type = DOVI_RANGE_SMPTE;
+	else if (dm->signal_full_range_flag == 1u)
+		src_range_type = DOVI_RANGE_FULL;
+	else
+		src_range_type = DOVI_RANGE_SDI;
 
 	{
 		uint16_t r_min = 0, r_span = 0;
@@ -1423,14 +1807,6 @@ int dovi_control_path(const struct dovi_ctrl_input *in,
 			(int64_t)0xffffffffu,
 			(int32_t)((uint32_t)r_span << (16u - src_bits)));
 
-		uint32_t norm_off[3];
-		uint32_t norm_scale = 0;
-		compute_cvm_bypass_norm(src_bits, src_range_type == DOVI_RANGE_FULL,
-					norm_off, &norm_scale);
-		out->dm_reg1.frame_fmt1 = norm_scale;
-		out->dm_reg1.frame_fmt2 = (norm_off[0] & 0xffffu) | ((norm_off[1] & 0xffffu) << 16);
-		out->dm_reg1.frame_pixel_def = norm_off[2];
-
 		/* YCC->RGB (or Profile 5 IPT->LMS) matrix & offsets */
 		int16_t y2rgb[9] = { 9574, 0, 13802, 9574, -1540, -5348, 9574, 17610, 0 };
 		uint32_t off_y = 16777216u, off_uv = 134217728u;
@@ -1439,6 +1815,16 @@ int dovi_control_path(const struct dovi_ctrl_input *in,
 			off_y = dm->ycc_to_rgb_offset[0];
 			off_uv = dm->ycc_to_rgb_offset[1];
 		}
+
+		/* CommitMds2KsIMap 0xedbc..0xedd4: is_full_range = (off_y == 0) */
+		uint32_t norm_off[3];
+		uint32_t norm_scale = 0;
+		compute_cvm_bypass_norm(src_bits, off_y == 0u,
+					norm_off, &norm_scale);
+		out->dm_reg1.frame_fmt1 = norm_scale;
+		out->dm_reg1.frame_fmt2 = (norm_off[0] & 0xffffu) | ((norm_off[1] & 0xffffu) << 16);
+		out->dm_reg1.frame_pixel_def = norm_off[2];
+
 		uint32_t packed[5];
 		pack_m33_regs(y2rgb, 13u, packed);
 		out->dm_reg1.y2rgb_coeff1 = packed[0];
@@ -1456,25 +1842,31 @@ int dovi_control_path(const struct dovi_ctrl_input *in,
 		out->dm_reg1.eotf = 1u; /* Hardware PQ EOTF */
 
 		/*
-		 * RGB->LMS matrix (shift 14). For Profile 5 IPTPQc2 (2% CT),
-		 * convert 2% CT -> 4% VPP CT via CT(0.04)*inv(CT(0.02)) so
-		 * video and Core 2A OSD blend in a common 4%-CT VPP IPT domain
-		 * before Core 3 mode=5 / LLDV / HDR10 OMap.
+		 * RGB->LMS * CT(0.04) matrix:
+		 * - Profile 5 IPTPQc2 (2% CT): CT(0.04)*inv(CT(0.02)) in Q14.
+		 * - YCbCr/RGB (0% CT): left-multiply RPU rgb_to_lms_coef (Q14)
+		 *   by CT(0.04) via GetRgb2LmsCtWpM33Fxp into Q15.
 		 */
-		int16_t rgb2lms[9] = { 7222, 8771, 390, 2654, 12430, 1300, 0, 422, 15962 };
-		if (is_profile5_ipt)
-			memcpy(rgb2lms, k_lms_inv_ct_ratio_q14, sizeof(rgb2lms));
-		else if (dm)
-			memcpy(rgb2lms, dm->rgb_to_lms_coef, sizeof(rgb2lms));
-		pack_m33_regs(rgb2lms, 14u, packed);
+		int16_t a2b_mat[9];
+		uint16_t a2b_shift;
+		if (is_profile5_ipt) {
+			memcpy(a2b_mat, k_lms_inv_ct_ratio_q14, sizeof(a2b_mat));
+			a2b_shift = 14u;
+		} else {
+			int16_t raw_lms[9] = { 7222, 8771, 390, 2654, 12430, 1300, 0, 422, 15962 };
+			if (dm)
+				memcpy(raw_lms, dm->rgb_to_lms_coef, sizeof(raw_lms));
+			a2b_shift = apply_ct04_left_m33(raw_lms, 14u, a2b_mat);
+		}
+		pack_m33_regs(a2b_mat, a2b_shift, packed);
 		out->dm_reg1.a2b_coeff1 = packed[0];
 		out->dm_reg1.a2b_coeff2 = packed[1];
 		out->dm_reg1.a2b_coeff3 = packed[2];
 		out->dm_reg1.a2b_coeff4 = packed[3];
 		out->dm_reg1.a2b_coeff5 = packed[4];
 
-		/* LMS->IPT matrix (shift 12) */
-		pack_m33_regs(k_lms_to_ipt_q12, 12u, packed);
+		/* LMS_ct04 -> ICtCp_DM VPP interchange matrix (Q12) */
+		pack_m33_regs(k_lms_to_ictcp_dm_q12, 12u, packed);
 		out->dm_reg1.c2d_coeff1 = packed[0];
 		out->dm_reg1.c2d_coeff2 = packed[1];
 		out->dm_reg1.c2d_coeff3 = packed[2];
@@ -1541,13 +1933,13 @@ int dovi_control_path(const struct dovi_ctrl_input *in,
 		out->dm_reg2.y2rgb_coeff4 = packed[3];
 		out->dm_reg2.y2rgb_coeff5 = packed[4];
 		out->dm_reg2.eotf = 0u; /* Gamma LUT */
-		pack_m33_regs(k_bt709_rgb_to_lms_q14, 14u, packed);
+		pack_m33_regs(k_bt709_rgb_to_lms_ct_q15, 15u, packed);
 		out->dm_reg2.a2b_coeff1 = packed[0];
 		out->dm_reg2.a2b_coeff2 = packed[1];
 		out->dm_reg2.a2b_coeff3 = packed[2];
 		out->dm_reg2.a2b_coeff4 = packed[3];
 		out->dm_reg2.a2b_coeff5 = packed[4];
-		pack_m33_regs(k_lms_to_ipt_q12, 12u, packed);
+		pack_m33_regs(k_lms_to_ictcp_dm_q12, 12u, packed);
 		out->dm_reg2.c2d_coeff1 = packed[0];
 		out->dm_reg2.c2d_coeff2 = packed[1];
 		out->dm_reg2.c2d_coeff3 = packed[2];
@@ -1561,7 +1953,7 @@ int dovi_control_path(const struct dovi_ctrl_input *in,
 	/* 8. Synthesize Core 3 DM registers (dm_reg_ipcore3) & operating mode */
 	{
 		uint32_t packed[5];
-		pack_m33_regs(k_ipt_to_lms_q15, 15u, packed);
+		pack_m33_regs(k_ictcp_dm_to_lms_q14, 14u, packed);
 		out->dm_reg3.d2c_coeff1 = packed[0];
 		out->dm_reg3.d2c_coeff2 = packed[1];
 		out->dm_reg3.d2c_coeff3 = packed[2];
@@ -1600,10 +1992,25 @@ int dovi_control_path(const struct dovi_ctrl_input *in,
 			out->dm_reg3.rgb2yuv_off1 = 0x00000800u;
 			out->dm_reg3.rgb2yuv_off2 = 0x00000800u;
 		} else if (ll_mode) {
+			int16_t ll_b2a[9];
+			uint16_t ll_b2a_sh = 12u;
+
 			out->core3_op_mode = DOVI_CORE3_MODE_HDR10_RGB10;
 			out->dm_reg3.output_range1 = 0x00010000u;
+			if (out->vsvdb.valid) {
+				out->dm_reg3.eotf_param1 = dovi_pq12_to_l(out->vsvdb.t_min_pq);
+				out->dm_reg3.eotf_param2 = dovi_pq12_to_l(out->vsvdb.t_max_pq);
+			} else {
+				out->dm_reg3.eotf_param1 = 0x00000000u;
+				out->dm_reg3.eotf_param2 = 0x0fa00000u; /* 1000 * 2^18 */
+			}
 
-			pack_m33_regs(k_lms_to_bt2020_rgb_q12, 12u, packed);
+			if (out->vsvdb.valid &&
+			    build_vsvdb_lms_ct_to_rgb(&out->vsvdb, ll_b2a, &ll_b2a_sh)) {
+				pack_m33_regs(ll_b2a, ll_b2a_sh, packed);
+			} else {
+				pack_m33_regs(k_lms_ct_to_bt2020_rgb_q12, 12u, packed);
+			}
 			out->dm_reg3.b2a_coeff1 = packed[0];
 			out->dm_reg3.b2a_coeff2 = packed[1];
 			out->dm_reg3.b2a_coeff3 = packed[2];
@@ -1646,8 +2053,10 @@ int dovi_control_path(const struct dovi_ctrl_input *in,
 		} else if (in->dst_format == DOVI_FORMAT_HDR10) {
 			out->core3_op_mode = DOVI_CORE3_MODE_HDR10_RGB10;
 			out->core3_diag_ctrl = 0u;
+			out->dm_reg3.eotf_param1 = 0x00000000u;
+			out->dm_reg3.eotf_param2 = 0x0fa00000u; /* 1000 * 2^18 */
 
-			pack_m33_regs(k_lms_to_bt2020_rgb_q12, 12u, packed);
+			pack_m33_regs(k_lms_ct_to_bt2020_rgb_q12, 12u, packed);
 			out->dm_reg3.b2a_coeff1 = packed[0];
 			out->dm_reg3.b2a_coeff2 = packed[1];
 			out->dm_reg3.b2a_coeff3 = packed[2];
@@ -1674,9 +2083,10 @@ int dovi_control_path(const struct dovi_ctrl_input *in,
 				? DOVI_CORE3_MODE_SDR_RGB10
 				: DOVI_CORE3_MODE_SDR_RGB8;
 			out->core3_diag_ctrl = 0u;
+			out->dm_reg3.eotf_param1 = 0x0000999au; /* 0.15 * 2^18 */
 			out->dm_reg3.eotf_param2 = 0x01900000u; /* 100 * 2^18 */
 
-			pack_m33_regs(k_lms_to_bt709_rgb_q12, 12u, packed);
+			pack_m33_regs(k_lms_ct_to_bt709_rgb_q12, 12u, packed);
 			out->dm_reg3.b2a_coeff1 = packed[0];
 			out->dm_reg3.b2a_coeff2 = packed[1];
 			out->dm_reg3.b2a_coeff3 = packed[2];
