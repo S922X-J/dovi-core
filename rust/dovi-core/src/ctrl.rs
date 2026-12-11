@@ -604,13 +604,47 @@ pub fn build_output_dm(in_dm: Option<&DmData>, out_dm: &mut DmData) {
     out_dm.rgb_to_lms_coef = K_OUT_DM_CT002_Q14;
 
     let n = (out_dm.num_ext_blocks as usize).min(MAX_EXT_BLOCKS);
+    let mut l1_idx: Option<usize> = None;
     let mut has_l254 = false;
     for i in 0..n {
+        if out_dm.ext_blocks[i].level == 1 && l1_idx.is_none() {
+            l1_idx = Some(i);
+        }
         if out_dm.ext_blocks[i].level == 254 {
             has_l254 = true;
-            break;
         }
     }
+
+    if let Some(idx) = l1_idx {
+        if idx > 0 {
+            out_dm.ext_blocks[0..=idx].rotate_right(1);
+        }
+    } else if (out_dm.num_ext_blocks as usize) < MAX_EXT_BLOCKS {
+        // Synthesize a leading L1 block (len=6: min_pq, max_pq, avg_pq) when
+        // input metadata carries none, matching GenerateOutputMd (0x7d70..0x7e8c);
+        // exact avg_pq source is inferred.
+        let min_pq = out_dm.source_min_pq;
+        let max_pq = out_dm.source_max_pq;
+        let avg_pq = (((min_pq as u32) + (max_pq as u32)) / 2) as u16;
+        let count = out_dm.num_ext_blocks as usize;
+        if count > 0 {
+            out_dm.ext_blocks.copy_within(0..count, 1);
+        }
+        out_dm.num_ext_blocks += 1;
+        let mut l1 = DmExtBlock {
+            length: 6,
+            level: 1,
+            payload: [0; MAX_EXT_PAYLOAD],
+        };
+        l1.payload[0] = (min_pq >> 8) as u8;
+        l1.payload[1] = (min_pq & 0xff) as u8;
+        l1.payload[2] = (max_pq >> 8) as u8;
+        l1.payload[3] = (max_pq & 0xff) as u8;
+        l1.payload[4] = (avg_pq >> 8) as u8;
+        l1.payload[5] = (avg_pq & 0xff) as u8;
+        out_dm.ext_blocks[0] = l1;
+    }
+
     if !has_l254 && (out_dm.num_ext_blocks as usize) < MAX_EXT_BLOCKS {
         let idx = out_dm.num_ext_blocks as usize;
         let mut blk = DmExtBlock {

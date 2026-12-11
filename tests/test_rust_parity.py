@@ -686,11 +686,15 @@ class TestRustParity(unittest.TestCase):
             in_dm.source_diagonal = rng.randint(20, 100)
 
             if trial == 0:
-                nblk = 64  # boundary: full ext_blocks without L254
+                nblk = 64  # boundary: full ext_blocks without L1/L254
             elif trial == 1:
-                nblk = 1  # existing L254
+                nblk = 1  # existing L254 (no L1 -> synthesize leading L1)
             elif trial == 2:
-                nblk = 64  # test clamping when num_ext_blocks > 64
+                nblk = 64  # test clamping when num_ext_blocks > 64 (with L1 at idx 63)
+            elif trial == 3:
+                nblk = 3  # existing L1 at index 2 -> rotated to index 0
+            elif trial == 4:
+                nblk = 63  # room for leading L1 only (no room for L254)
             else:
                 nblk = rng.randint(0, 8)
             in_dm.num_ext_blocks = 100 if trial == 2 else nblk
@@ -701,9 +705,28 @@ class TestRustParity(unittest.TestCase):
                     blk.length = 2
                     blk.payload[0] = 0x01
                     blk.payload[1] = 0x04
+                elif trial == 2 and bi == 63:
+                    blk.level = 1
+                    blk.length = 6
+                    blk.payload[2] = 0x0c
+                    blk.payload[3] = 0x07
+                elif trial == 3 and bi == 2:
+                    blk.level = 1
+                    blk.length = 6
+                    blk.payload[0] = 0x00
+                    blk.payload[1] = 0x10
+                    blk.payload[2] = 0x0b
+                    blk.payload[3] = 0x80
+                    blk.payload[4] = 0x05
+                    blk.payload[5] = 0xc0
+                elif trial in (0, 2, 3, 4):
+                    blk.level = 6
+                    blk.length = 2
+                    blk.payload[0] = bi & 0xFF
+                    blk.payload[1] = (bi * 3) & 0xFF
                 else:
-                    blk.level = rng.choice([1, 2, 3, 5, 6, 8, 9, 11, 254, 255]) if trial > 2 else 1
-                    blk.length = rng.randint(1, 16) if trial > 2 else 2
+                    blk.level = rng.choice([1, 2, 3, 5, 6, 8, 9, 11, 254, 255])
+                    blk.length = rng.randint(1, 16)
                     for j in range(blk.length):
                         blk.payload[j] = rng.getrandbits(8)
 
@@ -713,10 +736,10 @@ class TestRustParity(unittest.TestCase):
             )
             self._assert_dm_equal(r_out_dm, c_out_dm, f"output_dm trial={trial}")
 
-            c_bytes = (ctypes.c_uint8 * 512)()
-            r_bytes = (ctypes.c_uint8 * 512)()
-            clen = self.clib.dovi_rpu_to_dm_bytes(ctypes.byref(c_out_dm), c_bytes, 512)
-            rlen = self.rlib.dovi_rs_dm_to_bytes(ctypes.byref(r_out_dm), r_bytes, 512)
+            c_bytes = (ctypes.c_uint8 * 509)()
+            r_bytes = (ctypes.c_uint8 * 509)()
+            clen = self.clib.dovi_rpu_to_dm_bytes(ctypes.byref(c_out_dm), c_bytes, 509)
+            rlen = self.rlib.dovi_rs_dm_to_bytes(ctypes.byref(r_out_dm), r_bytes, 509)
             self.assertEqual(rlen, clen, f"dm_to_bytes len mismatch at trial={trial}")
             if clen > 0:
                 self.assertEqual(bytes(r_bytes[:rlen]), bytes(c_bytes[:clen]))
