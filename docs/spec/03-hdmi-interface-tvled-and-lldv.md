@@ -33,7 +33,7 @@ Display chromaticity coordinates are decoded into signed **Q26** fixed-point (`1
 
 ## 3.2 HDMI Vendor-Specific InfoFrames (31B Dolby VSIF & 28B HDMI 1.4b VSIF) `[VERIFIED-HW]` / `[OBSERVED-KO]`
 
-### VSIF Format Selection (`get_dolby_control_data` `0xec8`) `[OBSERVED-KO]`
+### VSIF Format Selection and `PB4..PB6` Field Rules (`get_dolby_control_data` `0xec8..0xf08`) `[OBSERVED-KO]`
 
 `dovi_build_vsif()` emits the **31-byte Dolby OUI VSIF** whenever:
 ```text
@@ -43,6 +43,11 @@ param.lowlatency != 0
 ```
 Otherwise (VSVDB v0 22-byte, VSVDB v1 15-byte, VSVDB v1 12-byte with `low_latency == 0`, or missing VSVDB in TV-LED mode), it emits the **28-byte legacy HDMI 1.4b VSIF** (`OUI 0x000C03`).
 
+Critical `dovi.ko` (`0xf04`/`0xf08`) + vendor `amdv.c:6810-6812` + `hdmi_tx_main.c:1161-1167` contract (`[OBSERVED-KO]`):
+- `dovi.ko` always sets **`src_dm_version = 0`**, **`backlight_ctrl_md_present = 0`**, and **`eff_tmax_pq = 0`** in `vsif_param`. Copying `vsvdb.dm_version` (`4` on VSVDB v2 sinks) into `PB4[7:5]` emits reserved/invalid `PB4 = 0x82` (`4 << 5 = 0x80`).
+- `eff_tmax_pq` (`PB5[3:0]` and `PB6`) **must be `0`** whenever `backlight_ctrl_md_present == 0` (`PB5.bit7 == 0`); it is populated strictly when `backlight_ctrl_md_present != 0`.
+- Consequently, standard Dolby VSIF v2 (`OUI 0x00D046`) encodes **`PB4 = 0x02, PB5 = 0x00, PB6 = 0x00`** for **TV-LED (`low_latency = 0`)** and **`PB4 = 0x03, PB5 = 0x00, PB6 = 0x00`** for **LLDV (`low_latency = 1`)**.
+
 ### Exact VSIF Wire Packet Layout `[VERIFIED-HW]` / `[OBSERVED-KO]`
 
 | Byte | InfoFrame Slot | 31-Byte Dolby VSIF (`OUI 0x00D046`) | 28-Byte Legacy HDMI 1.4b VSIF (`OUI 0x000C03`) |
@@ -50,11 +55,11 @@ Otherwise (VSVDB v0 22-byte, VSVDB v1 15-byte, VSVDB v1 12-byte with `low_latenc
 | `0` | `HB0` | `0x81` (Vendor-Specific InfoFrame) | `0x81` |
 | `1` | `HB1` | `0x01` (Version `1`) | `0x01` |
 | `2` | `HB2` | `0x1b` (Payload length `= 27`) | `0x18` (Payload length `= 24`) |
-| `3` | `PB0` (Checksum) | `0 - (sum(byte[0..30 \ {3}]) & 0xff)` | `0 - (sum(byte[0..27 \ {3}]) & 0xff)` (`0x57` when `PB4..24 == 0`) |
+| `3` | `PB0` (Checksum) | `0 - (sum(byte[0..30 \ {3}]) & 0xff)` (`0x4b` TV-LED, `0x4a` LLDV) | `0 - (sum(byte[0..27 \ {3}]) & 0xff)` (`0x57` when `PB4..24 == 0`) |
 | `4..6` | `PB1..PB3` (OUI) | `0x46, 0xd0, 0x00` (`0x00D046` LE) | `0x03, 0x0c, 0x00` (`0x000C03` LE) |
-| `7` | `PB4` | `[7:5] = src_dm_version & 7`<br/>`bit 1 = dolby_vision_signal` (`1`)<br/>`bit 0 = low_latency` (`0`=TV-LED, `1`=LLDV) | `0x00` (`HDMI_Video_Format = 0`) |
-| `8` | `PB5` | `bit 7 = backlight_ctrl_md_present`<br/>`bit 6 = auxi_md_present` (`L255`)<br/>`bit 5 = l11_md_present` (`L11`)<br/>`[3:0] = (eff_tmax_pq >> 8) & 0x0f` | `0x00` |
-| `9` | `PB6` | `eff_tmax_pq & 0xff` | `0x00` |
+| `7` | `PB4` | `[7:5] = src_dm_version & 7` (**`0`** per `dovi.ko` `0xf04`)<br/>`bit 1 = dolby_vision_signal` (`1`)<br/>`bit 0 = low_latency` (`0`=TV-LED -> **`0x02`**, `1`=LLDV -> **`0x03`**) | `0x00` (`HDMI_Video_Format = 0`) |
+| `8` | `PB5` | `bit 7 = backlight_ctrl_md_present` (`0` default)<br/>`bit 6 = auxi_md_present` (`L255`)<br/>`bit 5 = l11_md_present` (`L11`)<br/>`[3:0] = backlight_ctrl ? ((eff_tmax_pq >> 8) & 0x0f) : 0` | `0x00` |
+| `9` | `PB6` | `backlight_ctrl ? (eff_tmax_pq & 0xff) : 0` (`0x00` when `PB5.bit7 == 0`) | `0x00` |
 | `10..12` | `PB7..PB9` | `L255`: `auxi_runmode, auxi_runversion, auxi_debug0` (`0` if absent) | `0x00, 0x00, 0x00` |
 | `13..16` | `PB10..PB13` | `L11`: `content_type, intended_white_point, l11_byte2, l11_byte3` (`0` if absent) | `0x00 .. 0x00` |
 | `17..end` | `PB14..PB27/24` | `0x00` reserved padding through byte `30` | `0x00` reserved padding through byte `27` |
@@ -80,10 +85,11 @@ Otherwise (VSVDB v0 22-byte, VSVDB v1 15-byte, VSVDB v1 12-byte with `low_latenc
 3. **In-Place VSD Payload Updates and CRTC VSIF Caching (`[OBSERVED-KO]` / `[INFERRED]`):**
    - Clearing `FC_DATAUTO0[3]` and rewriting `AVI`/`DRM` InfoFrames on every `atomic_flush()` interrupts steady-state VSI transmission (`[INFERRED]` root cause, together with missing leading `L1` in `md_reg3`, of the LG OLED displaying raw un-detunneled RGB8 container pixels without HDR10 flap in `IMG_0692.HEIC`).
    - The CRTC **must** cache `last_vsi[32]` / `last_vsi_len` (invalidated on `meson_dovi_hw_disable()`, CRTC disable, and HPD connect/disconnect) and invoke `dw-hdmi` only when the VSIF bytes change.
-   - When a custom VSIF is already active (`was_custom && (FC_DATAUTO0 & BIT(3))`), `dw-hdmi` updates `FC_VSDSIZE`, `FC_VSDIEEEID0..2`, and `FC_VSDPAYLOAD0..23` **in place** without clearing `FC_DATAUTO0[3]`, and reconfigures `AVI` or suppresses/restores `DRM` InfoFrames strictly on non-Dolby <-> Dolby transitions.
-4. **DRM InfoFrame Mutual Exclusion & AVI CTA-861 VIC Fallback (`[VERIFIED-HW]` / `[OBSERVED-KO]`):**
+   - When a custom VSIF is already active (`was_custom && (FC_DATAUTO0 & BIT(3))`), `dw-hdmi` updates `FC_VSDIEEEID0` / `FC_VSDSIZE` / `FC_VSDIEEEID1..2` / `FC_VSDPAYLOAD0..23` **in place** without clearing `FC_DATAUTO0[3]`, and reconfigures `AVI` or suppresses/restores `DRM` InfoFrames strictly on mode transitions (non-Dolby <-> Dolby or TV-LED `low_latency=0` <-> LLDV `low_latency=1`).
+4. **DRM InfoFrame Mutual Exclusion, AVI Quantization Range, & CTA-861 VIC Fallback (`[VERIFIED-HW]` / `[OBSERVED-KO]`):**
    - When Dolby Vision VSIF transmission is active (`TV-LED` or `LLDV`), the CTA-861.3 HDR10 DRM InfoFrame (`0x87`, `FC_PACKET_TX_EN[7]`) **must be disabled/suppressed** (`[VERIFIED-HW]`: sending both causes LG/Sony/Panasonic sinks to flap between HDR10 and Dolby Vision).
-   - Because custom Dolby VSIF occupies the single `dw-hdmi` VSD slot at 4K24/25/30 (displacing the HDMI 1.4b `HDMI_VIC` VSIF), `AVI` InfoFrame **must** populate the CTA-861 `VIC` via `drm_match_cea_mode()` (e.g. VIC `93/94/95/98`) alongside `ITU-R BT.2020` colorimetry and Full Quantization Range (`RGB 4:4:4` for TV-LED / LLDV RGB444; `YCbCr 4:2:2` for LLDV YUV422).
+   - **AVI Colorimetry & Quantization Range (`hdmi_tx_main.c:1188-1243`, `[OBSERVED-KO]`):** Both modes set `ITU-R BT.2020` extended colorimetry, but **TV-LED (`low_latency = 0`)** signals **`FULL` Quantization Range** (`RGB 4:4:4`), whereas **LLDV (`low_latency = 1`)** signals **`LIMITED` Quantization Range** (`YCbCr 4:2:2` or `RGB 4:4:4`).
+   - Because custom Dolby VSIF occupies the single `dw-hdmi` VSD slot at 4K24/25/30 (displacing the HDMI 1.4b `HDMI_VIC` VSIF), `AVI` InfoFrame **must** populate the CTA-861 `VIC` via `drm_match_cea_mode()` (e.g. VIC `93/94/95/98`).
 
 ---
 
@@ -137,8 +143,12 @@ In LLDV, source hardware performs FEL composition, tone mapping (`dm_lut1` mappe
 
 | LLDV Sub-Mode | Sink VSVDB Gate | HDMI Bus Format | Core 3 Mode & `DIAG_CTRL` | VPP Post-Matrix |
 | --- | --- | --- | --- | --- |
-| **LLDV YUV422** (Standard) | `vsvdb.low_latency == true` | `MEDIA_BUS_FMT_UYVY12_1X24` (12-bit YCbCr 4:2:2, fits 4K60 in HDMI 2.0 600 MHz) | `0x3601 = 2`, `0x36f8 = 0x20`, `ipt_scale = 0x0db0`, `ipt_off1 = 0x0100`, Q15 BT.2020 `rgb2yuv` | **Enabled** (`VPP_DOLBY_CTRL = (old & ~0xce) \| BIT(14) \| 0xca` [`0x40ca`], `VPP_MATRIX_CTRL = 1`, `VPP_MATRIX_CLIP 0x1d58 = 0x40`, GBR->YUV Q12) |
+| **LLDV YUV422** (Standard) | `vsvdb.low_latency == true` | `MEDIA_BUS_FMT_UYVY12_1X24` (12-bit YCbCr 4:2:2, `1.0x` TMDS = `594 MHz` @ 4K60) | `0x3601 = 2`, `0x36f8 = 0x20`, `ipt_scale = 0x0db0`, `ipt_off1 = 0x0100`, Q15 BT.2020 `rgb2yuv` | **Enabled** (`VPP_DOLBY_CTRL = (old & ~0xce) \| BIT(14) \| 0xca` [`0x40ca`], `VPP_MATRIX_CTRL = 1`, **`VPP_MATRIX_CLIP 0x1dde = 0x40`**, GBR->YUV Q12) |
 | **LLDV RGB444** (Optional) | `v2_interface in {1,3}` and `supports_10b_12b_444 != 0` | `MEDIA_BUS_FMT_RGB101010_1X30` or `RGB121212_1X36` | `0x3601 = 2`, `0x36f8 = 0x03`, `ipt_scale = 0x0fff`, `ipt_off1 = 0`, Q0 identity `rgb2yuv` | **Bypassed** (`VPP_DOLBY_CTRL = (old & ~0xce) \| BIT(14) \| 0x08` [`0x4008`], `VPP_MATRIX_CTRL = 0`) |
+
+- **TMDS Bandwidth & `dw-hdmi` 12-Bit 4:2:2 Passthrough (`UYVY12_1X24`):**
+  - 12-bit YCbCr 4:2:2 (`MEDIA_BUS_FMT_UYVY12_1X24`) carries 24 bits per pixel clock (`1.0x` TMDS character rate = `594 MHz` at `3840x2160p60`, fitting inside HDMI 2.0's `600 MHz` limit), whereas 12-bit 4:4:4 (`MEDIA_BUS_FMT_YUV12_1X36` / `RGB121212_1X36`) requires `1.5x = 891 MHz > 600 MHz` and cannot run at 4K60 over HDMI 2.0.
+  - Inside `dw-hdmi`, `UYVY12_1X24 -> UYVY12_1X24` configures the Video Packetizer (`HDMI_VP_CONF` / `HDMI_VP_REMAP`) in **YCC422 24-bit (12-bit 4:2:2) remapper passthrough** mode with **`HDMI_MC_FLOWCTRL = 0x00`** (`0xff604004`, CSC feed-through OFF / bypassed) and **Limited** AVI YCC quantization range (`hdmi_tx_main.c:1188-1243`, `[OBSERVED-KO]`).
 
 ---
 
@@ -175,16 +185,21 @@ Captured live from an LG OLED connected to Ugoos AM6B+:
 - **Decoded Fields:** `version = 2`, `length = 12`, `dm_version = 4`, `v2_interface = 2` (`std_mode = true`, `low_latency = true`), `supports_2160p60 = true`, `supports_yuv422_12bit = false`, `supports_backlight_ctrl = false`, `supports_global_dimming = false`, `supports_10b_12b_444 = 0`, `t_min_pq = 20`, `t_max_pq = 3030` (`0x0bd6`).
 - **Decoded Q26 Primaries:** `rx = 0x02b80000` (`0.6796875`), `ry = 0x01480000` (`0.3203125`), `gx = 0x010c0000` (`0.26171875`), `gy = 0x02c00000` (`0.6875`), `bx = 0x00980000` (`0.1484375`), `by = 0x00300000` (`0.046875`), `wx = 0x0140346e`, `wy = 0x0150e560`.
 
-### Vector 3B: VSIF Wire Packets for LG OLED (`dm_version = 4, eff_tmax_pq = 3030`) `[OBSERVED-KO]`
+### Vector 3B: VSIF Wire Packets (`src_dm_version = 0, backlight_ctrl = 0, eff_tmax_pq = 0`) `[OBSERVED-KO]`
 
-- **31-Byte TV-LED Dolby VSIF (`[OBSERVED-KO]` packet construction; single-shot LG OLED Dolby Vision mode trigger `[VERIFIED-HW]` in `IMG_0691.HEIC`, every-frame `FC_DATAUTO2=0x10` in-place schedule pending live TV re-test):**
+- **31-Byte TV-LED Dolby VSIF (`[OBSERVED-KO]` `dovi.ko` `0xf04`/`0xf08`: `PB4 = 0x02, PB5 = 0x00, PB6 = 0x00`, checksum `PB0 = 0x4b`):**
   ```text
-  81 01 1b ea 46 d0 00 82 0b d6 00 00 00 00 00 00
+  81 01 1b 4b 46 d0 00 02 00 00 00 00 00 00 00 00
   00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
   ```
-- **31-Byte LLDV Dolby VSIF (`[OBSERVED-KO]`, `PB4 = 0x83`, checksum `0xe9`):**
+- **31-Byte LLDV Dolby VSIF (`[OBSERVED-KO]`, `PB4 = 0x03, PB5 = 0x00, PB6 = 0x00`, checksum `PB0 = 0x4a`):**
   ```text
-  81 01 1b e9 46 d0 00 83 0b d6 00 00 00 00 00 00
+  81 01 1b 4a 46 d0 00 03 00 00 00 00 00 00 00 00
+  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  ```
+- **31-Byte LLDV Dolby VSIF with Active Backlight Control (`[OBSERVED-KO]` `amdv.c:6810`: `backlight_ctrl_md_present = 1, eff_tmax_pq = 3030 [0x0bd6]` -> `PB4 = 0x03, PB5 = 0x8b, PB6 = 0xd6`, checksum `PB0 = 0xe9`):**
+  ```text
+  81 01 1b e9 46 d0 00 03 8b d6 00 00 00 00 00 00
   00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
   ```
 - **28-Byte Legacy HDMI 1.4b TV-LED VSIF (`[OBSERVED-KO]`, for VSVDB v0 / non-LL v1):**

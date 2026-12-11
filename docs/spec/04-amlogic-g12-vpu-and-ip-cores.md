@@ -16,8 +16,8 @@ On Amlogic G12A/G12B (`S905X2`, `S922X`, `S922X-J`, `A311D`), all VPU and Dolby 
 | **Dolby Core 2A** | `0x3400 .. 0x343f` | `0xff90d000 .. 0xff90d0fc` | Graphics (`OSD1`) Input DM (`dm_reg2`, `dm_lut2`) -> 12-bit 4%-CT IPT | `[VERIFIED-HW]` |
 | OSD1 Matrix & VPP Blend | `0x3d60..0x3d6d`, `0x3968` | `0xff90f580..f5b4`, `0xff90e5a0` | Pre-Core 2A OSD1 RGB->YUV bypass (`0x3d6d`) & G12B IPT postblend dummy (`0x3968`) | `[VERIFIED-HW]` |
 | **Dolby Core 3** | `0x3600 .. 0x36f8` | `0xff90d800 .. 0xff90dbe0` | Output DM (`dm_reg3`), TV-LED RGB8 metadata tunneling (`md_reg3`), LLDV `DIAG_CTRL` tap | `[VERIFIED-HW]` (reg retention); sink de-tunneling & LLDV pending |
-| VPP Post-Matrix & DV Ctrl | `0x1d40..0x1d6a`, `0x1d93` | `0xff907500..75a8`, `0xff90764c` | VADJ/GainOff bypass, Core 3 enable + `BIT(14)` (`VPP_DOLBY_CTRL`), LLDV GBR->YUV post-matrix | `[VERIFIED-HW]` (`BIT(14)` / `0x4000`); `[OBSERVED-KO]` (`0x40ca`) |
-| VPU HDMI Formatter | `0x271b`, `0x2743`, `0x27fc` | `0xff909c6c`, `9d0c`, `9ff0` | Channel order, 12->10 rounding bypass, 10->8 dither bypass -> `dw-hdmi` | `[VERIFIED-HW]` |
+| VPP Post-Matrix & DV Ctrl | `0x1d40..0x1d6a`, `0x1d93`, **`0x1dde`** | `0xff907500..75a8`, `764c`, **`7778`** | VADJ/GainOff bypass, Core 3 enable + `BIT(14)` (`VPP_DOLBY_CTRL`), LLDV GBR->YUV post-matrix (`VPP_MATRIX_CLIP 0x1dde`) | `[VERIFIED-HW]` (`BIT(14)` / `0x4000`); `[OBSERVED-KO]` (`0x1dde` / `0x40ca`) |
+| VPU HDMI Formatter | `0x271b`, `0x2743`, `0x27fc` | `0xff909c6c`, `9d0c`, `9ff0` | Channel order, 12->10 rounding bypass, 10->8 dither bypass (`0x27fc = 0x0c`) -> `dw-hdmi` | `[VERIFIED-HW]` |
 | `dw-hdmi` Direct Byte MMIO | byte `0x0200 .. 0x4100` | `0xff600200 .. 0xff604100` | Direct `readb`/`writeb` VSD/AVI/DRM packet RAM, `FC_DATAUTO0..2`, CSC bypass | `[VERIFIED-HW]` (MMIO); `[OBSERVED-KO]` (`DATAUTO2=0x10`) |
 
 ---
@@ -38,8 +38,8 @@ On Amlogic G12A/G12B (`S905X2`, `S922X`, `S922X-J`, `A311D`), all VPU and Dolby 
 | `VD1/VD2_HDR2_CTRL` + `MTXI/O` | `0x3800`, `0x3850` | `0xff90e000`, `e140` | clear `BIT(16)\|BIT(13)` & `+0x3b/+0x3c` when plane active | same | same | same | same | save/restore (`0x0000d05f` idle) |
 | `VPP_GAINOFF_CTRL0` | `0x1d6a` | `0xff9075a8` | `0x00000000` | `0x00000000` | `0x00000000` | `0x00000000` | `0x00000000` | save/restore (`0`) |
 | `VPP_DOLBY_CTRL` | `0x1d93` | `0xff90764c` | **`(old & ~0xce) \| BIT(14) \| 0x08`** (`0x4008`) | **`... \| BIT(14) \| 0xca`** (`0x40ca`) | **`0x00004008`** | **`0x00004008`** | **`0x00004008`** | **`(saved & ~0xff) \| BIT(14)`** (`0x4000`) |
-| `VPP_MATRIX_CTRL` | `0x1d5f` | `0xff90757c` | **`0x00000000`** | **`0x00000001`** | **`0x00000000`** | **`0x00000000`** | **`0x00000000`** | **`0x00000000`** |
-| `VPP_MATRIX_CLIP` | **`0x1d58`** | **`0xff907560`** | unchanged | `(old & ~0xf8) \| 0x40` | unchanged | unchanged | unchanged | save/restore |
+| `VPP_MATRIX_CTRL` | `0x1d5f` | `0xff90757c` | **`0x00000000`** | **`0x00000000`** (`[10:8]=0` bank first) -> **`0x00000001`** | **`0x00000000`** | **`0x00000000`** | **`0x00000000`** | **`0x00000000`** |
+| `VPP_MATRIX_CLIP` | **`0x1dde`** | **`0xff907778`** | unchanged | `(old & ~0xf8) \| 0x40` (after `0x1d5f` `[10:8]=0`) | unchanged | unchanged | unchanged | save/restore |
 | `G12_VD1_IF0_GEN_REG3` | `0x3216` | `0xff90c858` | RMW `GENMASK(9,8) = 0` on linear 8b (`0x00000035`) | same | same | same | same | `0x00000035` (`[7:0]` preserved) |
 
 *†Core 3 registers (`0x3601 = 5`, `0x36f7 = 0x10000000`, `0x36f8 = 0`, `dm_reg3[0..25]`, `md_reg3`) and `0x1d93` `BIT(14)` preservation are `[VERIFIED-HW]` on AM6B+; live LG OLED TV-LED RGB8 de-tunneling awaits re-test with every-frame VSIF (`FC_DATAUTO2=0x10`) and leading-`L1` `md_reg3`.*
@@ -126,9 +126,9 @@ for (unsigned int i = 0; i < 1280; i += 4) {
 
 ---
 
-## 4.4 VPP GBR->YUV Post-Matrix (`VPP_MATRIX_CLIP 0x1d58`) for LLDV YUV422 `[OBSERVED-KO]`
+## 4.4 VPP GBR->YUV Post-Matrix (`VPP_MATRIX_CLIP 0x1dde`) for LLDV YUV422 `[OBSERVED-KO]` / `[VERIFIED-HW]`
 
-When `CORE3_DIAG_CTRL == 0x20` (`LLDV YUV422`), Core 3 bypasses its internal `rgb2yuv` block and places diagnostic **`(G, B, R)`** channels onto VPP `(ch0, ch1, ch2)`. Software must convert `(G, B, R)` to 12-bit BT.2020 YCbCr using the VPP post-matrix (`amcsc.c` `enable_rgb_to_yuv_matrix_for_dvll`):
+When `CORE3_DIAG_CTRL == 0x20` (`LLDV YUV422`), Core 3 bypasses its internal `rgb2yuv` block and places diagnostic **`(G, B, R)`** channels onto VPP `(ch0, ch1, ch2)`. Software must convert `(G, B, R)` to 12-bit BT.2020 YCbCr using the VPP post-matrix (`amcsc.c` `enable_rgb_to_yuv_matrix_for_dvll` + CoreELEC `recovered-kernel.elf` `set_vpp_matrix`):
 
 1. **Dynamic Scale Extraction to Q12:** Unpack signed `int16_t raw[0..8]` from `dm_reg3.rgb2yuv_coeff_reg1..5` and `scale = (rgb2yuv_coeff_reg5 >> 16) & 0x0f` (`15` for `k_bt2020_rgb_to_ycc_q15`). Round-shift each entry to Q12:
    - `scale > 12`: `sh = scale - 12`, `v[i] = (raw[i] + (1 << (sh - 1))) >> sh`
@@ -138,10 +138,10 @@ When `CORE3_DIAG_CTRL == 0x20` (`LLDV YUV422`), Core 3 bypasses its internal `rg
    - Cb row (exact zero on D65 neutral): `c10 = v[4]`, `c11 = v[5]`, `c12 = -c10 - c11`.
    - Cr row (exact zero on D65 neutral): `c20 = v[7]`, `c21 = v[8]`, `c22 = -c20 - c21`.
    - Luma post-offset compensation: `off0 = (dm_reg3.rgb2yuv_off0 - ((0x1000 - (c00 + c01 + c02)) >> 1)) & 0xfff`.
-3. **Register Programming (`VPP_MATRIX_CLIP` = **`0x1d58`**, NOT `0x1d64`!):**
-   - **Critical Address Warning:** `VPP_MATRIX_CLIP` is VCBUS **`0x1d58`** (`0xff907560`, missing from upstream `meson_registers.h`); `0x1d64` (`0xff907590`) is `VPP_MATRIX_COEF22`! Writing `0x40` to `0x1d64` corrupts `c22` and leaves `0x1d58` at right-shift `10` (4× gain clipping!).
-   - Set `VPP_MATRIX_CLIP` (`0x1d58`) bits `[7:5] = 2` (`>> 12`), `[4:3] = 0` (`(old & ~0xf8) | 0x40`).
-   - Pack 13-bit signed (`& 0x1fff`) coefficients into `VPP_MATRIX_COEF00_01..COEF22` (`0x1d60..0x1d64`), write `VPP_MATRIX_OFFSET0_1` (`0x1d65`) = `off0 << 16`, clear `0x1d66..0x1d68` = `0`, and enable `VPP_MATRIX_CTRL` (`0x1d5f`) = `1`.
+3. **Register Programming & `POST` Bank-Selector Ordering (`VPP_MATRIX_CLIP` = **`0x1dde`**, NOT `0x1d58` or `0x1d64`!):**
+   - **Exact G12B Address (`[OBSERVED-KO]` / `[VERIFIED-HW]`):** CoreELEC `recovered-kernel.elf` `set_vpp_matrix` (`0xffffffc008f335b0: mov w0, #0x1dde`, `[OBSERVED-KO]`) proves G12A/G12B `VPP_MATRIX_CLIP` is VCBUS **`0x1dde`** (`0xff907778`). Legacy GX/GXL `0x1d58` (`0xff907560`) reads back `0x00000000` on live G12B silicon (`[VERIFIED-HW]`), and `0x1d64` (`0xff907590`) is `VPP_MATRIX_COEF22`!
+   - **Mandatory `VPP_MATRIX_CTRL` (`0x1d5f`) Bank Selection (`[OBSERVED-KO]`):** `VPP_MATRIX_CTRL` bits `[10:8]` select which VPP matrix bank (`0 = POST`) receives writes to `0x1d60..0x1d68` and `0x1dde`. Software **must** select `[10:8] = 0` (`VPP_MATRIX_CTRL` &= `~GENMASK(10, 8)`) **before** writing `VPP_MATRIX_COEF*` and `VPP_MATRIX_CLIP`.
+   - Pack 13-bit signed (`& 0x1fff`) coefficients into `VPP_MATRIX_COEF00_01..COEF22` (`0x1d60..0x1d64`), write `VPP_MATRIX_OFFSET0_1` (`0x1d65`) = `off0 << 16`, clear `0x1d66..0x1d68` = `0`, set `VPP_MATRIX_CLIP` (**`0x1dde`** / `0xff907778`) bits `[7:5] = 2` (`>> 12`), `[4:3] = 0` (`(old & ~0xf8) | 0x40`), and enable `VPP_MATRIX_CTRL` (`0x1d5f`) `BIT(0) = 1` (keeping `[10:8] = 0`).
 
 ---
 
@@ -152,8 +152,11 @@ When `CORE3_DIAG_CTRL == 0x20` (`LLDV YUV422`), Core 3 bypasses its internal `rg
 For deep-color (>8b) **and** 8-bit TV-LED RGB tunneling (`MEDIA_BUS_FMT_RGB888_1X24`):
 - `VPU_HDMI_SETTING` (`0x271b` / `0xff909c6c`): channel mux `[7:5] = 4` (`CbYCr` / direct RGB 1:1 pin mapping to `dw-hdmi`), rate `[3:2] = 0`.
 - `VPU_HDMI_FMT_CTRL` (`0x2743` / `0xff909d0c`): `fmt | (2 << 2)` (`0x08` for 4:4:4 RGB8/RGB10, `0x09` for 4:2:2 `UYVY12_1X24`), disabling 12->10 rounding.
-- `VPU_HDMI_DITH_CNTL` (`0x27fc` / `0xff909ff0`): clear `BIT(4)` (10->8 dithering OFF) and copy sync polarity `hs_flag = (VPU_HDMI_SETTING >> 2) & 0x3` into bits `[3:2]`.
-- `dw-hdmi` (`0xff600000 + byte_offset` direct `readb`/`writeb` on G12A/G12B `[VERIFIED-HW]`): bypass `HDMI_MC_FLOWCTRL` (`0xff604004`) / `HDMI_CSC_CFG` (`0xff604100`) on RGB8 TV-LED tunneling, schedule every-frame VSD transmission via `FC_DATAUTO1 = 0` (`0xff6010b4`), `FC_DATAUTO2 = 0x10` (`0xff6010b5`), `FC_PACKET_TX_EN |= 0x10` (`0xff6010e3`), `FC_DATAUTO0 |= 0x08` (`0xff6010b3`) (`[OBSERVED-KO]` `hdmi_tx_hw.c:2548-2552`), and update `FC_VSDIEEEID0` / `FC_VSDSIZE` (`0xff601029..0xff60102a`) and `FC_VSDIEEEID1..2` / `FC_VSDPAYLOAD0..23` (`0xff601030..0xff601049`) in place on cached VSIF changes (see Part 3 §3.2).
+- `VPU_HDMI_DITH_CNTL` (`0x27fc` / `0xff909ff0`): clear `BIT(4)` (10->8 dithering OFF) and copy sync polarity `hs_flag = (VPU_HDMI_SETTING >> 2) & 0x3` into bits `[3:2]` (`[VERIFIED-HW]` live G12B readback **`0x0000000c`** = positive HSYNC/VSYNC, 10->8 dither OFF).
+- `dw-hdmi` (`0xff600000 + byte_offset` direct `readb`/`writeb` on G12A/G12B `[VERIFIED-HW]`):
+  - **TV-LED RGB8 Tunneling (`RGB888_1X24`):** bypass `HDMI_MC_FLOWCTRL = 0x00` (`0xff604004`) / `HDMI_CSC_CFG` (`0xff604100`), full-range RGB AVI.
+  - **LLDV YUV422 (`UYVY12_1X24`):** runs at **1.0× pixel-clock TMDS** (`594 MHz` at `4K60`, within HDMI 2.0 `600 MHz`, whereas 12-bit 4:4:4 `YUV12_1X36` requires `891 MHz > 600 MHz`), configuring `HDMI_VP_CONF` / `HDMI_VP_REMAP` (`0xff600801..0xff600804`) in **YCC422 24-bit remapper passthrough** with **`HDMI_MC_FLOWCTRL = 0x00`** (`0xff604004`) and limited-range AVI (`hdmi_tx_main.c:1188-1243`, `[OBSERVED-KO]`).
+  - **Dynamic Dolby VSIF Auto-TX:** schedule every-frame VSD transmission via `FC_DATAUTO1 = 0` (`0xff6010b4`), `FC_DATAUTO2 = 0x10` (`0xff6010b5`), `FC_PACKET_TX_EN |= 0x10` (`0xff6010e3`), `FC_DATAUTO0 |= 0x08` (`0xff6010b3`) (`[OBSERVED-KO]` `hdmi_tx_hw.c:2548-2552`), and update `FC_VSDIEEEID0` / `FC_VSDSIZE` (`0xff601029..0xff60102a`) and `FC_VSDIEEEID1..2` / `FC_VSDPAYLOAD0..23` (`0xff601030..0xff601049`) in place on cached VSIF changes (see Part 3 §3.2).
 
 ### VD2 Profile 7 FEL Enhancement-Layer Plane (`0061`) `[OBSERVED-KO]`
 
@@ -216,8 +219,8 @@ Programmed by `meson_dovi_hw.c` (`[OBSERVED-KO]` for VPP/Core 2A writes; Core 3 
 Derived from `k_bt2020_rgb_to_ycc_q15` (`0x4a421cc5 .. 0x000ffb7e`, `off0 = 0x0100`) via `compute_vpp_gbr_post_matrix`:
 
 ```text
-# VPP Post-Matrix (GBR -> BT.2020 YCbCr Q12, right-shift 12)
-0xff907560 (0x1d58 VPP_MATRIX_CLIP)         = 0x00000040
+# VPP Post-Matrix (GBR -> BT.2020 YCbCr Q12, right-shift 12; select POST bank [10:8]=0 first!)
+0xff90757c (0x1d5f VPP_MATRIX_CTRL)         = 0x00000000  (select POST bank [10:8]=0 before COEF/CLIP)
 0xff907580 (0x1d60 VPP_MATRIX_COEF00_01)    = 0x094800d0  (c00=+2376 G, c01=+208 B)
 0xff907584 (0x1d61 VPP_MATRIX_COEF02_10)    = 0x03981af4  (c02=+920 R,  c10=-1292 G)
 0xff907588 (0x1d62 VPP_MATRIX_COEF11_12)    = 0x07001e0c  (c11=+1792 B, c12=-500 R)
@@ -225,7 +228,8 @@ Derived from `k_bt2020_rgb_to_ycc_q15` (`0x4a421cc5 .. 0x000ffb7e`, `off0 = 0x01
 0xff907590 (0x1d64 VPP_MATRIX_COEF22)       = 0x00000700  (c22=+1792 R)
 0xff907594 (0x1d65 VPP_MATRIX_OFFSET0_1)    = 0x0fd80000  (off0=0x0fd8=-40, off1=0)
 0xff907598..a0 (0x1d66..68 OFFSET2/PRE_OFF) = 0x00000000
-0xff90757c (0x1d5f VPP_MATRIX_CTRL)         = 0x00000001
+0xff907778 (0x1dde VPP_MATRIX_CLIP)         = 0x00000040  (G12B 0x1dde! 0x1d58 reads 0 on G12B)
+0xff90757c (0x1d5f VPP_MATRIX_CTRL)         = 0x00000001  (enable POST matrix, [10:8]=0)
 0xff90764c (0x1d93 VPP_DOLBY_CTRL)          = 0x000040ca  (RMW preserving BIT(14)=1)
 
 # Core 3 LLDV YUV422 Diagnostic Tap
