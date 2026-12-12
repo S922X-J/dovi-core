@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-only OR MIT
 """Synthetic RPC/clock tests only; never connect to Kodi or open media."""
 import importlib
 import inspect

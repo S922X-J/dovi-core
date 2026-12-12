@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-only OR MIT
 """Synthetic perf samples and mocked native boundaries; no device/perf calls."""
 import ctypes
 import errno

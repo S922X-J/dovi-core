@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-only OR MIT
 """Synthetic mount records and local temporary paths only; no device/network I/O."""
 import importlib.util
 import os

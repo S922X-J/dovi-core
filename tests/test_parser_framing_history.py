@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-only OR MIT
 """Synthetic checks for docs/parser-framing-history-contract.md (c54.10).
 
 Not a decoder, vendor execution, independent format oracle, or reachability proof.

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-only OR MIT
 """Synthetic XML/local fixtures only; no Kodi, device or network calls."""
 import importlib.util
 import os

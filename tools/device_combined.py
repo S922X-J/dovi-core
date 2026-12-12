@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-only OR MIT
 """Default-off, separately owned encline sampler and nonblocking parent monitor.
 
 Only a newly frozen/reviewed combined entry may invoke this module. No CLI.

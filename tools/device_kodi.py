@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-only OR MIT
 """Fixed Kodi status queries; optional persisted CEC reads, never player/settings writes."""
 import codecs
 import json

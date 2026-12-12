@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-only OR MIT
 import ctypes
 import json
 import platform
@@ -591,17 +592,16 @@ class CleanDoviTests(unittest.TestCase):
         self.assertEqual(cout.dm_reg1.eotf, 1)
         self.assertEqual(cout.dm_lut1.tm_lut_s[0], 0x08001000)
         self.assertEqual(cout.dm_lut1.sm_lut_i[255], 0x08001000)
-        # TV-LED mode=5 synthesizes output IPT DM (+11B L1 +7B L254 -> 89B total)
-        self.assertEqual(cout.dm_bytes_len, 89)
+        # TV-LED mode=5 synthesizes output IPT DM (pure CMv2.9 +11B L1 -> 82B total; no unsolicited L254)
+        self.assertEqual(cout.dm_bytes_len, 82)
         self.assertEqual(cout.dm_bytes[60], 12)
         self.assertEqual(cout.dm_bytes[61], 2)  # IPT
         self.assertEqual(cout.dm_bytes[63], 1)  # full-range
-        self.assertEqual(cout.dm_bytes[70], 2)  # L1 + L254
+        self.assertEqual(cout.dm_bytes[70], 1)  # L1 only
         self.assertEqual(cout.dm_bytes[74], 6)  # L1 payload length
         self.assertEqual(cout.dm_bytes[75], 1)  # L1 level
-        self.assertEqual(cout.dm_bytes[86], 254)  # L254 level
-        self.assertEqual(cout.md_reg3.size, (89 + 2) // 4 + 1)
-        self.assertEqual(cout.md_reg3.raw_metadata[0], (89 << 8) | 0x00)
+        self.assertEqual(cout.md_reg3.size, (82 + 2) // 4 + 1)
+        self.assertEqual(cout.md_reg3.raw_metadata[0], (82 << 8) | 0x00)
         self.assertEqual(cout.core3_diag_ctrl, 0)
         self.assertEqual(cout.dm_reg3.d2c_coeff1, 0x011A4000)
         self.assertEqual(cout.dm_reg3.b2a_coeff1, 0xFE8B42E8)

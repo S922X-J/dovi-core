@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-only OR MIT
 CC ?= cc
 CFLAGS ?= -std=c11 -O2 -Wall -Wextra -Werror -Wshadow -pedantic -Iinclude
 LDFLAGS ?=

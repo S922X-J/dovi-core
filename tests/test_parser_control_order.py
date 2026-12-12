@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-only OR MIT
 """Finite SC event-order checks for docs/parser-control-lifetime.md (c54.9).
 
 Not vendor execution, a C interpreter, Linux memory-model proof, or hardware

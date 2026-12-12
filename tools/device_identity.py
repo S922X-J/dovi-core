@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-only OR MIT
 """Fixed reference metadata discovery. Each mode requires its own reviewed preflight.
 
 Stream over SSH stdin; no installation, trace activation, device control writes or

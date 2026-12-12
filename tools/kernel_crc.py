@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-only OR MIT
 """Read Linux LE PREL32 export tables paired with absolute u32 CRCs.
 
 Caller must establish format/config and table offsets independently. Does not

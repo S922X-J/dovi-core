@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-only OR MIT
 """One-shot Kodi protocol state; no standalone execution or runtime admission.
 
 Only owned advancing playback followed by post-Stop idle can qualify as an

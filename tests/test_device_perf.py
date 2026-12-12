@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-only OR MIT
 """Offline perf collector tests. Native calls are always replaced; no perf open."""
 import contextlib
 import errno

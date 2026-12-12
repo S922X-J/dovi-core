@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-only OR MIT
 """Offline combined sampler protocol; native/device operations always mocked."""
 import copy
 from contextlib import ExitStack

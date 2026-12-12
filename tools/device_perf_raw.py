@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-only OR MIT
 """One fixed CPU0 encline published-prefix sample window; requires pinned runner.
 
 Never advances data_tail. Export only allowlisted labels, lines, CPU and timestamps;

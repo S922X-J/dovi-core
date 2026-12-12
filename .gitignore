@@ -9,9 +9,15 @@
 .direnv/
 .envrc.local.d/
 .worktrees/
+.claude/
 .venv/
 __pycache__/
 *.py[cod]
 artifacts/
 build/
 rust/*/target/
+*.ko
+*.img
+*.img.*
+*.tar
+*.tar.*

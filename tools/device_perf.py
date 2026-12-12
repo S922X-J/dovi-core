@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-only OR MIT
 """Fixed stock encline count experiment; only a separately pinned runner may invoke main.
 
 No raw samples, mmap, tracefs writes, program attachment, fork or FD transfer.

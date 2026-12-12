@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-only OR MIT
 """Finite source translations for docs/display-static-protocol.md (c54.19.1).
 
 NOT extracted C execution, hardware simulation, reachability or memory-model proof.

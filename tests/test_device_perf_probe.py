@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-only OR MIT
 """Synthetic entry/encline streams and attribute bytes; no native calls."""
 import contextlib
 import ctypes

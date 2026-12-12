@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-only OR MIT
 """Fixed candidate configuration/temp metadata, not effective Kodi path attestation."""
 from contextlib import ExitStack
 import os

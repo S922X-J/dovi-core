@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-only OR MIT
 """Synthetic proposed contract checks, NOT vendor code or a hardware simulator.
 
 Traceability: docs/vdin-lifecycle-contract.md INV-1–8; source gaps P1–P5

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-only OR MIT
 """Locate one pinned media path without traversing known network mounts or symlinks."""
 import ctypes
 import json

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-only OR MIT
 """Dedicated single-threaded owner supervisor; no perf, Kodi or remote operations.
 
 Only a pinned standalone caller may supply source and explicit spawn authority.

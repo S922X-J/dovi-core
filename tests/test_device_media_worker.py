@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-only OR MIT
 """Owned metadata-worker tests; fake subprocess, no target or network access."""
 import importlib.util
 from pathlib import Path

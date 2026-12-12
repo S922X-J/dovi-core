@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-only OR MIT
 """Default-disarmed entry-only sample window; requires an exact reviewed owner.
 
 Two queried perf identifiers distinguish entry metadata from sanitized encline RAW.

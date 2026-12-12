@@ -140,7 +140,7 @@ binds isolated parser setup/inspection, `esc` binds host-assisted signed package
 transfer, and `fe6` explicitly approves the observed `configs.ko` path.
 
 Exact target: local Docker context `desktop-linux`, engine 29.8.2/Linux/aarch64,
-Unix socket `/Users/hays/.docker/run/docker.sock`. Task container
+Unix socket `~/.docker/run/docker.sock`. Task container
 `dovi-c54-17-analysis`, ID
 `da59f33ff8c3f50f0c17458bc130203e4353ba402bbaa554bd857213d939313f`,
 uses official Debian bookworm-slim ARM64 manifest

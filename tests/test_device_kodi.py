@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-only OR MIT
 """Offline Kodi discovery tests: sockets and device filesystem boundaries mocked."""
 import contextlib
 import importlib.util
