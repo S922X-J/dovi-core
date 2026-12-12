@@ -760,11 +760,11 @@ mod tests {
         }
         m.fraction_bright_pixels = 25;
         m.tone_mapping_flag = true;
-        // Realistic C1-smooth 4000 -> 400 nit knee + 9 Bézier anchors
+        // Realistic C1-smooth 4000 -> 400 nit knee + 9 ST 2094-40 §6.2.4 relative [0..1023] anchors
         m.knee_point_x = 2048; // ~0.50
         m.knee_point_y = 2834; // ~0.692
         m.num_bezier_anchors = 9;
-        let anchors = [779u16, 845, 898, 938, 966, 985, 998, 1008, 1016];
+        let anchors = [230u16, 444, 617, 747, 838, 900, 942, 974, 1000];
         for i in 0..9 {
             m.bezier_anchors[i] = anchors[i];
         }
@@ -913,7 +913,8 @@ mod tests {
 
     #[test]
     fn hdr10plus_bezier_de_casteljau_and_pseudoinverse_l2_accuracy() {
-        // 1. Verify Q16 integer De Casteljau against exact f64 Bernstein polynomial for degrees 1..=16
+        // 1. Verify Q16 integer De Casteljau (ST 2094-40 §6.2.4 relative [0, 1] anchors)
+        //    against exact f64 Bernstein polynomial for degrees 1..=16
         for n_anchors in [0u8, 1, 3, 6, 9, 15] {
             let mut m = Hdr10PlusMeta::default();
             m.tone_mapping_flag = true;
@@ -922,15 +923,15 @@ mod tests {
             m.num_bezier_anchors = n_anchors;
             for i in 0..(n_anchors as usize) {
                 let frac = (i as f64 + 1.0) / (n_anchors as f64 + 1.0);
-                // Concave monotonic roll-off curve
-                let v = 0.25 + 0.75 * frac.powf(0.65);
+                // Concave monotonic roll-off curve in relative [0, 1] above KP_y
+                let v = frac.powf(0.65);
                 m.bezier_anchors[i] = (v * 1023.0).round() as u16;
             }
             let got = eval_bezier_q16(&m);
 
             let deg = (n_anchors as usize) + 1;
             let mut ctrl = std::vec::Vec::with_capacity(deg + 1);
-            ctrl.push((m.knee_point_y as f64) / 4095.0);
+            ctrl.push(0.0);
             for i in 0..(n_anchors as usize) {
                 ctrl.push((m.bezier_anchors[i] as f64) / 1023.0);
             }
@@ -951,6 +952,35 @@ mod tests {
                     diff <= 4,
                     "De Casteljau mismatch deg={deg} j={j}: got={} exp={expected_q16}",
                     got[j]
+                );
+            }
+        }
+
+        // 1b. Verify ST 2094-40 §6.2.4 C1 linear identity: KP_x = KP_y = 0.5, N = 10,
+        //     P_i = i / 10 (e.g. P_1 = 0.1 = 102) reproduces O(u) = u without dipping below KP_y
+        let mut id_tm = Hdr10PlusMeta::default();
+        id_tm.tone_mapping_flag = true;
+        id_tm.knee_point_x = 2048;
+        id_tm.knee_point_y = 2048;
+        id_tm.num_bezier_anchors = 9;
+        let lin_anchors = [102u16, 205, 307, 409, 512, 614, 716, 818, 921];
+        for i in 0..9 {
+            id_tm.bezier_anchors[i] = lin_anchors[i];
+        }
+        let id_curve = sample_tone_curve_q16(&id_tm);
+        let ky_q16 = (((2048u64 << 16) + 2047) / 4095) as u32;
+        for k in 1..=15usize {
+            let expected = (k as u32) * 4096;
+            assert!(
+                id_curve[k - 1].abs_diff(expected) <= 32,
+                "ST 2094-40 identity mismatch at k={k}: got={} exp={expected}",
+                id_curve[k - 1]
+            );
+            if k >= 8 {
+                assert!(
+                    id_curve[k - 1] >= ky_q16 - 16,
+                    "curve dipped below KP_y above knee at k={k}: got={} ky={ky_q16}",
+                    id_curve[k - 1]
                 );
             }
         }
