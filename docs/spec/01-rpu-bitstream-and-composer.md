@@ -196,7 +196,7 @@ Core 3 (`md_reg3`) and VSEM transport consume the serialized big-endian DM byte 
 
 ## 1.5 Composer ABI (`0x708`) and Core 1A Register Model (`comp_reg[173]`, `0x2b4`) `[OBSERVED-KO]`
 
-> **Live Hardware Status:** `dovi_rpu_to_comp_cfg` and `dovi_pack_composer_regs` are verified bit-exact offline against `dovi.ko` (`comp_rpu_2_main_cfg` at `0x2010c` and `commit_reg` at `0x2880..0x34d0`) and `libdovi 3.4.0`, and Core 1A BL/FEL hardware register state (`0x3301 = 0x70`/`0x78`, `0x33f3 = 0x01`/`0x37`, `comp_reg[0..172]`, `0x1d93` `BIT(14) = 1`, `0x3216`/`0x3236` `[7:0] = 0x35`, `AFBC_VD_CFMT_CTRL = 0x10310c11`) is `[VERIFIED-HW]` against CoreELEC Golden `tv-led.json` and `tv-led-fel.json`; Gate-3 mainline visual re-verification is next.
+> **Live Hardware Status (`[VERIFIED-HW]` BL & Dual-Layer FEL Visual Pass):** `dovi_rpu_to_comp_cfg` and `dovi_pack_composer_regs` are verified bit-exact against `dovi.ko` (`comp_rpu_2_main_cfg` at `0x2010c` and `commit_reg` at `0x2880..0x34d0`), `libdovi 3.4.0`, and CoreELEC Golden `tv-led{,-fel}.json`, and passed live visual verification on Ugoos AM6B+ (`v7.2.11`) + LG OLED across TV-LED CMv2.9 (`IMG_0704.jpg`), TV-LED CMv4.0 (`IMG_0705.jpg`), LLDV-YUV422 4K60, and dual-plane 4K BL + 1080p `VD2` Profile 7 FEL playback (`0x3301 = 0x70`/`0x78`, `0x33f3 = 0x01`/`0x37`, `0x1d93` `BIT(14) = 1`, `0x3216`/`0x3236` `[7:0] = 0x35`).
 
 ### Intermediate 1,800-Byte Composer Configuration (`struct dovi_rpu_ext_config_fixpt_main`) `[OBSERVED-KO]`
 

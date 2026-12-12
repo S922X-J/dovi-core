@@ -21,7 +21,7 @@ flowchart LR
     C3 -->|"mode=2/4/3, DIAG=0:<br/>internal 12b rgb2yuv"| HDR["HDR10 / SDR YUV HDMI"]
 ```
 
-- **Live Verification Status:** CoreELEC Golden-Oracle 677-register + `0x70` LUT dumps (`tv-led.json`, `tv-led-fel.json`, `lldv-yuv422.json`, `hdr10.json`, `sdr.json`) captured on live Ugoos AM6B+ silicon (`[VERIFIED-HW]`) verified `dm_reg1`, `dm_reg2`, `dm_reg3`, `md_reg3`, and identity `dm_lut` bit-for-bit against `dovi.ko` disassembly; Gate-3 end-to-end mainline `7.2.11` visual re-verification with the unified Gate-2 fixes is next.
+- **Live Verification Status (`[VERIFIED-HW]` Full LG OLED Visual Pass):** Core 1A (`dm_reg1`), Core 2A (`dm_reg2`), and Core 3 (`dm_reg3`) passed live end-to-end visual and 682-register Golden-Oracle verification on Ugoos AM6B+ (`v7.2.11`) + LG OLED across **TV-LED CMv2.9 (`IMG_0704.jpg`)**, **TV-LED CMv4.0 (`IMG_0705.jpg`)**, **LLDV-YUV422 4K60 (`IMG_0694.jpg`/`IMG_0695.jpg`)**, **Dual-Layer Profile 7 FEL**, **DV->HDR10**, and **SDR** (`LLDV_RGB444` and `SDR8/10` Core 3 output modes remain `[OBSERVED-KO]`).
 
 ---
 
@@ -64,7 +64,7 @@ Dolby Vision on G12A/G12B separates the **internal VPP blending space (`ICtCp_DM
 | `k_bt2020_rgb_to_lms_ct_q15` | Core 1A BT.2020 RPU `a2b` (`CT(0.04) * dm->rgb_to_lms`) | `15` | `13501, 17167, 2099,`<br/>`5461, 23606, 3700,`<br/>`790, 2473, 29505` | `0x430f34bd, 0x15550833,`<br/>`0x0e745c36, 0x09a90316,`<br/>`0x000f7341` | `[VERIFIED-HW]` |
 | `k_bt709_rgb_to_lms_ct_q15` | Core 2A SDR OSD `a2b` (BT.709 HPE * `CT(0.04)`) | `15` | `9691, 20416, 2660,`<br/>`5118, 23830, 3819,`<br/>`1150, 5131, 26485` | `0x4fc025db, 0x13fe0a64,`<br/>`0x0eeb5d16, 0x140b047e,`<br/>`0x000f6775` | `[VERIFIED-HW]` |
 | `LG OLED VSVDB b2a` | Core 3 LLDV `b2a` (`vsvdb` primaries + `DE_CT2LEFT`) | `12` | `19692, -15899, 301,`<br/>`-4299, 9158, -765,`<br/>`21, -659, 4733` | `0xc1e54cec, 0xef35012d,`<br/>`0xfd0323c6, 0xfd6d0015,`<br/>`0x000c127d` | `[VERIFIED-HW]` |
-| `k_lms_ct_to_bt2020_rgb_q12` | Core 3 HDR10 (or `!vsvdb` LLDV) `b2a` | `12` | `14078, -10268, 286,`<br/>`-3240, 8125, -788,`<br/>`-105, -406, 4607` | `0xd7e436fe, 0xf358011e,`<br/>`0xfcec1fbd, 0xfe6aff97,`<br/>`0x000c11ff` | `[OBSERVED-KO]` |
+| `k_lms_ct_to_bt2020_rgb_q12` | Core 3 HDR10 (or `!vsvdb` LLDV) `b2a` | `12` | `14078, -10268, 286,`<br/>`-3240, 8125, -788,`<br/>`-105, -406, 4607` | `0xd7e436fe, 0xf358011e,`<br/>`0xfcec1fbd, 0xfe6aff97,`<br/>`0x000c11ff` | `[VERIFIED-HW]` |
 | `k_bt2020_rgb_to_ycc_q15` | Core 3 LLDV YUV422 / HDR10 `rgb2yuv` (`19009`!) | `15` | `7365, 19009, 1662,`<br/>`-4005, -10336, 14339,`<br/>`14339, -13187, -1154` | `0x4a411cc5, 0xf05b067e,`<br/>`0x3803d7a0, 0xcc7d3803,`<br/>`0x000ffb7e` | `[VERIFIED-HW]` |
 | `k_lms_ct_to_bt709_rgb_q12` | Core 3 SDR8 / SDR10 `b2a` (`DE_CT2LEFT(1311)`) | `12` | `25289, -21796, 603,`<br/>`-5424, 10487, -967,`<br/>`-47, -1085, 5229` | `0xaadc62c9, 0xead0025b,`<br/>`0xfc3928f7, 0xfbc3ffd1,`<br/>`0x000c146d` | `[OBSERVED-KO]` |
 | `k_bt709_rgb_to_ycc_q15` | Core 3 SDR8 / SDR10 `rgb2yuv` | `15` | `5961, 20051, 2023,`<br/>`-3288, -11054, 14339,`<br/>`14339, -13026, -1316` | `0x4e531749, 0xf32807e7,`<br/>`0x3803d4d2, 0xcd1e3803,`<br/>`0x000ffadc` | `[OBSERVED-KO]` |
@@ -178,7 +178,7 @@ Core 3 (`DOLBY_CORE3_REG_START = 0x3600`) converts blended 12-bit 4%-CT VPP `ICt
 
 ### Bit-Exact Core 3 Mode and `dm_reg3[0..25]` Register Table `[VERIFIED-HW]` / `[OBSERVED-KO]`
 
-| Idx | VCBUS | Field | TV-LED `mode=5`<br/>`[VERIFIED-HW]` | Legacy `mode=1`<br/>`[OBSERVED-KO]` | LLDV YUV422 (LG OLED)<br/>`[VERIFIED-HW]`‡ | LLDV RGB444 (LG OLED)<br/>`[OBSERVED-KO]`‡ | HDR10 `mode=2`<br/>`[OBSERVED-KO]` | SDR8 `mode=4` (`3`=10b)<br/>`[OBSERVED-KO]` |
+| Idx | VCBUS | Field | TV-LED `mode=5`<br/>`[VERIFIED-HW]` | Legacy `mode=1`<br/>`[OBSERVED-KO]` | LLDV YUV422 (LG OLED)<br/>`[VERIFIED-HW]`‡ | LLDV RGB444 (LG OLED)<br/>`[OBSERVED-KO]`‡ | HDR10 `mode=2`<br/>`[VERIFIED-HW]` | SDR8 `mode=4` (`3`=10b)<br/>`[OBSERVED-KO]` |
 | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | — | `0x3601` | `CORE3_REG_START+1` | **`0x00000005`** | `0x00000001` | **`0x00000002`** | **`0x00000002`** | **`0x00000002`** | **`0x00000004`** (`3`) |
 | — | `0x36f7` | `CORE3_SWAP_CTRL6` | **`0x10000000`** | `0x10000000` | `0x00000000` | `0x00000000` | `0x00000000` | `0x00000000` |
