@@ -727,15 +727,16 @@ pub fn compute_l1(meta: &Hdr10PlusMeta, mastering: &MasteringContext) -> L1Summa
     }
 }
 
-/// Evaluates the ST 2094-40 degree-`N` (`N = num_bezier_anchors + 1 <= 16`) Bézier curve
-/// at `t_j = j/16` (`j = 0..=16`) in Q16 `[0..65536]` using pure integer De Casteljau.
+/// Evaluates the ST 2094-40 §6.2.4 degree-`N` (`N = num_bezier_anchors + 1 <= 16`)
+/// normalized Bézier curve `B(t) in [0, 1]` (`P_0 = 0`, `P_i = anchor[i-1]/1023`,
+/// `P_N = 1`) at `t_j = j/16` (`j = 0..=16`) in Q16 `[0..65536]` using pure integer
+/// De Casteljau.
 pub fn eval_bezier_q16(meta: &Hdr10PlusMeta) -> [u32; 17] {
     let m = (meta.num_bezier_anchors as usize).min(MAX_BEZIER_ANCHORS);
     let deg = m + 1;
-    let ky_q16 = (((meta.knee_point_y.min(4095) as u64) << 16) + 2047) / 4095;
 
     let mut ctrl = [0u32; MAX_BEZIER_ANCHORS + 2];
-    ctrl[0] = ky_q16 as u32;
+    ctrl[0] = 0;
     for i in 0..m {
         let a = meta.bezier_anchors[i].min(1023) as u64;
         ctrl[i + 1] = (((a << 16) + 511) / 1023) as u32;
@@ -756,8 +757,9 @@ pub fn eval_bezier_q16(meta: &Hdr10PlusMeta) -> [u32; 17] {
     out
 }
 
-/// Samples the full piecewise ST 2094-40 tone-mapping curve (linear below knee,
-/// Q16 De Casteljau Bézier above knee) at `u_k = k/16` (`k = 1..15`) in Q16 `[0..65536]`.
+/// Samples the full piecewise ST 2094-40 §6.2.4 tone-mapping curve (linear below knee,
+/// `O(u) = KP_y + (1 - KP_y) * B((u - KP_x) / (1 - KP_x))` above knee) at `u_k = k/16`
+/// (`k = 1..15`) in Q16 `[0..65536]`.
 pub fn sample_tone_curve_q16(meta: &Hdr10PlusMeta) -> [u32; 15] {
     if !meta.tone_mapping_flag {
         let mut id = [0u32; 15];
@@ -788,8 +790,8 @@ pub fn sample_tone_curve_q16(meta: &Hdr10PlusMeta) -> [u32; 15] {
             let frac = (t_q16 & 0x0fff) as i64;
             let a = bez[seg] as i64;
             let b = bez[seg + 1] as i64;
-            let interp = a + round_shift_right((b - a) * frac, 12);
-            interp.clamp(0, 65536) as u32
+            let interp = (a + round_shift_right((b - a) * frac, 12)).clamp(0, 65536) as u64;
+            ky_q16 + ((((65536 - ky_q16) as u64) * interp + 32768) >> 16) as u32
         };
         y[(k - 1) as usize] = val.min(65536);
     }
