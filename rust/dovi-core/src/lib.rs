@@ -10,6 +10,7 @@
 pub mod bitstream;
 pub mod crc32;
 pub mod ctrl;
+pub mod hdr10plus;
 pub mod rpu;
 pub mod tm_lut;
 pub mod vsvdb;
@@ -53,6 +54,14 @@ mod tests {
         synthesize_core3_tv_led_bypass, synthesize_dm_reg1, synthesize_dm_reg2, ComposerRegIpcore,
         Core3OpMode, Hdr10InfoFrame, MdRegIpcore3, RpuExtConfigFixptMain, SignalFormat,
         CORE3_DIAG_LLDV_RGB444, CORE3_DIAG_LLDV_YUV422, CORE3_DIAG_NONE,
+    };
+    use crate::hdr10plus::{
+        compute_l1, eval_basis_fit_q16, eval_bezier_q16, fit_basis_coeffs_q16, fit_l2_trims,
+        insert_emulation, nits_x10000_to_pq12, pack_p81_rpu, pack_vsif27, parse_t35,
+        parse_t35_epb, parse_vsif27, sample_hermite_base_q16, sample_tone_curve_q16,
+        tenth_nits_to_pq12, Hdr10PlusConverter, Hdr10PlusMeta, L2Trim, MasteringContext,
+        L2_TRIM_NEUTRAL, MAX_P81_RPU_BYTES, PQ12_1000_NITS, PQ12_100_NITS, T35_HEADER,
+        VSIF27_LEN,
     };
     use crate::rpu::{
         dm_to_bytes, parse_rpu, DmData, DmExtBlock, ParseOptions, RpuParsed, RpuParser,
@@ -658,5 +667,483 @@ mod tests {
         assert_eq!(reg8.el_nlq_offset_y, 512);
         // -1.0 in Q14 = -16384; arithmetic >> 2 = -4096 -> 24-bit 2's complement 0x00ff_f000
         assert_eq!(reg8.el_coefficient_y[0], 0x00ff_f000);
+    }
+
+    /// Helper: builds a clean SMPTE ST 2094-40 ITU-T T.35 payload from `Hdr10PlusMeta`.
+    fn build_t35_vec(meta: &Hdr10PlusMeta, raw_target_lum: u32, extra_window: bool) -> std::vec::Vec<u8> {
+        let mut bits: std::vec::Vec<u8> = std::vec::Vec::new();
+        let push_u = |bits: &mut std::vec::Vec<u8>, n: u32, v: u32| {
+            for i in (0..n).rev() {
+                bits.push(((v >> i) & 1) as u8);
+            }
+        };
+
+        let nwin = if extra_window { 2u32 } else { 1u32 };
+        push_u(&mut bits, 2, nwin);
+        if extra_window {
+            // Window 1 geometry: 4*16 + 2*16 + 8 + 3*16 + 1 = 153 bits
+            for _ in 0..4 {
+                push_u(&mut bits, 16, 100);
+            }
+            for _ in 0..2 {
+                push_u(&mut bits, 16, 50);
+            }
+            push_u(&mut bits, 8, 0);
+            for _ in 0..3 {
+                push_u(&mut bits, 16, 20);
+            }
+            push_u(&mut bits, 1, 0);
+        }
+        push_u(&mut bits, 27, raw_target_lum);
+        push_u(&mut bits, 1, 0); // targeted_system_display_actual_peak_luminance_flag
+
+        for _ in 0..nwin {
+            for &m in &meta.maxscl {
+                push_u(&mut bits, 17, m);
+            }
+            push_u(&mut bits, 17, meta.average_maxrgb);
+            push_u(&mut bits, 4, meta.num_dist_percentiles as u32);
+            for i in 0..(meta.num_dist_percentiles as usize) {
+                push_u(&mut bits, 7, meta.dist_percentages[i] as u32);
+                push_u(&mut bits, 17, meta.dist_percentiles[i]);
+            }
+            push_u(&mut bits, 10, meta.fraction_bright_pixels as u32);
+        }
+
+        push_u(&mut bits, 1, 0); // mastering_display_actual_peak_luminance_flag
+
+        for _ in 0..nwin {
+            push_u(&mut bits, 1, u32::from(meta.tone_mapping_flag));
+            if meta.tone_mapping_flag {
+                push_u(&mut bits, 12, meta.knee_point_x as u32);
+                push_u(&mut bits, 12, meta.knee_point_y as u32);
+                push_u(&mut bits, 4, meta.num_bezier_anchors as u32);
+                for i in 0..(meta.num_bezier_anchors as usize) {
+                    push_u(&mut bits, 10, meta.bezier_anchors[i] as u32);
+                }
+            }
+            push_u(&mut bits, 1, u32::from(meta.color_saturation_mapping_flag));
+            if meta.color_saturation_mapping_flag {
+                push_u(&mut bits, 6, meta.color_saturation_weight as u32);
+            }
+        }
+
+        let mut out = std::vec::Vec::new();
+        out.extend_from_slice(&T35_HEADER);
+        out.push(meta.application_version);
+        let nbytes = (bits.len() + 7) / 8;
+        for byte_idx in 0..nbytes {
+            let mut b = 0u8;
+            for bit in 0..8 {
+                let idx = byte_idx * 8 + bit;
+                if idx < bits.len() && bits[idx] != 0 {
+                    b |= 1u8 << (7 - bit);
+                }
+            }
+            out.push(b);
+        }
+        out
+    }
+
+    fn sample_hdr10plus_4000_nit() -> Hdr10PlusMeta {
+        let mut m = Hdr10PlusMeta::default();
+        m.targeted_system_display_max_lum_x10000 = 4_000_000; // 400 nits
+        m.maxscl = [38_000, 40_000, 32_000]; // up to 4000 nits (0.1-nit units)
+        m.average_maxrgb = 2_500; // 250 nits linear avg (skewed by highlights)
+        m.num_dist_percentiles = 10;
+        let pcts = [1u8, 5, 10, 25, 50, 75, 90, 95, 98, 99];
+        // Skewed highlight scene: most pixels <= 100 nits, top 1% spikes to 4000 nits
+        let vals = [1u32, 10, 30, 120, 350, 800, 2_000, 6_000, 18_000, 40_000];
+        for i in 0..10 {
+            m.dist_percentages[i] = pcts[i];
+            m.dist_percentiles[i] = vals[i];
+        }
+        m.fraction_bright_pixels = 25;
+        m.tone_mapping_flag = true;
+        // Realistic C1-smooth 4000 -> 400 nit knee + 9 Bézier anchors
+        m.knee_point_x = 2048; // ~0.50
+        m.knee_point_y = 2834; // ~0.692
+        m.num_bezier_anchors = 9;
+        let anchors = [779u16, 845, 898, 938, 966, 985, 998, 1008, 1016];
+        for i in 0..9 {
+            m.bezier_anchors[i] = anchors[i];
+        }
+        m.color_saturation_mapping_flag = true;
+        m.color_saturation_weight = 10; // 1.25x -> +256 around 2048
+        m
+    }
+
+    #[test]
+    fn hdr10plus_t35_and_vsif27_parsing_roundtrip() {
+        let orig = sample_hdr10plus_4000_nit();
+
+        // 1. Clean T.35 (1 cd/m^2 target display scaling: 400 -> 4_000_000 x0.0001)
+        let t35_1nit = build_t35_vec(&orig, 400, false);
+        let parsed = parse_t35(&t35_1nit).unwrap();
+        assert_eq!(parsed, orig);
+
+        // 2. Clean T.35 (0.0001 cd/m^2 target display scaling: 4_000_000) + 2 windows
+        let t35_subnit = build_t35_vec(&orig, 4_000_000, true);
+        let parsed2 = parse_t35(&t35_subnit).unwrap();
+        assert_eq!(parsed2.num_windows, 2);
+        assert_eq!(parsed2.targeted_system_display_max_lum_x10000, 4_000_000);
+        assert_eq!(parsed2.maxscl, orig.maxscl);
+        assert_eq!(parsed2.bezier_anchors, orig.bezier_anchors);
+
+        // 3. T.35 with H.265 0x00 0x00 0x03 EPB inserted
+        let mut ebsp = [0u8; 256];
+        let ebsp_len = insert_emulation(&t35_1nit, &mut ebsp).unwrap();
+        let parsed_epb = parse_t35_epb(&ebsp[..ebsp_len]).unwrap();
+        assert_eq!(parsed_epb, orig);
+
+        // 4. Negative T.35 framing / truncation / out-of-range cases
+        assert_eq!(parse_t35(&t35_1nit[..5]), Err(Error::Truncated));
+        let mut bad_hdr = t35_1nit.clone();
+        bad_hdr[0] = 0x00;
+        assert_eq!(parse_t35(&bad_hdr), Err(Error::Framing));
+        let mut bad_ver = t35_1nit.clone();
+        bad_ver[6] = 2;
+        assert_eq!(parse_t35(&bad_ver), Err(Error::OutOfRange));
+        for cut in 0..12 {
+            assert!(parse_t35(&t35_1nit[..cut]).is_err());
+        }
+
+        // 5. 27-byte CTA-861 HDR10+ HDMI VSIF pack -> parse round-trip
+        let mut vsif = [0u8; VSIF27_LEN];
+        let mut vsif_src = orig;
+        vsif_src.graphics_overlay_flag = true;
+        vsif_src.no_delay_flag = true;
+        pack_vsif27(&vsif_src, &mut vsif);
+        assert_eq!(&vsif[..3], &[0x8b, 0x84, 0x90]);
+        let parsed_vsif = parse_vsif27(&vsif).unwrap();
+        assert_eq!(parsed_vsif.num_dist_percentiles, 9);
+        assert_eq!(parsed_vsif.num_bezier_anchors, 9);
+        assert!(parsed_vsif.tone_mapping_flag);
+        assert!(parsed_vsif.graphics_overlay_flag);
+        assert!(parsed_vsif.no_delay_flag);
+        // 32-nit quantization of 400 nits -> 13*32 = 416 nits
+        assert_eq!(parsed_vsif.targeted_system_display_max_lum_x10000, 4_160_000);
+        // Knee & anchors survive 10-bit / 8-bit VSIF quantization within 4 LSBs
+        assert!(parsed_vsif.knee_point_x.abs_diff(orig.knee_point_x) <= 4);
+        assert!(parsed_vsif.knee_point_y.abs_diff(orig.knee_point_y) <= 4);
+        for i in 0..9 {
+            assert!(parsed_vsif.bezier_anchors[i].abs_diff(orig.bezier_anchors[i]) <= 4);
+        }
+
+        // Negative VSIF checks
+        assert_eq!(parse_vsif27(&vsif[..26]), Err(Error::Truncated));
+        let mut bad_oui = vsif;
+        bad_oui[2] = 0x00;
+        assert_eq!(parse_vsif27(&bad_oui), Err(Error::Framing));
+    }
+
+    #[test]
+    fn hdr10plus_l1_quadrature_and_shot_hysteresis() {
+        let meta = sample_hdr10plus_4000_nit();
+        let mastering = MasteringContext {
+            source_min_pq: 62, // 0.005 nits
+            source_max_pq: 3696, // 4000 nits
+            source_diagonal: 42,
+            has_l6: true,
+            max_display_mastering_lum: 4000,
+            min_display_mastering_lum: 50,
+            max_cll: 3980,
+            max_fall: 250,
+        };
+
+        let l1 = compute_l1(&meta, &mastering);
+        // 4000 nits -> ~3696 PQ12
+        assert!(l1.max_pq.abs_diff(3696) <= 2, "max_pq={}", l1.max_pq);
+        // min_pq <= source_min_pq (0.1 nit 1% quantile is ~300 PQ12, must NOT override 62!)
+        assert_eq!(l1.min_pq, 62);
+        // Jensen's inequality check: PQ-domain quadrature avg_pq < PQ12(average_maxrgb=250 nits)
+        let pq_of_linear_avg = tenth_nits_to_pq12(meta.average_maxrgb);
+        assert!(
+            l1.avg_pq < pq_of_linear_avg,
+            "expected PQ quadrature avg {} < PQ(linear avg) {}",
+            l1.avg_pq,
+            pq_of_linear_avg
+        );
+        assert!(l1.min_pq < l1.avg_pq && l1.avg_pq < l1.max_pq);
+
+        // Dark scene floor: peak 20 nits must still floor L1 max_pq at 2081 (100 nits)
+        let mut dark = Hdr10PlusMeta::default();
+        dark.maxscl = [200, 200, 200]; // 20 nits
+        dark.average_maxrgb = 50; // 5 nits
+        let dark_l1 = compute_l1(&dark, &mastering);
+        assert_eq!(dark_l1.max_pq, PQ12_100_NITS);
+        assert!(dark_l1.min_pq < dark_l1.avg_pq && dark_l1.avg_pq < dark_l1.max_pq);
+
+        // Stateful shot hysteresis + intra-shot 1/4 EMA
+        let mut conv = Hdr10PlusConverter::new();
+        let mut rpu_buf = [0u8; MAX_P81_RPU_BYTES];
+
+        // Frame 0: initial frame -> scene_refresh_flag = 1
+        let f0 = conv.convert_meta(&meta, &mastering, &mut rpu_buf).unwrap();
+        assert_eq!(f0.scene_refresh_flag, 1);
+        assert_eq!(f0.l1, l1);
+
+        // Frame 1: slight intra-shot jitter (+20% on mid quantiles -> small Δavg_pq < 128)
+        let mut jitter = meta;
+        jitter.dist_percentiles[4] = 450;
+        jitter.dist_percentiles[5] = 950;
+        let raw_jitter = compute_l1(&jitter, &mastering);
+        assert!(raw_jitter.avg_pq.abs_diff(f0.l1.avg_pq) < 128);
+        let f1 = conv.convert_meta(&jitter, &mastering, &mut rpu_buf).unwrap();
+        assert_eq!(f1.scene_refresh_flag, 0);
+        // EMA moves strictly between f0 and raw_jitter
+        assert!(f1.l1.avg_pq >= f0.l1.avg_pq.min(raw_jitter.avg_pq));
+        assert!(f1.l1.avg_pq <= f0.l1.avg_pq.max(raw_jitter.avg_pq));
+
+        // Frame 2: hard cut to dark scene -> scene_refresh_flag = 1 and immediate snap
+        let f2 = conv.convert_meta(&dark, &mastering, &mut rpu_buf).unwrap();
+        assert_eq!(f2.scene_refresh_flag, 1);
+        assert_eq!(f2.l1, dark_l1);
+
+        // Frame 3: same dark scene but Bézier anchor change -> scene_refresh_flag = 1
+        let mut dark_tm = dark;
+        dark_tm.tone_mapping_flag = true;
+        dark_tm.knee_point_x = 1024;
+        dark_tm.knee_point_y = 1024;
+        dark_tm.num_bezier_anchors = 1;
+        dark_tm.bezier_anchors[0] = 600;
+        let f3 = conv.convert_meta(&dark_tm, &mastering, &mut rpu_buf).unwrap();
+        assert_eq!(f3.scene_refresh_flag, 1);
+    }
+
+    #[test]
+    fn hdr10plus_bezier_de_casteljau_and_pseudoinverse_l2_accuracy() {
+        // 1. Verify Q16 integer De Casteljau against exact f64 Bernstein polynomial for degrees 1..=16
+        for n_anchors in [0u8, 1, 3, 6, 9, 15] {
+            let mut m = Hdr10PlusMeta::default();
+            m.tone_mapping_flag = true;
+            m.knee_point_x = 819; // ~0.2
+            m.knee_point_y = 1024; // ~0.25
+            m.num_bezier_anchors = n_anchors;
+            for i in 0..(n_anchors as usize) {
+                let frac = (i as f64 + 1.0) / (n_anchors as f64 + 1.0);
+                // Concave monotonic roll-off curve
+                let v = 0.25 + 0.75 * frac.powf(0.65);
+                m.bezier_anchors[i] = (v * 1023.0).round() as u16;
+            }
+            let got = eval_bezier_q16(&m);
+
+            let deg = (n_anchors as usize) + 1;
+            let mut ctrl = std::vec::Vec::with_capacity(deg + 1);
+            ctrl.push((m.knee_point_y as f64) / 4095.0);
+            for i in 0..(n_anchors as usize) {
+                ctrl.push((m.bezier_anchors[i] as f64) / 1023.0);
+            }
+            ctrl.push(1.0);
+
+            for j in 0..=16usize {
+                let t = (j as f64) / 16.0;
+                // Exact Bernstein evaluation in f64
+                let mut b = ctrl.clone();
+                for r in 1..=deg {
+                    for p in 0..=(deg - r) {
+                        b[p] = (1.0 - t) * b[p] + t * b[p + 1];
+                    }
+                }
+                let expected_q16 = (b[0] * 65536.0).round() as i64;
+                let diff = (got[j] as i64 - expected_q16).abs();
+                assert!(
+                    diff <= 4,
+                    "De Casteljau mismatch deg={deg} j={j}: got={} exp={expected_q16}",
+                    got[j]
+                );
+            }
+        }
+
+        // 2. Verify exact 3x15 pseudoinverse recovery on arbitrary basis combinations
+        for &(c0, c1, c2) in &[
+            (0i32, 0i32, 0i32),
+            (2048, -4096, 6144),
+            (-3200, 5120, -4800),
+            (1234, 2345, -3456),
+        ] {
+            let dy = eval_basis_fit_q16(c0, c1, c2);
+            let (g0, g1, g2) = fit_basis_coeffs_q16(&dy);
+            assert!((g0 - c0).abs() <= 2, "c0={c0} g0={g0}");
+            assert!((g1 - c1).abs() <= 2, "c1={c1} g1={g1}");
+            assert!((g2 - c2).abs() <= 4, "c2={c2} g2={g2}");
+        }
+
+        // 3. Verify L2 fit residual vs direct ST 2094-40 curve & dual-L2 anchor interpolation
+        let meta = sample_hdr10plus_4000_nit();
+        let mastering = MasteringContext {
+            source_min_pq: 0,
+            source_max_pq: 3696,
+            ..MasteringContext::default()
+        };
+        let l1 = compute_l1(&meta, &mastering);
+        let l2 = fit_l2_trims(&meta, &l1, 0);
+
+        let t_disp_pq = nits_x10000_to_pq12(meta.targeted_system_display_max_lum_x10000);
+        assert_eq!(l2[0].target_max_pq, t_disp_pq); // 400 nits -> ~2669
+        assert_eq!(l2[1].target_max_pq, PQ12_1000_NITS); // 1000 nits -> 3079
+        assert_eq!(l2[0].trim_chroma_weight, L2_TRIM_NEUTRAL);
+        assert_eq!(l2[0].ms_weight, L2_TRIM_NEUTRAL);
+        // color_saturation_weight = 10 (+2 * 128 = +256 around 2048)
+        assert_eq!(l2[0].trim_saturation_gain, 2304);
+        // Second L2 at 1000 nits is strictly attenuated toward neutral (2048)
+        assert!(l2[1].trim_slope.abs_diff(L2_TRIM_NEUTRAL) <= l2[0].trim_slope.abs_diff(L2_TRIM_NEUTRAL));
+        assert!(l2[1].trim_offset.abs_diff(L2_TRIM_NEUTRAL) <= l2[0].trim_offset.abs_diff(L2_TRIM_NEUTRAL));
+        assert!(l2[1].trim_power.abs_diff(L2_TRIM_NEUTRAL) <= l2[0].trim_power.abs_diff(L2_TRIM_NEUTRAL));
+
+        // Verify fitted polynomial matches sampled curve residual tightly
+        let y_bez = sample_tone_curve_q16(&meta);
+        let y_base = sample_hermite_base_q16(l1.min_pq, l1.max_pq, 0, t_disp_pq);
+        let mut dy = [0i32; 15];
+        for k in 0..15 {
+            dy[k] = y_bez[k] as i32 - y_base[k] as i32;
+        }
+        let (c0, c1, c2) = fit_basis_coeffs_q16(&dy);
+        let fit = eval_basis_fit_q16(c0, c1, c2);
+        let mut sum_sq = 0.0f64;
+        for k in 0..15 {
+            let err_pq = ((fit[k] - dy[k]) as f64) / 65536.0 * (t_disp_pq as f64);
+            sum_sq += err_pq * err_pq;
+        }
+        let rms_pq = (sum_sq / 15.0).sqrt();
+        assert!(rms_pq < 8.0, "L2 basis fit RMS too large: {rms_pq:.2} PQ12 codes");
+
+        // tone_mapping_flag = false -> exact neutral trims (2048)
+        let mut no_tm = meta;
+        no_tm.tone_mapping_flag = false;
+        no_tm.color_saturation_mapping_flag = false;
+        let l2_neutral = fit_l2_trims(&no_tm, &l1, 0);
+        assert_eq!(l2_neutral[0], L2Trim::neutral(t_disp_pq));
+        assert_eq!(l2_neutral[1], L2Trim::neutral(PQ12_1000_NITS));
+    }
+
+    #[test]
+    fn hdr10plus_p81_rpu_pack_epb_and_roundtrip_parse() {
+        let meta = sample_hdr10plus_4000_nit();
+        let mastering = MasteringContext {
+            source_min_pq: 62,
+            source_max_pq: 3696,
+            source_diagonal: 42,
+            has_l6: true,
+            max_display_mastering_lum: 4000,
+            min_display_mastering_lum: 50,
+            max_cll: 3980,
+            max_fall: 250,
+        };
+
+        let t35 = build_t35_vec(&meta, 400, false);
+        let mut conv = Hdr10PlusConverter::new();
+        let mut rpu_bytes = [0u8; MAX_P81_RPU_BYTES];
+        let res = conv.convert_t35(&t35, &mastering, &mut rpu_bytes).unwrap();
+        let raw = &rpu_bytes[..res.rpu_len];
+
+        // Framing: starts with 0x19, ends with 0x80, zero unescaped 00 00 {00..03} after 0x19
+        assert_eq!(raw[0], 0x19);
+        assert_eq!(raw[raw.len() - 1], 0x80);
+        for w in raw[1..].windows(3) {
+            assert!(
+                !(w[0] == 0x00 && w[1] == 0x00 && w[2] <= 0x02),
+                "unescaped Annex-B start code sequence found in packed RPU: {w:02x?}"
+            );
+        }
+
+        // Round-trip through dovi-core's strict RPU parser (CRC-32 verified!)
+        let parsed = parse_rpu(raw, ParseOptions::STRICT).unwrap();
+        assert!(parsed.crc32_valid);
+        assert!(parsed.has_mapping);
+        assert!(parsed.has_dm);
+        assert_eq!(parsed.header.rpu_type, 2);
+        assert_eq!(parsed.header.rpu_format, 18);
+        assert_eq!(parsed.header.vdr_rpu_profile, 1);
+        assert_eq!(parsed.header.bl_bit_depth_minus8, 2);
+        assert_eq!(parsed.header.vdr_bit_depth_minus8, 4);
+        assert!(parsed.header.disable_residual_flag);
+        assert_eq!(parsed.dm.scene_refresh_flag, 1);
+        assert_eq!(parsed.dm.signal_eotf, 0xffff);
+        assert_eq!(parsed.dm.signal_bit_depth, 12);
+        assert_eq!(parsed.dm.source_min_pq, 62);
+        assert_eq!(parsed.dm.source_max_pq, 3696);
+        assert_eq!(parsed.dm.source_diagonal, 42);
+
+        // CMv2.9 extension blocks: L1 + 2x L2 + L6 = 4 blocks, NO unsolicited L254!
+        assert_eq!(parsed.dm.num_ext_blocks, 4);
+        assert_eq!(parsed.dm.ext_blocks[0].level, 1);
+        assert_eq!(parsed.dm.ext_blocks[1].level, 2);
+        assert_eq!(parsed.dm.ext_blocks[2].level, 2);
+        assert_eq!(parsed.dm.ext_blocks[3].level, 6);
+        for i in 0..(parsed.dm.num_ext_blocks as usize) {
+            assert_ne!(parsed.dm.ext_blocks[i].level, 254, "must not synthesize L254");
+        }
+
+        // Verify parsed L1 & L2 & L6 values match exactly
+        let l1_p = &parsed.dm.ext_blocks[0].payload;
+        assert_eq!(u16::from_be_bytes([l1_p[0], l1_p[1]]), res.l1.min_pq);
+        assert_eq!(u16::from_be_bytes([l1_p[2], l1_p[3]]), res.l1.max_pq);
+        assert_eq!(u16::from_be_bytes([l1_p[4], l1_p[5]]), res.l1.avg_pq);
+
+        let l2_0 = &parsed.dm.ext_blocks[1].payload;
+        assert_eq!(u16::from_be_bytes([l2_0[0], l2_0[1]]), res.l2[0].target_max_pq);
+        assert_eq!(u16::from_be_bytes([l2_0[2], l2_0[3]]), res.l2[0].trim_slope);
+        assert_eq!(u16::from_be_bytes([l2_0[4], l2_0[5]]), res.l2[0].trim_offset);
+        assert_eq!(u16::from_be_bytes([l2_0[6], l2_0[7]]), res.l2[0].trim_power);
+
+        let l6_p = &parsed.dm.ext_blocks[3].payload;
+        assert_eq!(u16::from_be_bytes([l6_p[0], l6_p[1]]), 4000);
+        assert_eq!(u16::from_be_bytes([l6_p[2], l6_p[3]]), 50);
+        assert_eq!(u16::from_be_bytes([l6_p[4], l6_p[5]]), 3980);
+        assert_eq!(u16::from_be_bytes([l6_p[6], l6_p[7]]), 250);
+
+        // Verify downstream pipeline integration:
+        // (a) Core 1A composer gets 10->12-bit identity Q23 slope 0x0080_0000
+        let mut comp = ComposerRegIpcore::default();
+        let el_active = synthesize_composer(&parsed, 3840, 2160, false, &mut comp).unwrap();
+        assert!(!el_active);
+        assert_eq!(comp.coefficient_log2_denominator, 23);
+        assert_eq!(comp.bl_coefficient_y[0][1], 1 << 23);
+
+        // (b) TV-LED output DM + md_reg3 keeps L1 leading and zero unsolicited L254
+        let mut out_dm = DmData::default();
+        build_output_dm(Some(&parsed.dm), &mut out_dm);
+        assert_eq!(out_dm.num_ext_blocks, 4);
+        assert_eq!(out_dm.ext_blocks[0].level, 1);
+        let mut dm_wire = [0u8; 509];
+        let dm_len = dm_to_bytes(&out_dm, &mut dm_wire).unwrap();
+        let mut md = MdRegIpcore3::default();
+        pack_md_core3(&dm_wire[..dm_len], &mut md).unwrap();
+        assert_eq!(md.raw_metadata[16], 0x0001_0102);
+
+        // (c) extract_trim_params for 867-nit LG OLED (3030) picks the 1000-nit (3079) L2 block
+        let trim_lg = extract_trim_params(Some(&parsed.dm), 3030);
+        assert!(trim_lg.has_trim);
+        assert_eq!(trim_lg.trim_slope, res.l2[1].trim_slope);
+        assert_eq!(trim_lg.trim_offset, res.l2[1].trim_offset);
+        assert_eq!(trim_lg.trim_power, res.l2[1].trim_power);
+
+        // (d) Coincidental 00 00 03 EPB round-trip test (including in payload & VSIF27 path)
+        let tricky = [0x00u8, 0x00, 0x03, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x02, 0x80];
+        let mut esc = [0u8; 32];
+        let esc_n = insert_emulation(&tricky, &mut esc).unwrap();
+        let mut unesc = [0u8; 32];
+        let unesc_n = strip_emulation(&esc[..esc_n], &mut unesc).unwrap();
+        assert_eq!(&unesc[..unesc_n], &tricky);
+
+        // (e) End-to-end 27-byte VSIF -> P8.1 RPU -> strict parse_rpu
+        let mut vsif = [0u8; VSIF27_LEN];
+        pack_vsif27(&meta, &mut vsif);
+        let mut vsif_rpu = [0u8; MAX_P81_RPU_BYTES];
+        let mut conv_vsif = Hdr10PlusConverter::new();
+        let vsif_res = conv_vsif
+            .convert_vsif27(&vsif, &MasteringContext::default(), &mut vsif_rpu)
+            .unwrap();
+        let parsed_vsif_rpu = parse_rpu(&vsif_rpu[..vsif_res.rpu_len], ParseOptions::STRICT).unwrap();
+        assert!(parsed_vsif_rpu.crc32_valid);
+        assert_eq!(parsed_vsif_rpu.dm.num_ext_blocks, 3); // L1 + 2x L2 (has_l6=false)
+
+        // (f) Direct pack_p81_rpu buffer overflow check
+        let mut tiny = [0u8; 10];
+        assert_eq!(
+            pack_p81_rpu(&res.l1, &res.l2, &mastering, 1, &mut tiny),
+            Err(Error::Overflow)
+        );
     }
 }
