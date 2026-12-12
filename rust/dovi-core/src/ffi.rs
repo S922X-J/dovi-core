@@ -13,6 +13,9 @@ use crate::ctrl::{
     Core3Config, DmRegIpcore1, DmRegIpcore2, DmRegIpcore3, Hdr10InfoFrame, Hdr10Param,
     MdRegIpcore3, RpuExtConfigFixptMain, SignalFormat, VppPostMatrix,
 };
+use crate::hdr10plus::{
+    hdr10plus_to_rpu, pack_vsif27, parse_t35, parse_vsif27, Hdr10PlusCtx, Hdr10PlusMd, VSIF27_LEN,
+};
 use crate::rpu::{dm_to_bytes, parse_rpu, DmData, ParseOptions, RpuParsed};
 use crate::tm_lut::{
     fill_g2l_lut, fill_identity_lut, fill_tm_lut_ext, l_to_pq12, pq12_to_l, DmLut, G2lMode,
@@ -437,5 +440,80 @@ pub unsafe extern "C" fn dovi_rs_synthesize_composer(
             0
         }
         Err(_) => -1,
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn dovi_rs_hdr10plus_ctx_init(ctx: *mut Hdr10PlusCtx) {
+    if !ctx.is_null() {
+        (*ctx).reset();
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn dovi_rs_hdr10plus_parse_t35(
+    buf: *const u8,
+    len: usize,
+    out: *mut Hdr10PlusMd,
+) -> i32 {
+    if buf.is_null() || out.is_null() {
+        return crate::Error::InvalidArgs.to_errno();
+    }
+    let slice = slice::from_raw_parts(buf, len);
+    match parse_t35(slice) {
+        Ok(md) => {
+            *out = md;
+            0
+        }
+        Err(e) => e.to_errno(),
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn dovi_rs_hdr10plus_parse_vsif27(
+    buf: *const u8,
+    out: *mut Hdr10PlusMd,
+) -> i32 {
+    if buf.is_null() || out.is_null() {
+        return crate::Error::InvalidArgs.to_errno();
+    }
+    let slice = slice::from_raw_parts(buf, VSIF27_LEN);
+    match parse_vsif27(slice) {
+        Ok(md) => {
+            *out = md;
+            0
+        }
+        Err(e) => e.to_errno(),
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn dovi_rs_hdr10plus_pack_vsif27(
+    md: *const Hdr10PlusMd,
+    out: *mut u8,
+) -> i32 {
+    if md.is_null() || out.is_null() {
+        return crate::Error::InvalidArgs.to_errno();
+    }
+    let dst = &mut *(out as *mut [u8; VSIF27_LEN]);
+    pack_vsif27(&*md, dst);
+    0
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn dovi_rs_hdr10plus_to_rpu(
+    ctx: *mut Hdr10PlusCtx,
+    md: *const Hdr10PlusMd,
+    out: *mut u8,
+    out_cap: usize,
+) -> i32 {
+    if md.is_null() || out.is_null() {
+        return crate::Error::InvalidArgs.to_errno();
+    }
+    let ctx_opt = if ctx.is_null() { None } else { Some(&mut *ctx) };
+    let dst = slice::from_raw_parts_mut(out, out_cap);
+    match hdr10plus_to_rpu(ctx_opt, &*md, dst) {
+        Ok(n) => n as i32,
+        Err(e) => e.to_errno(),
     }
 }
