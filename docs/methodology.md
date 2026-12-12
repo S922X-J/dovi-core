@@ -231,7 +231,7 @@ nix develop --command uv run --locked python -m unittest discover -s tests -v   
 git diff --check
 
 # repo: linux-ugoos-am6b (inside ARM64 Colima VM am6b-build / am6b-baseline container)
-python3 tests/test-patch-series.py           # 66/66 patches, --fuzz=0, pinned a2de78ee6ed8
+python3 tests/test-patch-series.py           # 68/68 patches, --fuzz=0, pinned a2de78ee6ed8
 scripts/checkpatch.pl --strict --no-tree --ignore NO_AUTHOR_SIGN_OFF patches/linux/00{56,59,61}-*.patch
                                              # NO_AUTHOR_SIGN_OFF ignored: agents leave SoB to the human
 make W=1 ...  CONFIG_DRM_MESON_DOVI=y  and  =n   # 0 new warnings in both
@@ -396,7 +396,7 @@ spec was what was wrong.
 | --- | --- | --- | --- |
 | 1 | `VPP_WRAP_OSD1_MATRIX_*` (`0x3d60..0x3d6d`) reads as 0, so save/restore wrote back 0. `VPP_DUMMY_DATA1` (`0x1d69`) is 3×10-bit, so the 8-bit fallback `0x00108080` decodes as green | Green SDR console after DV exit (`IMG_0689`) | `/dev/mem` read-back after exit (#78, #83), vendor field layout (#92). Fixed: `0x3d6d \|= BIT(0)`, `0x1d69 = 0x04080200` (#110) |
 | 2 | `VPP_DOLBY_CTRL` (`0x1d93`) written whole as `0x08`, clearing BIT(14) (`dither_mode`: 0 = cut high 2 bits, `bitdepth.c:187-200`). The vendor only does read-modify-write | Luma-dependent hue wrap on the grey ramp, soft bars (`IMG_0691`) | Matching each ramp step's computed `I12[11:9]` to its rendered colour (#92). Fixed by read-modify-write with BIT(14)=1; read-back `0x4008` (#150) |
-| 3 | HDMI metadata transport. The VSIF was cleared and rewritten on every flush, with `FC_DATAUTO1/2 = 1/0x11` where the vendor uses `0/0x10` (#123). VSIF `PB4..PB6 = 82 0b d6` where `dovi.ko` sends `02 00 00`, because `src_dm_version` and `eff_tmax_pq` were filled from the sink's EDID (#143). The leading L1 block that `GenerateOutputMd` always emits was missing (#125) | Sink did not de-tunnel; raw container on screen (`IMG_0692`). The link from these three faults to that symptom is [INFERRED] until Gate 4 | A static audit of our own code found nothing (#120). Comparing transport cadence and packet bytes with the vendor did (`hdmi_tx_hw.c:2548-2552`, `.ko` `0xf04/0xf08`, `0x7d70-0x7e8c`) |
+| 3 | HDMI metadata transport. The VSIF was cleared and rewritten on every flush, with `FC_DATAUTO1/2 = 1/0x11` where the vendor uses `0/0x10` (#123). VSIF `PB4..PB6 = 82 0b d6` where `dovi.ko` sends `02 00 00`, because `src_dm_version` and `eff_tmax_pq` were filled from the sink's EDID (#143). The leading L1 block that `GenerateOutputMd` always emits was missing (#125) | Sink did not de-tunnel; raw container on screen (`IMG_0692`). Fixing these three was necessary for vendor parity, though Gates 1–4 later showed `VPU_HDMI_DITH_CNTL` and Core 3 per-VSYNC tunnel re-arm were also required (§6) | A static audit of our own code found nothing (#120). Comparing transport cadence and packet bytes with the vendor did (`hdmi_tx_hw.c:2548-2552`, `.ko` `0xf04/0xf08`, `0x7d70-0x7e8c`) |
 | 4 | dw-hdmi offered 12-bit 4:4:4 (`YUV12_1X36`, 891 MHz at 4K60) for LLDV, above the sink's `Max_TMDS = 600 MHz`. The correct format is `UYVY12_1X24` at 594 MHz | A 4K60 LLDV link above the sink's TMDS limit | Checking bus-format negotiation against the EDID (#112, #144). Fixed in `0058` (#150) |
 | 5 | `VPP_MATRIX_CLIP` address: `0x1d64` → `0x1d58` → `0x1dde` | LLDV YUV422 post-matrix gain and clip | `0x1d58` reads 0 on G12B; shipped kernel `set_vpp_matrix` (#144) |
 
@@ -441,12 +441,15 @@ you can capture and diff. Every gate must pass before the next one runs.
   checks every non-core `#define` against vendor headers. It also checks a
   short list of offsets read directly from `recovered-kernel.elf`
   (`VPP_MATRIX_CLIP 0x1dde`, `G12_VD1_IF0_GEN_REG3 0x3216`, `VD1/VD2_HDR2_*`,
-  `VPP_VADJ1_MISC 0x3280`). Any offset with no reference fails.
+  `OSD1_HDR2_MATRIXI/O_EN_CTRL 0x38db/0x38dc`, `VPP_VADJ1_MISC 0x3280`). Any
+  offset with no reference fails.
 
-Status: the mainline `sdr.json` (277 registers) is captured. The CoreELEC
-golden captures and the vendor `/sys/class/amdolby_vision/` debug dumps of
-`dm_reg1/2/3`, `comp_reg`, `md_reg3` and `dm_lut1/2` were in progress at the
-time of writing (#152, #153).
+After reviewer audit (#157, #221, #247), the oracle grew from 277 to ~680
+registers (adding `HDMITX_TOP`, `HHI_VPU_MEM_PD_REG0..2`, G12B shifted
+`VD1`/`VD2` MIF + `AFBCD0/1`, `CORE1A_COMP_REG_000..172`, `VPP_VLTI_CTRL
+0x1d99`, and `HDMI_A_VIDPOLCFG 0x5009`) and captured all 5 CoreELEC golden
+JSONs (`sdr`, `tv-led`, `tv-led-fel`, `lldv-yuv422`, `hdr10`) alongside
+`/sys/class/amdolby_vision/dv_mode` `0x70` LUT and register dumps.
 
 ### Gate 2: offline bit-exact parity
 
@@ -507,6 +510,87 @@ Whenever an observable is missing, choose **one** of three actions:
 Pragmatic experiments are allowed. Do not wait for full coverage before
 moving on, and do not run open-ended tweak-and-look loops.
 
+### Worked outcome: Gate 3/4 diffs, the 24 s VSIF-off bisection and full visual pass
+
+Executing Gates 1–4 end-to-end closed every remaining gap without open-ended
+visual trial-and-error:
+
+1. **Gates 1–2 (15 LSB & register catches offline, #178–#190).** Diffing the 5
+   CoreELEC golden snapshots and `0x70` LUT dumps against C11/Rust/`0056`
+   caught 15 concrete discrepancies before touching the TV: `DE_CT2LEFT_rounded(1311)`
+   4%-crosstalk removal and VSVDB target-primary gamut matrix in LLDV `b2a`,
+   per-mode `eotf_param1/2` (`(20, 3030) -> (0xa7, 0x0dfc4017)` in LLDV;
+   `0x0fa00000` in HDR10), truncated BT.2020 `rgb2yuv` (`19009` vs `19010`),
+   Core 2A SDR BT.709 Q15 HPE×`CT(0.04)` (`0x4fc025db…`), HDR10 InfoFrame
+   fixed BT.2020 D65 primaries + AVI BT.2020 colorimetry, 8-bit `VPU_HDMI_DITH_CNTL`
+   handling (`0059`), and AFBC 4:2:0 horizontal chroma phase
+   (`AFBC_VD_CFMT_CTRL = 0x10310c11` in `0063`).
+2. **Gate 3 → Gate 4a (4 modes pass immediately; TV-LED isolated post-Core-3,
+   #200–#212, #232).** Headless `gate3` diffs caught two G12B hardware
+   contracts (`#200`):
+   - Amlogic's 36-bit VPU→`dw-hdmi` bus wires only the YUV input pins
+     (`TX_INVID0 = 0x09/0x0b/0x0d` and `0x12/0x14/0x16`; `TX_INVID0 = 0x01`
+     RGB888 samples tied-off `0x000000` black [VERIFIED-HW]), so TV-LED runs
+     zero-CSC `0x09` passthrough with an RGB Full AVI override (`yuv_input_bus_wired`).
+   - TV-LED tunnel `md_reg3` requires `dm_bytes[62] = 1` (`signal_chroma_format = 4:2:2`,
+     `raw_metadata[16] = 0x00010102`), alongside pre-reset `DOLBY_PATH_CTRL`
+     unbypass and a 2-VSYNC LUT DMA reload.
+
+   With those fixes landed, **SDR**, **LLDV-YUV422 4K60** (`IMG_0694.HEIC`),
+   **Profile 7 FEL dual-layer** (4K BL + 1080p VD2 EL + Core 2A OSD, 721/721
+   frames @ 60 Hz), and **DV→HDR10** all passed 100% visually on the LG OLED
+   [VERIFIED-HW]. Only **TV-LED** still showed a solid black screen under an
+   active `[Dolby Vision]` badge (`gate4/tv-led.json`), and a 5 s zero-rebuild
+   test with a valid CMv4.0 `L1+L9+L254` RPU (#217) ruled out orphan `L254`
+   as the blanking cause (while confirming unsolicited `L254` must not be
+   appended to CMv2.9 RPUs).
+3. **Gate 4b & the 24-second VSIF-off live binary bisection (`IMG_0699`..`0701`,
+   #220–#238).** Gate 4b matched `dw-hdmi`'s 8-bit packetizer to CoreELEC
+   golden (`VP_PR_CD = 0x00`, `VP_CONF = 0x46`, `FC_DATAUTO3.GCP_AUTO = 1` so
+   `CD=0` GCP clears prior 36-bit Deep Color, and `HDMI_A_VIDPOLCFG = 0x1a`
+   matching +hsync/+vsync polarity) and dropped synthetic CMv2.9 `L254`. When
+   TV-LED still blanked with VSIF enabled, a **24-second zero-rebuild
+   `/dev/mem` binary bisection** split the 8-bit wire from the LG OLED's
+   tunnel unpacker across four 6 s phases (#220, #235):
+   - **0–6 s (VSIF ON):** Solid black + LG `[Dolby Vision]` badge (`gate4b/tv-led.json`).
+   - **6–12 s (`IMG_0699.jpg`, VSIF OFF via `FC_DATAUTO0 = 0`, `FC_VSDPAYLOAD0 = 0`):**
+     Instant razor-sharp 4K60 raw `OPMODE=5` tunnelled bars (`G = I[11:4]`,
+     `R = 0x80` neutral IPT chroma → red→orange→olive→green ramp), Core 2A
+     OSD badge, and the **1-pixel bright-red Line-0 metadata carrier**
+     terminating ~65% across Bar 6 (`y = 0`).
+   - **12–18 s (`IMG_0700.jpg`, sync polarity toggle)** & **18–24 s (`IMG_0701.jpg`,
+     `VPU_HDMI_DATA_OVR = 0x80ff00ff` → solid bright green, confirming
+     3×10-bit `[19:10] = G` with zero channel swap)**.
+
+   `IMG_0699.jpg` proved the 8-bit `VPU → dw-hdmi → LG OLED` wire and Line-0
+   `(x=0, y=0)` framing were 100% intact [VERIFIED-HW], narrowing the failure
+   to bit-0 tunnel metadata integrity. Diffing `gate4b/tv-led.json` against
+   `coreelec-golden/tv-led.json` pinpointed two exact bugs (#236, #237, #242):
+   - **`CORE3_REG4 = 0x6` (vs golden `0x4`) & missing per-VSYNC tunnel FIFO
+     re-arm:** Gating `+5=7, +4=4->2, +2=1` (`md_program_start`) behind
+     `if (core3_reconfig)` caused Frame 1 to write `MD_REG3` + `+3=1` without
+     `+2=1` (faulting Core 3's scrambler to `0x6`), and Frame 2+ stopped
+     re-arming Core 3 altogether. Vendor `dv_core3_set()` (`amdv_hw.c:3233-3306`)
+     skips unchanged `dm_regs` but re-arms `+5=7, +4=4->2, +2=1, MD_REG3, +3=1`
+     on every VSYNC. Fix: hold `dovi_vblank_ref` in `TV_LED` and run a
+     `< 6 µs` (~28 VCBUS writes) `dovi_rearm_core3_md()` at the top of every
+     VSYNC well ahead of Line 0.
+   - **TXLX vs G12B `VPP_CLIP_MISC0` offset (`0x1d99` vs `0x1dd9`):** On G12B,
+     `0x1d99` is `VPP_VLTI_CTRL` (vertical LTI sharpening; real
+     `VPP_CLIP_MISC0/1` are `0x1dd9`/`0x1dda`, and `0x1d94`/`0x1d95` are
+     TXLX-only). Writing `0x3fffffff` to `0x1d99` sharpened across the
+     Line-0 → Line-1 edge and corrupted bit-0 metadata. (Gate-4c also set
+     4K OSD `CORE2A_SWAP_CTRL4 = 0x00100010` and zeroed
+     `OSD1_HDR2_MATRIXI/O_EN_CTRL` `0x38db`/`0x38dc` after `OSD1_HDR2_CTRL = 0x0001c040`.)
+4. **Gate 4c full visual victory (`IMG_0704.jpg` & `IMG_0705.jpg`, #252).**
+   On the very next live run, both **TV-LED CMv2.9** (`IMG_0704.jpg`) and
+   **TV-LED CMv4.0** (`IMG_0705.jpg`) passed 100% visually on the LG OLED
+   [VERIFIED-HW]: `[Dolby Vision]` badge active, textbook SMPTE colour bars,
+   smooth 8-step PQ grey ramp, and razor-sharp Core 2A OSD badge — completing
+   **SDR**, **TV-LED CMv2.9**, **TV-LED CMv4.0**, **LLDV-YUV422 4K60**,
+   **Profile 7 FEL Dual-Layer**, and **DV→HDR10** on mainline Linux `v7.2.11`
+   with zero proprietary `dovi.ko`.
+
 ---
 
 ## 7. Multi-model agentic workflow and upstream compliance
@@ -551,8 +635,9 @@ Rules that worked:
 
 - **AI agents MUST NOT add `Signed-off-by:`.** Only the human submitter, after
   reviewing the patch, certifies the DCO. Current status: patches
-  `0055`–`0066` carry 0 `Signed-off-by:` and 12/12 `Assisted-by:` (#142), and
-  `dovi-ko-reverse-eng` agent commits carry none.
+  `0055`–`0068` (and modified earlier patches such as `0003`) carry 0
+  un-recertified `Signed-off-by:` and accurate `Assisted-by:` trailers
+  (#142, #251), and `dovi-ko-reverse-eng` agent commits carry none.
 - Add `Assisted-by: AGENT_NAME:MODEL_VERSION [TOOL1] [TOOL2]` to every patch
   with meaningful tool-generated content. List analysis tools (sparse,
   coccinelle, smatch) but not git, gcc or make. Name the models that were
@@ -562,8 +647,11 @@ Rules that worked:
   - offline only: `W=1`, checkpatch, `--fuzz=0`, host UBSAN parity, `TEST_ONLY`;
   - silicon register read-back: e.g. TV-LED VSD `46 1b d0 00 02 00 00`,
     `VPP_DOLBY_CTRL = 0x4008` (#150);
-  - silicon visual: name the board, sink, mode, module hash and what was seen;
-  - not tested.
+  - silicon visual: name the board, sink, mode, module hash and what was seen
+    (e.g. AM6B+ + LG OLED visual PASS across SDR, TV-LED CMv2.9/CMv4.0
+    `IMG_0704`/`0705`, LLDV-YUV422 `IMG_0694`, P7 FEL dual-layer, DV→HDR10);
+  - not yet hardware-tested (e.g. newly landed Tier-2 HS200 eMMC `0067`,
+    thermal mask `0068`, and Armbian USB boot image).
 
   Do not write "verified on target hardware" before the test has happened.
 - Bug fixes follow the documented procedure: reproducer, fix, build, a
