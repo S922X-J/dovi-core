@@ -1,0 +1,47 @@
+name: dovi-core CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: C11, Rust no_std, and Python parity
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build and test clean-room C11 core
+        run: make clean all test
+
+      - name: Verify Rust #![no_std] compilation (-D warnings)
+        run: >
+          rustc --edition=2021 --crate-type=rlib -D warnings
+          rust/dovi-core/src/lib.rs -o /tmp/libdovi_core.rlib
+
+      - name: Run Rust unit tests and release build (-D warnings)
+        env:
+          RUSTFLAGS: "-D warnings"
+        run: |
+          cargo test --manifest-path rust/dovi-core/Cargo.toml
+          cargo build --release --manifest-path rust/dovi-core/Cargo.toml
+
+      - name: Run Python unittest suite (C11 & Rust parity)
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Verify whitespace hygiene
+        run: git diff --check
