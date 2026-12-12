@@ -132,6 +132,45 @@ class RustVppPostMatrix(ctypes.Structure):
     ]
 
 
+class DoviHdr10PlusMd(ctypes.Structure):
+    _fields_ = [
+        ("target_display_max_lum_0001", ctypes.c_uint32),
+        ("maxscl_01", ctypes.c_uint32 * 3),
+        ("avg_maxrgb_01", ctypes.c_uint32),
+        ("num_dist", ctypes.c_uint8),
+        ("dist_pct", ctypes.c_uint8 * 15),
+        ("dist_val_01", ctypes.c_uint32 * 15),
+        ("tone_mapping_flag", ctypes.c_bool),
+        ("knee_x_12", ctypes.c_uint16),
+        ("knee_y_12", ctypes.c_uint16),
+        ("num_anchors", ctypes.c_uint8),
+        ("anchors_10", ctypes.c_uint16 * 15),
+        ("color_sat_flag", ctypes.c_bool),
+        ("color_sat_weight", ctypes.c_uint8),
+        ("has_mdcv", ctypes.c_bool),
+        ("has_cll", ctypes.c_bool),
+        ("source_min_pq", ctypes.c_uint16),
+        ("source_max_pq", ctypes.c_uint16),
+        ("max_cll", ctypes.c_uint16),
+        ("max_fall", ctypes.c_uint16),
+        ("min_lum_10000", ctypes.c_uint16),
+        ("max_lum", ctypes.c_uint16),
+    ]
+
+
+class DoviHdr10PlusCtx(ctypes.Structure):
+    _fields_ = [
+        ("valid", ctypes.c_bool),
+        ("prev_min_pq", ctypes.c_uint16),
+        ("prev_max_pq", ctypes.c_uint16),
+        ("prev_avg_pq", ctypes.c_uint16),
+        ("ema_avg_pq", ctypes.c_uint16),
+        ("ema_max_pq", ctypes.c_uint16),
+        ("prev_num_anchors", ctypes.c_uint8),
+        ("prev_anchors_10", ctypes.c_uint16 * 15),
+    ]
+
+
 class DoviCtrlOutputWithDiag(ctypes.Structure):
     _fields_ = [
         ("comp_reg", DoviComposerReg),
@@ -236,11 +275,34 @@ class TestRustParity(unittest.TestCase):
         cls.clib.dovi_control_path.restype = ctypes.c_int
         cls.has_c_output_dm = hasattr(cls.clib, "dovi_build_output_dm")
         cls.has_c_gate2 = cls.clib.dovi_pq12_to_l(20) == 0x000000A7
+        cls.has_c_hdr10plus = hasattr(cls.clib, "dovi_hdr10plus_to_rpu")
         if cls.has_c_output_dm:
             cls.clib.dovi_build_output_dm.argtypes = [
                 ctypes.POINTER(DoviDmData), ctypes.POINTER(DoviDmData)
             ]
             cls.clib.dovi_build_output_dm.restype = None
+        if cls.has_c_hdr10plus:
+            cls.clib.dovi_hdr10plus_ctx_init.argtypes = [ctypes.POINTER(DoviHdr10PlusCtx)]
+            cls.clib.dovi_hdr10plus_ctx_init.restype = None
+            cls.clib.dovi_hdr10plus_parse_t35.argtypes = [
+                ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(DoviHdr10PlusMd)
+            ]
+            cls.clib.dovi_hdr10plus_parse_t35.restype = ctypes.c_int
+            cls.clib.dovi_hdr10plus_parse_vsif27.argtypes = [
+                ctypes.c_void_p, ctypes.POINTER(DoviHdr10PlusMd)
+            ]
+            cls.clib.dovi_hdr10plus_parse_vsif27.restype = ctypes.c_int
+            cls.clib.dovi_hdr10plus_pack_vsif27.argtypes = [
+                ctypes.POINTER(DoviHdr10PlusMd), ctypes.c_void_p
+            ]
+            cls.clib.dovi_hdr10plus_pack_vsif27.restype = ctypes.c_int
+            cls.clib.dovi_hdr10plus_to_rpu.argtypes = [
+                ctypes.POINTER(DoviHdr10PlusCtx),
+                ctypes.POINTER(DoviHdr10PlusMd),
+                ctypes.c_void_p,
+                ctypes.c_size_t,
+            ]
+            cls.clib.dovi_hdr10plus_to_rpu.restype = ctypes.c_int
 
         # Rust FFI signatures
         cls.rlib.dovi_rs_crc32.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32]
@@ -331,6 +393,27 @@ class TestRustParity(unittest.TestCase):
             ctypes.POINTER(ctypes.c_bool),
         ]
         cls.rlib.dovi_rs_synthesize_composer.restype = ctypes.c_int
+        cls.rlib.dovi_rs_hdr10plus_ctx_init.argtypes = [ctypes.POINTER(DoviHdr10PlusCtx)]
+        cls.rlib.dovi_rs_hdr10plus_ctx_init.restype = None
+        cls.rlib.dovi_rs_hdr10plus_parse_t35.argtypes = [
+            ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(DoviHdr10PlusMd)
+        ]
+        cls.rlib.dovi_rs_hdr10plus_parse_t35.restype = ctypes.c_int
+        cls.rlib.dovi_rs_hdr10plus_parse_vsif27.argtypes = [
+            ctypes.c_void_p, ctypes.POINTER(DoviHdr10PlusMd)
+        ]
+        cls.rlib.dovi_rs_hdr10plus_parse_vsif27.restype = ctypes.c_int
+        cls.rlib.dovi_rs_hdr10plus_pack_vsif27.argtypes = [
+            ctypes.POINTER(DoviHdr10PlusMd), ctypes.c_void_p
+        ]
+        cls.rlib.dovi_rs_hdr10plus_pack_vsif27.restype = ctypes.c_int
+        cls.rlib.dovi_rs_hdr10plus_to_rpu.argtypes = [
+            ctypes.POINTER(DoviHdr10PlusCtx),
+            ctypes.POINTER(DoviHdr10PlusMd),
+            ctypes.c_void_p,
+            ctypes.c_size_t,
+        ]
+        cls.rlib.dovi_rs_hdr10plus_to_rpu.restype = ctypes.c_int
 
     def test_pq12_exhaustive_4096_parity(self) -> None:
         self.assertEqual(self.rlib.dovi_rs_pq12_to_l(20), 0x000000A7)
@@ -974,6 +1057,313 @@ class TestRustParity(unittest.TestCase):
                         self.assertEqual(list(r_reg.el_coefficient_y), [0, 0, 0])
                         self.assertEqual(list(r_reg.el_coefficient_u), [0, 0, 0])
                         self.assertEqual(list(r_reg.el_coefficient_v), [0, 0, 0])
+
+    @staticmethod
+    def _build_t35_payload(
+        *,
+        num_windows: int = 1,
+        raw_target_lum: int = 4_000_000,
+        maxscl: tuple[int, int, int] = (38000, 40000, 32000),
+        avg_maxrgb: int = 2500,
+        dist: list[tuple[int, int]] | None = None,
+        tone_mapping: bool = True,
+        knee_x: int = 2048,
+        knee_y: int = 2834,
+        anchors: list[int] | None = None,
+        color_sat: bool = False,
+        color_sat_weight: int = 8,
+    ) -> bytes:
+        if dist is None:
+            dist = [
+                (1, 1), (5, 10), (10, 30), (25, 120), (50, 350),
+                (75, 800), (90, 2000), (95, 6000), (98, 18000), (99, 40000),
+            ]
+        if anchors is None:
+            anchors = [230, 444, 617, 747, 838, 900, 942, 974, 1000] if tone_mapping else []
+
+        bits: list[int] = []
+
+        def push_u(n: int, v: int) -> None:
+            for i in range(n - 1, -1, -1):
+                bits.append((v >> i) & 1)
+
+        push_u(2, num_windows)
+        for _ in range(1, num_windows):
+            # ST 2094-40 Table 1: 153 bits per secondary window geometry
+            for _ in range(4):
+                push_u(16, 120)
+            for _ in range(2):
+                push_u(16, 60)
+            push_u(8, 0)
+            for _ in range(3):
+                push_u(16, 30)
+            push_u(1, 0)
+
+        push_u(27, raw_target_lum)
+        push_u(1, 0)  # targeted_system_display_actual_peak_luminance_flag
+
+        for w in range(num_windows):
+            for c in range(3):
+                push_u(17, maxscl[c] if w == 0 else maxscl[c] // 2)
+            push_u(17, avg_maxrgb if w == 0 else avg_maxrgb // 2)
+            push_u(4, len(dist))
+            for pct, val in dist:
+                push_u(7, pct)
+                push_u(17, val if w == 0 else val // 2)
+            push_u(10, 25)  # fraction_bright_pixels
+
+        push_u(1, 0)  # mastering_display_actual_peak_luminance_flag
+
+        for w in range(num_windows):
+            tm = tone_mapping if w == 0 else False
+            push_u(1, 1 if tm else 0)
+            if tm:
+                push_u(12, knee_x)
+                push_u(12, knee_y)
+                push_u(4, len(anchors))
+                for a in anchors:
+                    push_u(10, a)
+            cs = color_sat if w == 0 else False
+            push_u(1, 1 if cs else 0)
+            if cs:
+                push_u(6, color_sat_weight)
+
+        out = bytearray([0xB5, 0x00, 0x3C, 0x00, 0x01, 0x04, 0x01])
+        for byte_idx in range((len(bits) + 7) // 8):
+            b = 0
+            for bit in range(8):
+                idx = byte_idx * 8 + bit
+                if idx < len(bits) and bits[idx]:
+                    b |= 1 << (7 - bit)
+            out.append(b)
+        return bytes(out)
+
+    def _assert_hdr10plus_md_equal(
+        self, r_md: DoviHdr10PlusMd, c_md: DoviHdr10PlusMd, label: str
+    ) -> None:
+        self.assertEqual(r_md.target_display_max_lum_0001, c_md.target_display_max_lum_0001, label)
+        self.assertEqual(list(r_md.maxscl_01), list(c_md.maxscl_01), label)
+        self.assertEqual(r_md.avg_maxrgb_01, c_md.avg_maxrgb_01, label)
+        self.assertEqual(r_md.num_dist, c_md.num_dist, label)
+        self.assertEqual(list(r_md.dist_pct), list(c_md.dist_pct), label)
+        self.assertEqual(list(r_md.dist_val_01), list(c_md.dist_val_01), label)
+        self.assertEqual(r_md.tone_mapping_flag, c_md.tone_mapping_flag, label)
+        self.assertEqual(r_md.knee_x_12, c_md.knee_x_12, label)
+        self.assertEqual(r_md.knee_y_12, c_md.knee_y_12, label)
+        self.assertEqual(r_md.num_anchors, c_md.num_anchors, label)
+        self.assertEqual(list(r_md.anchors_10), list(c_md.anchors_10), label)
+        self.assertEqual(r_md.color_sat_flag, c_md.color_sat_flag, label)
+        self.assertEqual(r_md.color_sat_weight, c_md.color_sat_weight, label)
+        self.assertEqual(r_md.has_mdcv, c_md.has_mdcv, label)
+        self.assertEqual(r_md.has_cll, c_md.has_cll, label)
+        self.assertEqual(r_md.source_min_pq, c_md.source_min_pq, label)
+        self.assertEqual(r_md.source_max_pq, c_md.source_max_pq, label)
+        self.assertEqual(r_md.max_cll, c_md.max_cll, label)
+        self.assertEqual(r_md.max_fall, c_md.max_fall, label)
+        self.assertEqual(r_md.min_lum_10000, c_md.min_lum_10000, label)
+        self.assertEqual(r_md.max_lum, c_md.max_lum, label)
+
+    def _assert_hdr10plus_ctx_equal(
+        self, r_ctx: DoviHdr10PlusCtx, c_ctx: DoviHdr10PlusCtx, label: str
+    ) -> None:
+        self.assertEqual(r_ctx.valid, c_ctx.valid, label)
+        self.assertEqual(r_ctx.prev_min_pq, c_ctx.prev_min_pq, label)
+        self.assertEqual(r_ctx.prev_max_pq, c_ctx.prev_max_pq, label)
+        self.assertEqual(r_ctx.prev_avg_pq, c_ctx.prev_avg_pq, label)
+        self.assertEqual(r_ctx.ema_avg_pq, c_ctx.ema_avg_pq, label)
+        self.assertEqual(r_ctx.ema_max_pq, c_ctx.ema_max_pq, label)
+        self.assertEqual(r_ctx.prev_num_anchors, c_ctx.prev_num_anchors, label)
+        self.assertEqual(list(r_ctx.prev_anchors_10), list(c_ctx.prev_anchors_10), label)
+
+    def test_hdr10plus_c_differential_parity(self) -> None:
+        if not self.has_c_hdr10plus:
+            self.skipTest("dovi_hdr10plus not present in this libdovi_clean build")
+
+        # 1. Targeted ST 2094-40 T.35 scenarios: single-window, 2-window, 3-window,
+        #    0-anchor deg=1 knee, 1-nit target scaling (400 & 1000), 0 fallback,
+        #    color saturation, and MDCV SEI 137 PQ derivation
+        scenarios = [
+            ("single-win-4000nit-9anc", self._build_t35_payload(num_windows=1, raw_target_lum=4_000_000, color_sat=True, color_sat_weight=10), None),
+            ("two-win-153b-skip", self._build_t35_payload(num_windows=2, raw_target_lum=4_000_000), None),
+            ("three-win-153b-skip", self._build_t35_payload(num_windows=3, raw_target_lum=10_000_000), None),
+            ("zero-anchor-deg1-knee", self._build_t35_payload(num_windows=1, raw_target_lum=4_000_000, tone_mapping=True, knee_x=1638, knee_y=2457, anchors=[]), None),
+            ("one-nit-target-400", self._build_t35_payload(num_windows=1, raw_target_lum=400), None),
+            ("one-nit-target-1000", self._build_t35_payload(num_windows=1, raw_target_lum=1000), None),
+            ("target-zero-fallback", self._build_t35_payload(num_windows=1, raw_target_lum=0, tone_mapping=False), None),
+            (
+                "mdcv-sei137-derivation",
+                self._build_t35_payload(num_windows=1, raw_target_lum=400),
+                {"has_mdcv": True, "has_cll": True, "source_min_pq": 0, "source_max_pq": 0, "min_lum_10000": 50, "max_lum": 4000, "max_cll": 3980, "max_fall": 250},
+            ),
+            (
+                "cll-only-l6",
+                self._build_t35_payload(num_windows=1, raw_target_lum=4_000_000),
+                {"has_mdcv": False, "has_cll": True, "max_cll": 1200, "max_fall": 180},
+            ),
+            (
+                "mdcv-precomputed-pq",
+                self._build_t35_payload(num_windows=1, raw_target_lum=4_000_000),
+                {"has_mdcv": True, "has_cll": False, "source_min_pq": 7, "source_max_pq": 3696, "min_lum_10000": 1, "max_lum": 4000},
+            ),
+        ]
+
+        for label, t35_bytes, mdcv in scenarios:
+            t35_arr = (ctypes.c_uint8 * len(t35_bytes))(*t35_bytes)
+            c_md = DoviHdr10PlusMd()
+            r_md = DoviHdr10PlusMd()
+            rc_c = self.clib.dovi_hdr10plus_parse_t35(t35_arr, len(t35_bytes), ctypes.byref(c_md))
+            rc_r = self.rlib.dovi_rs_hdr10plus_parse_t35(t35_arr, len(t35_bytes), ctypes.byref(r_md))
+            self.assertEqual(rc_r, rc_c, f"{label}: parse_t35 rc")
+            self.assertEqual(rc_c, 0, f"{label}: parse_t35 failed")
+            self._assert_hdr10plus_md_equal(r_md, c_md, f"{label}: parse_t35 md")
+
+            if mdcv is not None:
+                for k, v in mdcv.items():
+                    setattr(c_md, k, v)
+                    setattr(r_md, k, v)
+
+            # Pack & parse 27-byte VSIF byte-for-byte parity
+            c_vsif = (ctypes.c_uint8 * 27)()
+            r_vsif = (ctypes.c_uint8 * 27)()
+            self.assertEqual(self.clib.dovi_hdr10plus_pack_vsif27(ctypes.byref(c_md), c_vsif), 0)
+            self.assertEqual(self.rlib.dovi_rs_hdr10plus_pack_vsif27(ctypes.byref(r_md), r_vsif), 0)
+            self.assertEqual(bytes(r_vsif), bytes(c_vsif), f"{label}: pack_vsif27 bytes")
+
+            c_vmd = DoviHdr10PlusMd()
+            r_vmd = DoviHdr10PlusMd()
+            rc_vc = self.clib.dovi_hdr10plus_parse_vsif27(c_vsif, ctypes.byref(c_vmd))
+            rc_vr = self.rlib.dovi_rs_hdr10plus_parse_vsif27(r_vsif, ctypes.byref(r_vmd))
+            self.assertEqual(rc_vr, rc_vc, f"{label}: parse_vsif27 rc")
+            self.assertEqual(rc_vc, 0, f"{label}: parse_vsif27 failed")
+            self._assert_hdr10plus_md_equal(r_vmd, c_vmd, f"{label}: parse_vsif27 md")
+
+            # Synthesize CMv2.9 P8.1 RPU from both T.35 md and VSIF27 md
+            for subtag, cm, rm in [("t35", c_md, r_md), ("vsif27", c_vmd, r_vmd)]:
+                c_ctx = DoviHdr10PlusCtx()
+                r_ctx = DoviHdr10PlusCtx()
+                self.clib.dovi_hdr10plus_ctx_init(ctypes.byref(c_ctx))
+                self.rlib.dovi_rs_hdr10plus_ctx_init(ctypes.byref(r_ctx))
+
+                c_rpu = (ctypes.c_uint8 * 384)()
+                r_rpu = (ctypes.c_uint8 * 384)()
+                clen = self.clib.dovi_hdr10plus_to_rpu(ctypes.byref(c_ctx), ctypes.byref(cm), c_rpu, 384)
+                rlen = self.rlib.dovi_rs_hdr10plus_to_rpu(ctypes.byref(r_ctx), ctypes.byref(rm), r_rpu, 384)
+                self.assertEqual(rlen, clen, f"{label}/{subtag}: to_rpu len")
+                self.assertGreater(clen, 32, f"{label}/{subtag}: to_rpu failed")
+                self.assertEqual(bytes(r_rpu[:rlen]), bytes(c_rpu[:clen]), f"{label}/{subtag}: to_rpu bytes")
+                self._assert_hdr10plus_ctx_equal(r_ctx, c_ctx, f"{label}/{subtag}: ctx")
+
+                # Verify synthesized RPU parses cleanly under strict CRC-32 with NO unsolicited L254
+                parsed = DoviRpuParsed()
+                self.assertEqual(self.clib.dovi_rpu_parse(None, r_rpu, rlen, 3, ctypes.byref(parsed)), 0, f"{label}/{subtag}: strict parse")
+                self.assertTrue(parsed.crc32_valid)
+                for bi in range(parsed.dm.num_ext_blocks):
+                    self.assertNotEqual(parsed.dm.ext_blocks[bi].level, 254, f"{label}/{subtag}: unsolicited L254")
+                if label == "mdcv-sei137-derivation" and subtag == "t35":
+                    self.assertEqual(parsed.dm.source_min_pq, 62)
+                    self.assertLessEqual(abs(parsed.dm.source_max_pq - 3696), 2)
+                    self.assertEqual(parsed.dm.num_ext_blocks, 4)
+                    self.assertEqual(parsed.dm.ext_blocks[3].level, 6)
+
+        # 2. Multi-frame stateful shot-hysteresis + intra-shot EMA parity
+        c_ctx = DoviHdr10PlusCtx()
+        r_ctx = DoviHdr10PlusCtx()
+        self.clib.dovi_hdr10plus_ctx_init(ctypes.byref(c_ctx))
+        self.rlib.dovi_rs_hdr10plus_ctx_init(ctypes.byref(r_ctx))
+
+        seq_t35 = [
+            self._build_t35_payload(avg_maxrgb=2500, dist=[(1, 1), (50, 350), (99, 40000)]),
+            self._build_t35_payload(avg_maxrgb=2600, dist=[(1, 1), (50, 420), (99, 39500)]),
+            self._build_t35_payload(avg_maxrgb=2550, dist=[(1, 1), (50, 380), (99, 40500)]),
+            self._build_t35_payload(avg_maxrgb=50, maxscl=(200, 200, 200), dist=[(1, 0), (50, 20), (99, 200)]),
+            self._build_t35_payload(avg_maxrgb=50, maxscl=(200, 200, 200), dist=[(1, 0), (50, 20), (99, 200)], anchors=[150, 300, 500, 700, 850]),
+        ]
+        for fi, payload in enumerate(seq_t35):
+            arr = (ctypes.c_uint8 * len(payload))(*payload)
+            cm = DoviHdr10PlusMd()
+            rm = DoviHdr10PlusMd()
+            self.assertEqual(self.clib.dovi_hdr10plus_parse_t35(arr, len(payload), ctypes.byref(cm)), 0)
+            self.assertEqual(self.rlib.dovi_rs_hdr10plus_parse_t35(arr, len(payload), ctypes.byref(rm)), 0)
+            c_rpu = (ctypes.c_uint8 * 384)()
+            r_rpu = (ctypes.c_uint8 * 384)()
+            clen = self.clib.dovi_hdr10plus_to_rpu(ctypes.byref(c_ctx), ctypes.byref(cm), c_rpu, 384)
+            rlen = self.rlib.dovi_rs_hdr10plus_to_rpu(ctypes.byref(r_ctx), ctypes.byref(rm), r_rpu, 384)
+            self.assertEqual(rlen, clen, f"seq frame {fi}: len")
+            self.assertEqual(bytes(r_rpu[:rlen]), bytes(c_rpu[:clen]), f"seq frame {fi}: rpu bytes")
+            self._assert_hdr10plus_ctx_equal(r_ctx, c_ctx, f"seq frame {fi}: ctx")
+
+        # 3. 100 randomized DoviHdr10PlusMd fuzz structs (stateless & stateful) + negative cases
+        rng = random.Random(2026121199)
+        self.clib.dovi_hdr10plus_ctx_init(ctypes.byref(c_ctx))
+        self.rlib.dovi_rs_hdr10plus_ctx_init(ctypes.byref(r_ctx))
+        for trial in range(100):
+            md = DoviHdr10PlusMd()
+            md.target_display_max_lum_0001 = rng.choice([0, 1_000_000, 4_000_000, 6_000_000, 10_000_000, 40_000_000])
+            for c in range(3):
+                md.maxscl_01[c] = rng.randint(0, 100_000)
+            md.avg_maxrgb_01 = rng.randint(0, 50_000)
+            nd = rng.randint(0, 15)
+            md.num_dist = nd
+            pcts = sorted(rng.sample(range(1, 101), nd)) if nd > 0 else []
+            for i, p in enumerate(pcts):
+                md.dist_pct[i] = p
+                md.dist_val_01[i] = rng.randint(0, 100_000)
+            md.tone_mapping_flag = bool(rng.getrandbits(1))
+            md.knee_x_12 = rng.randint(0, 4095)
+            md.knee_y_12 = rng.randint(0, 4095)
+            na = rng.randint(0, 15) if md.tone_mapping_flag else 0
+            md.num_anchors = na
+            for i in range(na):
+                md.anchors_10[i] = rng.randint(0, 1023)
+            md.color_sat_flag = bool(rng.getrandbits(1))
+            md.color_sat_weight = rng.randint(0, 63)
+            md.has_mdcv = bool(rng.getrandbits(1))
+            md.has_cll = bool(rng.getrandbits(1))
+            md.source_min_pq = rng.choice([0, 7, 62])
+            md.source_max_pq = rng.choice([0, 3079, 3696])
+            md.max_cll = rng.randint(0, 10_000)
+            md.max_fall = rng.randint(0, 4_000)
+            md.min_lum_10000 = rng.choice([0, 1, 50, 100])
+            md.max_lum = rng.choice([0, 1000, 4000, 10_000])
+
+            c_vsif = (ctypes.c_uint8 * 27)()
+            r_vsif = (ctypes.c_uint8 * 27)()
+            self.assertEqual(self.clib.dovi_hdr10plus_pack_vsif27(ctypes.byref(md), c_vsif), 0)
+            self.assertEqual(self.rlib.dovi_rs_hdr10plus_pack_vsif27(ctypes.byref(md), r_vsif), 0)
+            self.assertEqual(bytes(r_vsif), bytes(c_vsif), f"rand {trial}: pack_vsif27")
+
+            use_ctx = (trial % 2) == 0
+            c_rpu = (ctypes.c_uint8 * 384)()
+            r_rpu = (ctypes.c_uint8 * 384)()
+            clen = self.clib.dovi_hdr10plus_to_rpu(
+                ctypes.byref(c_ctx) if use_ctx else None, ctypes.byref(md), c_rpu, 384
+            )
+            rlen = self.rlib.dovi_rs_hdr10plus_to_rpu(
+                ctypes.byref(r_ctx) if use_ctx else None, ctypes.byref(md), r_rpu, 384
+            )
+            self.assertEqual(rlen, clen, f"rand {trial}: to_rpu len")
+            self.assertGreater(clen, 32, f"rand {trial}: to_rpu rc")
+            self.assertEqual(bytes(r_rpu[:rlen]), bytes(c_rpu[:clen]), f"rand {trial}: to_rpu bytes")
+            if use_ctx:
+                self._assert_hdr10plus_ctx_equal(r_ctx, c_ctx, f"rand {trial}: ctx")
+
+        # Negative parse parity (bad framing, truncated, bad VSIF OUI/app_ver)
+        for bad in [b"\x00" * 20, b"\xB5\x00\x3C\x00\x01\x04\x02" + b"\x00" * 16, b"\xB5\x00\x3C\x00\x01\x04\x01"]:
+            arr = (ctypes.c_uint8 * len(bad))(*bad)
+            cm = DoviHdr10PlusMd()
+            rm = DoviHdr10PlusMd()
+            self.assertEqual(
+                self.rlib.dovi_rs_hdr10plus_parse_t35(arr, len(bad), ctypes.byref(rm)),
+                self.clib.dovi_hdr10plus_parse_t35(arr, len(bad), ctypes.byref(cm)),
+            )
+        for bad_v in [b"\x00" * 27, b"\x8B\x84\x90\x00" + b"\x00" * 23]:
+            arr = (ctypes.c_uint8 * 27)(*bad_v)
+            cm = DoviHdr10PlusMd()
+            rm = DoviHdr10PlusMd()
+            self.assertEqual(
+                self.rlib.dovi_rs_hdr10plus_parse_vsif27(arr, ctypes.byref(rm)),
+                self.clib.dovi_hdr10plus_parse_vsif27(arr, ctypes.byref(cm)),
+            )
 
 
 if __name__ == "__main__":

@@ -2,17 +2,19 @@
 //! Clean-room `#![no_std]` integer-only HDR10+ (SMPTE ST 2094-40) to Dolby Vision
 //! Profile 8.1 (CMv2.9, 2-L2) dynamic metadata converter.
 //!
-//! Zero floating-point arithmetic, zero heap allocation, and zero runtime matrix
-//! inversion:
+//! Bit-exact with `src/dovi_hdr10plus.c` and kernel `meson_dovi_hdr10plus.c`:
+//! - Zero floating-point arithmetic, zero heap allocation, and zero runtime matrix
+//!   inversion (`#![forbid(unsafe_code)]`).
 //! - Parses both full-precision ITU-T T.35 ST 2094-40 payloads (HEVC SEI type 4 /
-//!   AV1 OBU) and 27-byte CTA-861 HDR10+ HDMI VSIF blobs (`OUI 0x90848b`).
-//! - Computes L1 (`min_pq`, `max_pq`, `avg_pq`) via 10-percentile PQ12 trapezoidal
-//!   quadrature with stateful shot-boundary hysteresis (`scene_refresh_flag`) and
-//!   intra-shot EMA smoothing.
-//! - Fits Dolby Vision L2 creative trims `(trim_offset, trim_slope, trim_power)`
-//!   using Q16 integer De Casteljau Bézier evaluation and three 15-tap integer dot
-//!   products against the compile-time 3x15 Moore-Penrose pseudoinverse of basis
-//!   `{1, u - 1/2, u(1 - u)}` at `u_k = k/16` (`k = 1..15`).
+//!   AV1 OBU) and 27-byte CTA-861 HDR10+ HDMI VSIF blobs (`OUI 0x90848b`), and packs
+//!   27-byte VSIF payloads for native HDR10+ sinks.
+//! - Computes L1 (`min_pq`, `max_pq`, `avg_pq`) via PQ12 trapezoidal quadrature
+//!   with stateful shot-boundary hysteresis (`scene_refresh_flag`) and intra-shot
+//!   3/4-prev + 1/4-curr EMA smoothing.
+//! - Evaluates ST 2094-40 §6.2.4 relative Bézier curves via Q16 integer De Casteljau
+//!   and fits Dolby Vision L2 creative trims `(trim_offset, trim_slope, trim_power)`
+//!   via three 15-tap integer dot products against the compile-time 3x15 Moore-Penrose
+//!   pseudoinverse of basis `{1, u - 1/2, u(1 - u)}` at `u_k = k/16` (`k = 1..15`).
 //! - Packs a CMv2.9 Profile 8.1 RPU (`0x19 .. payload .. CRC32 .. 0x80`) with
 //!   H.265 `0x00 0x00 0x03` emulation-prevention bytes and no unsolicited `L254`.
 
@@ -28,7 +30,7 @@ pub const MAX_DIST_PERCENTILES: usize = 15;
 /// Maximum Bézier curve anchors in ST 2094-40 (`u(4)`).
 pub const MAX_BEZIER_ANCHORS: usize = 15;
 /// Maximum output buffer needed for a packed Profile 8.1 CMv2.9 RPU with EPB.
-pub const MAX_P81_RPU_BYTES: usize = 256;
+pub const MAX_P81_RPU_BYTES: usize = 384;
 /// Length of a CTA-861 App Ver 1 HDR10+ HDMI VSIF payload (`PB1..PB27`).
 pub const VSIF27_LEN: usize = 27;
 
@@ -37,10 +39,10 @@ pub const HDR10PLUS_OUI: [u8; 3] = [0x8b, 0x84, 0x90];
 /// 6-byte ITU-T T.35 ST 2094-40 header (`country=0xB5, provider=0x003C, oriented=0x0001, app_id=0x04`).
 pub const T35_HEADER: [u8; 6] = [0xb5, 0x00, 0x3c, 0x00, 0x01, 0x04];
 
-/// Default targeted system display maximum luminance (`400 cd/m^2` in `0.0001 cd/m^2` units).
-pub const DEFAULT_TARGET_DISPLAY_LUM_X10000: u32 = 4_000_000;
 /// Dolby CM floor for L1 `max_pq` (`100 cd/m^2` in 12-bit ST 2084 PQ).
 pub const PQ12_100_NITS: u16 = 2081;
+/// Reference 400-nit fallback target display PQ12 code.
+pub const PQ12_400_NITS_FALLBACK: u16 = 2667;
 /// Second L2 anchor target (`1000 cd/m^2` in 12-bit ST 2084 PQ).
 pub const PQ12_1000_NITS: u16 = 3079;
 /// Neutral 12-bit Dolby Vision L2 trim value (`0.0` offset / `1.0` gain).
@@ -77,94 +79,77 @@ pub const P_POWER_Q16: [i32; 15] = [
     -70493, -123362,
 ];
 
-/// Parsed Window-0 HDR10+ (SMPTE ST 2094-40) dynamic metadata.
+/// Parsed Window-0 ST 2094-40 metadata, layout-identical to `struct dovi_hdr10plus_md`
+/// in `include/dovi_hdr10plus.h`.
 #[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Hdr10PlusMeta {
-    pub application_version: u8,
-    pub num_windows: u8,
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Hdr10PlusMd {
     /// Targeted system display maximum luminance in `0.0001 cd/m^2` units.
-    pub targeted_system_display_max_lum_x10000: u32,
+    pub target_display_max_lum_0001: u32,
     /// Maximum scene color light level `(R, G, B)` in `0.1 cd/m^2` units.
-    pub maxscl: [u32; 3],
+    pub maxscl_01: [u32; 3],
     /// Average maxRGB in `0.1 cd/m^2` units.
-    pub average_maxrgb: u32,
-    pub num_dist_percentiles: u8,
-    pub dist_percentages: [u8; MAX_DIST_PERCENTILES],
+    pub avg_maxrgb_01: u32,
+    pub num_dist: u8,
+    pub dist_pct: [u8; MAX_DIST_PERCENTILES],
     /// Quantile luminance values in `0.1 cd/m^2` units.
-    pub dist_percentiles: [u32; MAX_DIST_PERCENTILES],
-    pub fraction_bright_pixels: u16,
+    pub dist_val_01: [u32; MAX_DIST_PERCENTILES],
     pub tone_mapping_flag: bool,
     /// Normalized knee point X in `[0..4095]`.
-    pub knee_point_x: u16,
+    pub knee_x_12: u16,
     /// Normalized knee point Y in `[0..4095]`.
-    pub knee_point_y: u16,
-    pub num_bezier_anchors: u8,
-    /// Normalized intermediate Bézier curve anchors in `[0..1023]`.
-    pub bezier_anchors: [u16; MAX_BEZIER_ANCHORS],
-    pub color_saturation_mapping_flag: bool,
+    pub knee_y_12: u16,
+    pub num_anchors: u8,
+    /// Normalized intermediate Bézier curve anchors in `[0..1023]` relative to `[KP_y, 1.0]`.
+    pub anchors_10: [u16; MAX_BEZIER_ANCHORS],
+    pub color_sat_flag: bool,
     /// Color saturation weight (`scale 1/8`, `8 = 1.0`).
-    pub color_saturation_weight: u8,
-    pub graphics_overlay_flag: bool,
-    pub no_delay_flag: bool,
-}
+    pub color_sat_weight: u8,
 
-impl Default for Hdr10PlusMeta {
-    fn default() -> Self {
-        Self {
-            application_version: 1,
-            num_windows: 1,
-            targeted_system_display_max_lum_x10000: DEFAULT_TARGET_DISPLAY_LUM_X10000,
-            maxscl: [0; 3],
-            average_maxrgb: 0,
-            num_dist_percentiles: 0,
-            dist_percentages: [0; MAX_DIST_PERCENTILES],
-            dist_percentiles: [0; MAX_DIST_PERCENTILES],
-            fraction_bright_pixels: 0,
-            tone_mapping_flag: false,
-            knee_point_x: 0,
-            knee_point_y: 0,
-            num_bezier_anchors: 0,
-            bezier_anchors: [0; MAX_BEZIER_ANCHORS],
-            color_saturation_mapping_flag: false,
-            color_saturation_weight: 8,
-            graphics_overlay_flag: false,
-            no_delay_flag: false,
-        }
-    }
-}
-
-/// Optional sticky static HDR10 mastering display (SEI 137) and content light level (SEI 144)
-/// metadata used to anchor L1 `min_pq`, `source_min/max_pq`, and optional CMv2.9 L6 block.
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct MasteringContext {
+    /// Optional static HDR10 mastering/CLL metadata (SEI 137 / SEI 144).
+    pub has_mdcv: bool,
+    pub has_cll: bool,
     pub source_min_pq: u16,
     pub source_max_pq: u16,
-    pub source_diagonal: u16,
-    pub has_l6: bool,
-    /// Mastering display max luminance in `1 cd/m^2` units (L6 field 0).
-    pub max_display_mastering_lum: u16,
-    /// Mastering display min luminance in `0.0001 cd/m^2` units (L6 field 1).
-    pub min_display_mastering_lum: u16,
-    /// Maximum Content Light Level (`MaxCLL`) in `1 cd/m^2` units (L6 field 2).
     pub max_cll: u16,
-    /// Maximum Frame-Average Light Level (`MaxFALL`) in `1 cd/m^2` units (L6 field 3).
     pub max_fall: u16,
+    pub min_lum_10000: u16,
+    pub max_lum: u16,
 }
 
-impl Default for MasteringContext {
-    fn default() -> Self {
+/// Stateful shot-hysteresis and intra-shot EMA smoothing context, layout-identical to
+/// `struct dovi_hdr10plus_ctx` in `include/dovi_hdr10plus.h`.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Hdr10PlusCtx {
+    pub valid: bool,
+    pub prev_min_pq: u16,
+    pub prev_max_pq: u16,
+    pub prev_avg_pq: u16,
+    pub ema_avg_pq: u16,
+    pub ema_max_pq: u16,
+    pub prev_num_anchors: u8,
+    pub prev_anchors_10: [u16; MAX_BEZIER_ANCHORS],
+}
+
+impl Hdr10PlusCtx {
+    /// Creates a fresh zeroed converter context.
+    pub const fn new() -> Self {
         Self {
-            source_min_pq: 0,
-            source_max_pq: PQ12_1000_NITS,
-            source_diagonal: 42,
-            has_l6: false,
-            max_display_mastering_lum: 1000,
-            min_display_mastering_lum: 50,
-            max_cll: 0,
-            max_fall: 0,
+            valid: false,
+            prev_min_pq: 0,
+            prev_max_pq: 0,
+            prev_avg_pq: 0,
+            ema_avg_pq: 0,
+            ema_max_pq: 0,
+            prev_num_anchors: 0,
+            prev_anchors_10: [0; MAX_BEZIER_ANCHORS],
         }
+    }
+
+    /// Resets temporal shot-hysteresis state (matching `dovi_hdr10plus_ctx_init`).
+    pub fn reset(&mut self) {
+        *self = Self::new();
     }
 }
 
@@ -211,40 +196,30 @@ impl Default for L2Trim {
     }
 }
 
-/// Summary returned by [`Hdr10PlusConverter`] alongside the packed Profile 8.1 RPU bytes.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Hdr10PlusConverted {
-    pub scene_refresh_flag: u8,
-    pub l1: L1Summary,
-    pub l2: [L2Trim; 2],
-    pub num_l2: u8,
-    pub rpu_len: usize,
-}
-
-#[inline]
-fn round_shift_right(val: i64, shift: u32) -> i64 {
-    let half = 1i64 << (shift - 1);
-    if val >= 0 {
-        (val + half) >> shift
-    } else {
-        -(((-val) + half) >> shift)
-    }
-}
-
 /// Converts luminance in `0.1 cd/m^2` units (`0..=100_000`) to 12-bit ST 2084 PQ `[0..4095]`.
 #[inline]
-pub fn tenth_nits_to_pq12(lum_0p1_nit: u32) -> u16 {
-    let clamped = lum_0p1_nit.min(100_000) as u64;
-    let lum_q18 = ((clamped << 18) + 5) / 10;
-    l_to_pq12(lum_q18 as u32)
+pub fn pq12_from_01_nits(nits_01: u32) -> u16 {
+    if nits_01 == 0 {
+        return 0;
+    }
+    if nits_01 >= 100_000 {
+        return 4095;
+    }
+    let q18 = ((nits_01 as u64) * 262_144 + 5) / 10;
+    l_to_pq12(q18 as u32)
 }
 
 /// Converts luminance in `0.0001 cd/m^2` units (`0..=100_000_000`) to 12-bit ST 2084 PQ `[0..4095]`.
 #[inline]
-pub fn nits_x10000_to_pq12(lum_x10000: u32) -> u16 {
-    let clamped = lum_x10000.min(100_000_000) as u64;
-    let lum_q18 = ((clamped << 18) + 5_000) / 10_000;
-    l_to_pq12(lum_q18 as u32)
+pub fn pq12_from_0001_nits(nits_0001: u32) -> u16 {
+    if nits_0001 == 0 {
+        return 0;
+    }
+    if nits_0001 >= 100_000_000 {
+        return 4095;
+    }
+    let q18 = ((nits_0001 as u64) * 262_144 + 5_000) / 10_000;
+    l_to_pq12(q18 as u32)
 }
 
 /// Inserts H.265 / HEVC emulation-prevention `0x03` bytes after any `0x00 0x00`
@@ -322,7 +297,7 @@ impl<'a> BitWriter<'a> {
 
     #[inline]
     fn write_bool(&mut self, v: bool) -> Result<(), Error> {
-        self.write_u(1, if v { 1 } else { 0 })
+        self.write_u(1, u32::from(v))
     }
 
     fn write_ue(&mut self, val: u32) -> Result<(), Error> {
@@ -358,151 +333,124 @@ impl<'a> BitWriter<'a> {
     }
 
     fn byte_len(&self) -> usize {
-        (self.bit_pos + 7) >> 3
+        self.bit_pos >> 3
     }
 }
 
 /// Parses a clean (RBSP) ITU-T T.35 SMPTE ST 2094-40 payload starting with
-/// `B5 00 3C 00 01 04`.
-pub fn parse_t35(payload: &[u8]) -> Result<Hdr10PlusMeta, Error> {
-    if payload.len() < 8 {
-        return Err(Error::Truncated);
+/// `B5 00 3C 00 01 04`, bit-exact with `dovi_hdr10plus_parse_t35`.
+pub fn parse_t35(payload: &[u8]) -> Result<Hdr10PlusMd, Error> {
+    if payload.len() < 16 {
+        return Err(Error::InvalidArgs);
     }
-    if payload[..6] != T35_HEADER {
+
+    let mut bs = BitReader::new(payload, payload.len() * 8);
+    let country = bs.read_u(8)?;
+    let provider = bs.read_u(16)?;
+    let oriented = bs.read_u(16)?;
+    let app_id = bs.read_u(8)?;
+    let app_ver = bs.read_u(8)?;
+    if country != 0xb5 || provider != 0x003c || oriented != 0x0001 || app_id != 0x04 || app_ver > 1
+    {
         return Err(Error::Framing);
     }
 
-    let app_ver = payload[6];
-    if app_ver > 1 {
+    let num_win = bs.read_u(2)?;
+    if !(1..=3).contains(&num_win) {
         return Err(Error::OutOfRange);
     }
 
-    let mut bs = BitReader::new(&payload[7..], (payload.len() - 7) * 8);
-    let num_windows = bs.read_u(2)? as u8;
-    if num_windows == 0 || num_windows > 3 {
-        return Err(Error::OutOfRange);
+    // Skip optional extra window geometry headers (ST 2094-40 Table 1: 153 bits each)
+    for _ in 1..num_win {
+        bs.skip(153)?;
     }
 
-    // Skip window geometry descriptors for windows 1..num_windows (Window 0 is full frame)
-    for _ in 1..num_windows {
-        bs.skip(16 * 4)?; // upper_left_x/y, lower_right_x/y
-        bs.skip(16 * 2)?; // center_of_ellipse_x/y
-        bs.skip(8)?; // rotation_angle
-        bs.skip(16 * 3)?; // semimajor_internal, semimajor_external, semiminor_external
-        bs.skip(1)?; // overlap_process_option
+    let mut out = Hdr10PlusMd::default();
+    let mut target_lum = bs.read_u(27)?;
+    // Normalize encoders emitting 1 cd/m^2 units (e.g. 400/1000) to 0.0001 cd/m^2
+    if target_lum > 0 && target_lum <= 10_000 {
+        target_lum *= 10_000;
     }
-
-    let raw_target_lum = bs.read_u(27)?;
-    // ST 2094-40 streams encode target display luminance as 1 cd/m^2 (<= 10_000,
-    // e.g. 400 = 400 nits in FFmpeg/hdr10plus_tool) or 0.0001 cd/m^2 (> 10_000).
-    let target_lum_x10000 = if raw_target_lum == 0 {
-        DEFAULT_TARGET_DISPLAY_LUM_X10000
-    } else if raw_target_lum <= 10_000 {
-        raw_target_lum * 10_000
-    } else {
-        raw_target_lum.min(100_000_000)
-    };
+    out.target_display_max_lum_0001 = target_lum;
 
     if bs.read_bool()? {
         let rows = bs.read_u(5)? as usize;
         let cols = bs.read_u(5)? as usize;
-        if !(2..=25).contains(&rows) || !(2..=25).contains(&cols) {
-            return Err(Error::OutOfRange);
-        }
         bs.skip(rows * cols * 4)?;
     }
 
-    let mut meta = Hdr10PlusMeta {
-        application_version: app_ver,
-        num_windows,
-        targeted_system_display_max_lum_x10000: target_lum_x10000,
-        ..Hdr10PlusMeta::default()
-    };
-
-    for w in 0..num_windows {
+    // Luminance distributions per window (retain Window 0)
+    for w in 0..num_win {
         let maxscl = [bs.read_u(17)?, bs.read_u(17)?, bs.read_u(17)?];
-        let avg_maxrgb = bs.read_u(17)?;
-        let num_dist = bs.read_u(4)? as usize;
-        if num_dist > MAX_DIST_PERCENTILES {
-            return Err(Error::OutOfRange);
-        }
-        let mut pcts = [0u8; MAX_DIST_PERCENTILES];
-        let mut vals = [0u32; MAX_DIST_PERCENTILES];
-        for i in 0..num_dist {
-            let p = bs.read_u(7)? as u8;
-            if p > 100 {
-                return Err(Error::OutOfRange);
-            }
-            pcts[i] = p;
-            vals[i] = bs.read_u(17)?;
-        }
-        let frac_bright = bs.read_u(10)? as u16;
+        let avg = bs.read_u(17)?;
+        let ndist = bs.read_u(4)? as usize;
 
         if w == 0 {
-            meta.maxscl = maxscl;
-            meta.average_maxrgb = avg_maxrgb;
-            meta.num_dist_percentiles = num_dist as u8;
-            meta.dist_percentages = pcts;
-            meta.dist_percentiles = vals;
-            meta.fraction_bright_pixels = frac_bright;
+            out.maxscl_01 = maxscl;
+            out.avg_maxrgb_01 = avg;
+            out.num_dist = ndist.min(MAX_DIST_PERCENTILES) as u8;
         }
+        for i in 0..ndist {
+            let pct = bs.read_u(7)? as u8;
+            let val = bs.read_u(17)?;
+            if w == 0 && i < MAX_DIST_PERCENTILES {
+                out.dist_pct[i] = pct;
+                out.dist_val_01[i] = val;
+            }
+        }
+        bs.skip(10)?; // fraction_bright_pixels
     }
 
     if bs.read_bool()? {
         let rows = bs.read_u(5)? as usize;
         let cols = bs.read_u(5)? as usize;
-        if !(2..=25).contains(&rows) || !(2..=25).contains(&cols) {
-            return Err(Error::OutOfRange);
-        }
         bs.skip(rows * cols * 4)?;
     }
 
-    for w in 0..num_windows {
+    // Tone-mapping Bézier curves per window (retain Window 0)
+    for w in 0..num_win {
         let tm_flag = bs.read_bool()?;
-        let mut kx = 0u16;
-        let mut ky = 0u16;
-        let mut n_anch = 0u8;
-        let mut anchors = [0u16; MAX_BEZIER_ANCHORS];
         if tm_flag {
-            kx = bs.read_u(12)? as u16;
-            ky = bs.read_u(12)? as u16;
-            let count = bs.read_u(4)? as usize;
-            if count > MAX_BEZIER_ANCHORS {
-                return Err(Error::OutOfRange);
+            let kx = bs.read_u(12)? as u16;
+            let ky = bs.read_u(12)? as u16;
+            let nanc = bs.read_u(4)? as usize;
+
+            if w == 0 {
+                out.tone_mapping_flag = true;
+                out.knee_x_12 = kx;
+                out.knee_y_12 = ky;
+                out.num_anchors = nanc.min(MAX_BEZIER_ANCHORS) as u8;
             }
-            n_anch = count as u8;
-            for anchor in anchors.iter_mut().take(count) {
-                *anchor = bs.read_u(10)? as u16;
+            for i in 0..nanc {
+                let a = bs.read_u(10)? as u16;
+                if w == 0 && i < MAX_BEZIER_ANCHORS {
+                    out.anchors_10[i] = a;
+                }
             }
         }
-        let sat_flag = bs.read_bool()?;
-        let sat_weight = if sat_flag { bs.read_u(6)? as u8 } else { 8 };
-
-        if w == 0 {
-            meta.tone_mapping_flag = tm_flag;
-            meta.knee_point_x = kx;
-            meta.knee_point_y = ky;
-            meta.num_bezier_anchors = n_anch;
-            meta.bezier_anchors = anchors;
-            meta.color_saturation_mapping_flag = sat_flag;
-            meta.color_saturation_weight = sat_weight;
+        if bs.read_bool()? {
+            let wgt = bs.read_u(6)? as u8;
+            if w == 0 {
+                out.color_sat_flag = true;
+                out.color_sat_weight = wgt;
+            }
         }
     }
 
-    Ok(meta)
+    Ok(out)
 }
 
 /// Strips H.265 `0x00 0x00 0x03` emulation-prevention bytes from an EBSP T.35
 /// payload and parses ST 2094-40 metadata.
-pub fn parse_t35_epb(ebsp: &[u8]) -> Result<Hdr10PlusMeta, Error> {
+pub fn parse_t35_epb(ebsp: &[u8]) -> Result<Hdr10PlusMd, Error> {
     let mut rbsp = [0u8; 512];
     let n = strip_emulation(ebsp, &mut rbsp)?;
     parse_t35(&rbsp[..n])
 }
 
 /// Parses a 27-byte CTA-861 App Ver 1 HDR10+ HDMI VSIF payload (`PB1..PB27`,
-/// starting with OUI `0x8B, 0x84, 0x90`).
-pub fn parse_vsif27(vsif: &[u8]) -> Result<Hdr10PlusMeta, Error> {
+/// starting with OUI `0x8B, 0x84, 0x90`), bit-exact with `dovi_hdr10plus_parse_vsif27`.
+pub fn parse_vsif27(vsif: &[u8]) -> Result<Hdr10PlusMd, Error> {
     if vsif.len() < VSIF27_LEN {
         return Err(Error::Truncated);
     }
@@ -510,215 +458,142 @@ pub fn parse_vsif27(vsif: &[u8]) -> Result<Hdr10PlusMeta, Error> {
         return Err(Error::Framing);
     }
 
-    let pb4 = vsif[3];
-    let app_ver = (pb4 >> 6) & 0x03;
-    if app_ver > 1 {
+    let app_ver = (vsif[3] >> 6) & 0x03;
+    if app_ver != 1 {
         return Err(Error::OutOfRange);
     }
-    let target_code = ((pb4 >> 1) & 0x1f) as u32;
-    let target_lum_x10000 = if target_code == 0 {
-        DEFAULT_TARGET_DISPLAY_LUM_X10000
-    } else {
-        target_code * 32 * 10_000
-    };
 
-    // PB5: average_maxrgb in 16 cd/m^2 increments (= 160 in 0.1 cd/m^2 units)
-    let avg_maxrgb = (vsif[4] as u32) * 160;
+    let mut out = Hdr10PlusMd::default();
+    let tgt_nits = (((vsif[3] >> 1) & 0x1f) as u32) * 32;
+    out.target_display_max_lum_0001 = tgt_nits * 10_000;
+    out.avg_maxrgb_01 = (vsif[4] as u32) * 160;
 
-    let mut pcts = [0u8; MAX_DIST_PERCENTILES];
-    let mut vals = [0u32; MAX_DIST_PERCENTILES];
+    out.num_dist = 9;
+    let mut max_val = 0u32;
     for i in 0..9 {
-        pcts[i] = VSIF27_PERCENTAGES[i];
-        vals[i] = (vsif[5 + i] as u32) * 160;
+        let v01 = (vsif[5 + i] as u32) * 160;
+        out.dist_pct[i] = VSIF27_PERCENTAGES[i];
+        out.dist_val_01[i] = v01;
+        if v01 > max_val {
+            max_val = v01;
+        }
     }
-    let peak_d99 = vals[8];
+    out.maxscl_01 = [max_val; 3];
 
-    // PB15..PB17: num_bezier_anchors[7:4] + 10-bit knee_point_x + 10-bit knee_point_y
-    let n_anch = (vsif[14] >> 4) & 0x0f;
-    if n_anch > 9 {
-        return Err(Error::OutOfRange);
-    }
-    let kx10 = (((vsif[14] & 0x0f) as u16) << 6) | ((vsif[15] >> 2) as u16);
-    let ky10 = (((vsif[15] & 0x03) as u16) << 8) | (vsif[16] as u16);
-    // Expand 10-bit [0..1023] -> 12-bit [0..4095] via exact bit replication
-    let kx12 = (kx10 << 2) | (kx10 >> 8);
-    let ky12 = (ky10 << 2) | (ky10 >> 8);
+    let nanc = (((vsif[14] >> 4) & 0x0f) as usize).min(9);
+    let kx = ((((vsif[14] & 0x0f) as u32) << 6) | ((vsif[15] >> 2) as u32)) as u16;
+    let ky = ((((vsif[15] & 0x03) as u32) << 8) | (vsif[16] as u32)) as u16;
 
-    let mut anchors = [0u16; MAX_BEZIER_ANCHORS];
-    for i in 0..(n_anch as usize) {
-        let a8 = vsif[17 + i] as u16;
-        // Expand 8-bit [0..255] -> 10-bit [0..1023]
-        anchors[i] = (a8 << 2) | (a8 >> 6);
+    out.tone_mapping_flag = nanc > 0;
+    out.knee_x_12 = kx << 2;
+    out.knee_y_12 = ky << 2;
+    out.num_anchors = nanc as u8;
+    for i in 0..nanc {
+        out.anchors_10[i] = (vsif[17 + i] as u16) << 2;
     }
 
-    let pb27 = vsif[26];
-    let tm_flag = n_anch > 0 || kx10 > 0 || ky10 > 0;
-
-    Ok(Hdr10PlusMeta {
-        application_version: app_ver,
-        num_windows: 1,
-        targeted_system_display_max_lum_x10000: target_lum_x10000,
-        maxscl: [peak_d99, peak_d99, peak_d99],
-        average_maxrgb: avg_maxrgb,
-        num_dist_percentiles: 9,
-        dist_percentages: pcts,
-        dist_percentiles: vals,
-        fraction_bright_pixels: 0,
-        tone_mapping_flag: tm_flag,
-        knee_point_x: kx12,
-        knee_point_y: ky12,
-        num_bezier_anchors: n_anch,
-        bezier_anchors: anchors,
-        color_saturation_mapping_flag: false,
-        color_saturation_weight: 8,
-        graphics_overlay_flag: (pb27 & 0x80) != 0,
-        no_delay_flag: (pb27 & 0x40) != 0,
-    })
+    Ok(out)
 }
 
-/// Packs [`Hdr10PlusMeta`] into a 27-byte CTA-861 App Ver 1 HDR10+ HDMI VSIF payload
-/// (`PB1..PB27`, starting with OUI `0x8B, 0x84, 0x90`).
-pub fn pack_vsif27(meta: &Hdr10PlusMeta, out: &mut [u8; VSIF27_LEN]) {
+/// Packs [`Hdr10PlusMd`] into a 27-byte CTA-861 App Ver 1 HDR10+ HDMI VSIF payload
+/// (`PB1..PB27`, starting with OUI `0x8B, 0x84, 0x90`), bit-exact with
+/// `dovi_hdr10plus_pack_vsif27`.
+pub fn pack_vsif27(md: &Hdr10PlusMd, out: &mut [u8; VSIF27_LEN]) {
     *out = [0u8; VSIF27_LEN];
     out[..3].copy_from_slice(&HDR10PLUS_OUI);
 
-    let target_nits = (meta.targeted_system_display_max_lum_x10000 + 5_000) / 10_000;
-    let target_code = ((target_nits + 16) / 32).min(31) as u8;
-    out[3] = ((meta.application_version & 0x03) << 6) | ((target_code & 0x1f) << 1);
+    let tgt32 = ((md.target_display_max_lum_0001.saturating_add(160_000)) / 320_000).min(31);
+    out[3] = ((1u32 << 6) | (tgt32 << 1)) as u8;
 
-    out[4] = ((meta.average_maxrgb + 80) / 160).min(255) as u8;
+    let avg16 = ((md.avg_maxrgb_01.saturating_add(80)) / 160).min(255);
+    out[4] = avg16 as u8;
 
-    let n_dist = (meta.num_dist_percentiles as usize).min(MAX_DIST_PERCENTILES);
-    for (slot, &target_pct) in VSIF27_PERCENTAGES.iter().enumerate() {
-        let mut best_val = 0u32;
-        let mut best_diff = u8::MAX;
-        for i in 0..n_dist {
-            let diff = meta.dist_percentages[i].abs_diff(target_pct);
-            if diff < best_diff {
-                best_diff = diff;
-                best_val = meta.dist_percentiles[i];
-            }
-        }
-        out[5 + slot] = ((best_val + 80) / 160).min(255) as u8;
+    for i in 0..9 {
+        let v01 = if i < (md.num_dist as usize) {
+            md.dist_val_01[i]
+        } else {
+            md.avg_maxrgb_01
+        };
+        out[5 + i] = ((v01.saturating_add(80)) / 160).min(255) as u8;
     }
 
-    if meta.tone_mapping_flag {
-        let n_anch = (meta.num_bezier_anchors as usize).min(9);
-        let kx10 = (meta.knee_point_x >> 2).min(1023);
-        let ky10 = (meta.knee_point_y >> 2).min(1023);
-        out[14] = ((n_anch as u8) << 4) | ((kx10 >> 6) as u8 & 0x0f);
-        out[15] = (((kx10 & 0x3f) as u8) << 2) | ((ky10 >> 8) as u8 & 0x03);
-        out[16] = (ky10 & 0xff) as u8;
-        for i in 0..n_anch {
-            out[17 + i] = (meta.bezier_anchors[i] >> 2).min(255) as u8;
-        }
-    }
+    let nanc = if md.tone_mapping_flag {
+        (md.num_anchors as usize).min(9)
+    } else {
+        0
+    };
+    let kx10 = (((md.knee_x_12 as u32) + 2) >> 2).min(1023);
+    let ky10 = (((md.knee_y_12 as u32) + 2) >> 2).min(1023);
 
-    let mut pb27 = 0u8;
-    if meta.graphics_overlay_flag {
-        pb27 |= 0x80;
+    out[14] = (((nanc as u32) << 4) | ((kx10 >> 6) & 0x0f)) as u8;
+    out[15] = (((kx10 & 0x3f) << 2) | ((ky10 >> 8) & 0x03)) as u8;
+    out[16] = (ky10 & 0xff) as u8;
+
+    for i in 0..nanc {
+        let a8 = (((md.anchors_10[i] as u32) + 2) >> 2).min(255);
+        out[17 + i] = a8 as u8;
     }
-    if meta.no_delay_flag {
-        pb27 |= 0x40;
-    }
-    out[26] = pb27;
 }
 
-/// Computes Dolby Vision L1 `(min_pq, max_pq, avg_pq)` from ST 2094-40 metadata using
-/// PQ12-domain trapezoidal quadrature across the distribution quantiles.
-pub fn compute_l1(meta: &Hdr10PlusMeta, mastering: &MasteringContext) -> L1Summary {
-    let n_dist = (meta.num_dist_percentiles as usize).min(MAX_DIST_PERCENTILES);
+/// Computes Dolby Vision L1 `(min_pq, max_pq, avg_pq)` via PQ12-domain trapezoidal
+/// quadrature across distribution quantiles, bit-exact with `compute_l1_pq12`.
+pub fn compute_l1_pq12(md: &Hdr10PlusMd, src_min_pq: u16) -> L1Summary {
+    let mut peak_01 = md.maxscl_01[0].max(md.maxscl_01[1]).max(md.maxscl_01[2]);
+    let mut min_pq = src_min_pq;
+    let n_dist = (md.num_dist as usize).min(MAX_DIST_PERCENTILES);
 
-    // Collect and sort (percentage, lum_0p1_nit) pairs by ascending percentage
-    let mut pairs = [(0u8, 0u32); MAX_DIST_PERCENTILES];
     for i in 0..n_dist {
-        pairs[i] = (meta.dist_percentages[i].min(100), meta.dist_percentiles[i]);
-    }
-    for i in 1..n_dist {
-        let key = pairs[i];
-        let mut j = i;
-        while j > 0 && pairs[j - 1].0 > key.0 {
-            pairs[j] = pairs[j - 1];
-            j -= 1;
+        let pq = pq12_from_01_nits(md.dist_val_01[i]);
+        if md.dist_pct[i] <= 1 && pq < min_pq {
+            min_pq = pq;
         }
-        pairs[j] = key;
+        if md.dist_pct[i] >= 99 {
+            peak_01 = md.dist_val_01[i];
+        }
     }
 
-    // max_pq: prefer histogram 99 (99.98%), else max(maxscl[0..3]), floored at 2081 (100 nits)
-    let mut peak_0p1 = None;
-    for &(p, v) in pairs.iter().take(n_dist) {
-        if p >= 99 {
-            peak_0p1 = Some(v);
-        }
-    }
-    let peak_val = match peak_0p1 {
-        Some(v) if v > 0 => v,
-        _ => {
-            let maxscl_peak = meta.maxscl[0].max(meta.maxscl[1]).max(meta.maxscl[2]);
-            if maxscl_peak > 0 {
-                maxscl_peak
-            } else if n_dist > 0 {
-                pairs[n_dist - 1].1
-            } else {
-                meta.average_maxrgb
+    let max_pq = pq12_from_01_nits(peak_01).max(PQ12_100_NITS);
+
+    let mut avg_pq = if n_dist >= 2 {
+        let mut area = 0u64;
+        let mut w_sum = 0u32;
+        let mut prev_p = 0u8;
+        let mut prev_pq = min_pq;
+
+        for i in 0..n_dist {
+            let cur_p = md.dist_pct[i].min(100);
+            let cur_pq = pq12_from_01_nits(md.dist_val_01[i]);
+            if cur_p > prev_p {
+                let dp = (cur_p - prev_p) as u32;
+                area += (dp as u64) * ((prev_pq as u32 + cur_pq as u32) as u64);
+                w_sum += dp * 2;
+                prev_p = cur_p;
+                prev_pq = cur_pq;
             }
         }
-    };
-    let max_pq = tenth_nits_to_pq12(peak_val).clamp(PQ12_100_NITS, 4095);
-
-    // min_pq: min(source_min_pq, PQ12(L_1%)) so dark starfields never crush 0..1% blacks
-    let src_min = mastering.source_min_pq.min(4095);
-    let mut min_pq = src_min;
-    for &(p, v) in pairs.iter().take(n_dist) {
-        if p <= 5 {
-            let p1_pq = tenth_nits_to_pq12(v);
-            min_pq = min_pq.min(p1_pq);
-            break;
+        if prev_p < 100 {
+            let dp = (100 - prev_p) as u32;
+            area += (dp as u64) * ((prev_pq as u32 + max_pq as u32) as u64);
+            w_sum += dp * 2;
         }
-    }
-    if min_pq > max_pq.saturating_sub(2) {
-        min_pq = max_pq.saturating_sub(2);
-    }
-
-    // avg_pq: PQ-domain trapezoidal quadrature over [0, 10000] basis points (99 -> 9998)
-    let raw_avg_pq = if n_dist >= 2 {
-        let mut q = [0u32; MAX_DIST_PERCENTILES + 2];
-        let mut y = [0u32; MAX_DIST_PERCENTILES + 2];
-        let mut m = 0usize;
-
-        q[m] = 0;
-        y[m] = min_pq as u32;
-        m += 1;
-
-        for &(p, v) in pairs.iter().take(n_dist) {
-            let bp = if p == 99 { 9998u32 } else { (p as u32) * 100 };
-            let pq = tenth_nits_to_pq12(v) as u32;
-            if bp == q[m - 1] {
-                y[m - 1] = pq;
-            } else {
-                q[m] = bp;
-                y[m] = pq;
-                m += 1;
-            }
+        if w_sum > 0 {
+            ((area + (w_sum / 2) as u64) / (w_sum as u64)) as u16
+        } else {
+            pq12_from_01_nits(md.avg_maxrgb_01)
         }
-        if q[m - 1] < 10_000 {
-            q[m] = 10_000;
-            y[m] = max_pq as u32;
-            m += 1;
-        }
-
-        let mut area_x2 = 0u64;
-        for i in 0..(m - 1) {
-            let dq = (q[i + 1] - q[i]) as u64;
-            let y_sum = (y[i] + y[i + 1]) as u64;
-            area_x2 += dq * y_sum;
-        }
-        ((area_x2 + 10_000) / 20_000) as u16
     } else {
-        tenth_nits_to_pq12(meta.average_maxrgb)
+        pq12_from_01_nits(md.avg_maxrgb_01)
     };
 
-    let avg_pq = raw_avg_pq.clamp(min_pq.saturating_add(1), max_pq.saturating_sub(1));
+    if min_pq >= max_pq {
+        min_pq = if max_pq > 2 { max_pq - 2 } else { 0 };
+    }
+    if avg_pq <= min_pq {
+        avg_pq = min_pq + 1;
+    }
+    if avg_pq >= max_pq {
+        avg_pq = max_pq - 1;
+    }
 
     L1Summary {
         min_pq,
@@ -727,125 +602,78 @@ pub fn compute_l1(meta: &Hdr10PlusMeta, mastering: &MasteringContext) -> L1Summa
     }
 }
 
-/// Evaluates the ST 2094-40 §6.2.4 degree-`N` (`N = num_bezier_anchors + 1 <= 16`)
+/// Evaluates the ST 2094-40 §6.2.4 degree-`N` (`N = num_anchors + 1 <= 16`)
 /// normalized Bézier curve `B(t) in [0, 1]` (`P_0 = 0`, `P_i = anchor[i-1]/1023`,
 /// `P_N = 1`) at `t_j = j/16` (`j = 0..=16`) in Q16 `[0..65536]` using pure integer
 /// De Casteljau.
-pub fn eval_bezier_q16(meta: &Hdr10PlusMeta) -> [u32; 17] {
-    let m = (meta.num_bezier_anchors as usize).min(MAX_BEZIER_ANCHORS);
+pub fn eval_bezier_q16(md: &Hdr10PlusMd) -> [i32; 17] {
+    let m = (md.num_anchors as usize).min(MAX_BEZIER_ANCHORS);
     let deg = m + 1;
 
-    let mut ctrl = [0u32; MAX_BEZIER_ANCHORS + 2];
+    let mut ctrl = [0i32; MAX_BEZIER_ANCHORS + 2];
     ctrl[0] = 0;
     for i in 0..m {
-        let a = meta.bezier_anchors[i].min(1023) as u64;
-        ctrl[i + 1] = (((a << 16) + 511) / 1023) as u32;
+        ctrl[i + 1] = ((md.anchors_10[i] as i32) << 16) / 1023;
     }
     ctrl[deg] = 65536;
 
-    let mut out = [0u32; 17];
-    for j in 0..=16u32 {
+    let mut out = [0i32; 17];
+    for j in 0..=16i32 {
         let mut b = ctrl;
-        for r in 1..=deg {
+        for r in (1..=deg).rev() {
             let w0 = 16 - j;
-            for p in 0..=(deg - r) {
+            for p in 0..r {
                 b[p] = (w0 * b[p] + j * b[p + 1] + 8) >> 4;
             }
         }
-        out[j as usize] = b[0].min(65536);
+        out[j as usize] = b[0];
     }
     out
 }
 
 /// Samples the full piecewise ST 2094-40 §6.2.4 tone-mapping curve (linear below knee,
 /// `O(u) = KP_y + (1 - KP_y) * B((u - KP_x) / (1 - KP_x))` above knee) at `u_k = k/16`
-/// (`k = 1..15`) in Q16 `[0..65536]`.
-pub fn sample_tone_curve_q16(meta: &Hdr10PlusMeta) -> [u32; 15] {
-    if !meta.tone_mapping_flag {
-        let mut id = [0u32; 15];
+/// (`k = 1..15`) in Q16 `[0..65536]`, bit-exact with `fit_bezier_to_l2`.
+pub fn sample_tone_curve_q16(md: &Hdr10PlusMd) -> [i32; 15] {
+    if !md.tone_mapping_flag {
+        let mut id = [0i32; 15];
         for (idx, dst) in id.iter_mut().enumerate() {
-            *dst = ((idx as u32) + 1) * 4096;
+            *dst = ((idx as i32) + 1) << 12;
         }
         return id;
     }
 
-    let kx_q16 = ((((meta.knee_point_x.min(4095) as u64) << 16) + 2047) / 4095) as u32;
-    let ky_q16 = ((((meta.knee_point_y.min(4095) as u64) << 16) + 2047) / 4095) as u32;
-    let bez = eval_bezier_q16(meta);
+    let curve_y = eval_bezier_q16(md);
+    let kx_q16 = ((md.knee_x_12 as i32) << 16) / 4095;
+    let ky_q16 = ((md.knee_y_12 as i32) << 16) / 4095;
+    let span_x = 65536 - kx_q16;
+    let span_y = 65536 - ky_q16;
 
-    let mut y = [0u32; 15];
-    for k in 1..=15u32 {
-        let uk_q16 = k * 4096;
-        let val = if uk_q16 <= kx_q16 {
-            if kx_q16 == 0 {
-                0
+    let mut y = [0i32; 15];
+    for k in 1..=15i32 {
+        let u = k << 12;
+        let y_bez = if u <= kx_q16 {
+            if kx_q16 > 0 {
+                (((u as i64) * (ky_q16 as i64)) / (kx_q16 as i64)) as i32
             } else {
-                (((uk_q16 as u64) * (ky_q16 as u64) + ((kx_q16 as u64) >> 1)) / (kx_q16 as u64))
-                    as u32
+                u
             }
+        } else if span_x > 0 {
+            let t_q16 = ((((u - kx_q16) as i64) << 16) / (span_x as i64)) as i32;
+            let idx = (t_q16 >> 12) as usize;
+            let frac = t_q16 & 0x0fff;
+            let bz = if idx >= 16 {
+                curve_y[16]
+            } else {
+                curve_y[idx] + (((curve_y[idx + 1] - curve_y[idx]) * frac + 2048) >> 12)
+            };
+            ky_q16 + ((((span_y as i64) * (bz as i64) + 32768) >> 16) as i32)
         } else {
-            let denom = (65536 - kx_q16) as u64;
-            let t_q16 = (((uk_q16 - kx_q16) as u64) << 16) / denom;
-            let seg = ((t_q16 >> 12) as usize).min(15);
-            let frac = (t_q16 & 0x0fff) as i64;
-            let a = bez[seg] as i64;
-            let b = bez[seg + 1] as i64;
-            let interp = (a + round_shift_right((b - a) * frac, 12)).clamp(0, 65536) as u64;
-            ky_q16 + ((((65536 - ky_q16) as u64) * interp + 32768) >> 16) as u32
+            65536
         };
-        y[(k - 1) as usize] = val.min(65536);
+        y[(k - 1) as usize] = y_bez;
     }
     y
-}
-
-/// Samples the neutral Dolby Vision Hermite L1 baseline curve (matching `tm_lut::fill_tm_lut`)
-/// normalized onto Q16 `[0..65536]` at `u_k = k/16` (`k = 1..15`).
-pub fn sample_hermite_base_q16(
-    src_min_pq: u16,
-    src_max_pq: u16,
-    tgt_min_pq: u16,
-    tgt_max_pq: u16,
-) -> [u32; 15] {
-    let mut out = [0u32; 15];
-    if src_max_pq <= src_min_pq || tgt_max_pq <= tgt_min_pq || src_max_pq <= tgt_max_pq {
-        for (idx, dst) in out.iter_mut().enumerate() {
-            *dst = ((idx as u32) + 1) * 4096;
-        }
-        return out;
-    }
-
-    let s_min = src_min_pq as u64;
-    let s_max = src_max_pq as u64;
-    let t_min = tgt_min_pq as u64;
-    let t_max = tgt_max_pq as u64;
-    let s_span = s_max - s_min;
-    let t_span = t_max - t_min;
-    let knee = (t_min + (t_span * 3) / 4).max(s_min);
-
-    for k in 1..=15u64 {
-        let uk_q16 = k * 4096;
-        let x = s_min + ((s_span * uk_q16 + 32768) >> 16);
-        let y_pq = if x <= t_min {
-            t_min
-        } else if x <= knee || s_max <= knee {
-            x.min(t_max)
-        } else if x >= s_max {
-            t_max
-        } else {
-            let dx = s_max - knee;
-            let u_q12 = ((x - knee) << 12) / dx;
-            let u2 = (u_q12 * u_q12) >> 12;
-            let u3 = (u2 * u_q12) >> 12;
-            let h00 = (2 * u3) as i64 - (3 * u2) as i64 + 4096;
-            let h10 = (u3 as i64) - (2 * u2) as i64 + (u_q12 as i64);
-            let h01 = (3 * u2) as i64 - (2 * u3) as i64;
-            let val = (h00 * (knee as i64) + h10 * (dx as i64) + h01 * (t_max as i64) + 2048) >> 12;
-            val.clamp(t_min as i64, t_max as i64) as u64
-        };
-        let norm_q16 = (((y_pq - t_min) << 16) + (t_span >> 1)) / t_span;
-        out[(k - 1) as usize] = norm_q16.min(65536) as u32;
-    }
-    out
 }
 
 /// Evaluates the 3-parameter L2 trim polynomial fit `c0 + c1*(u - 1/2) + c2*u*(1 - u)`
@@ -853,176 +681,189 @@ pub fn sample_hermite_base_q16(
 pub fn eval_basis_fit_q16(c0_q16: i32, c1_q16: i32, c2_q16: i32) -> [i32; 15] {
     let mut out = [0i32; 15];
     for k in 1..=15i64 {
-        // u_k = k / 16 -> u_k - 1/2 = (k - 8) / 16, u_k*(1 - u_k) = k*(16 - k) / 256
-        let f1 = round_shift_right((c1_q16 as i64) * (k - 8), 4);
-        let f2 = round_shift_right((c2_q16 as i64) * k * (16 - k), 8);
+        let f1 = ((c1_q16 as i64) * (k - 8) + 8) >> 4;
+        let f2 = ((c2_q16 as i64) * k * (16 - k) + 128) >> 8;
         out[(k - 1) as usize] = (c0_q16 as i64 + f1 + f2) as i32;
     }
     out
 }
 
-/// Computes the 3 least-squares basis coefficients `(c0_q16, c1_q16, c2_q16)` from a
+/// Computes the 3 least-squares basis coefficients `(off_q16, slp_q16, pwr_q16)` from a
 /// 15-element Q16 curve residual vector `dy_q16` via three 15-tap integer dot products
 /// against [`P_OFFSET_Q16`], [`P_SLOPE_Q16`], and [`P_POWER_Q16`].
 pub fn fit_basis_coeffs_q16(dy_q16: &[i32; 15]) -> (i32, i32, i32) {
-    let mut acc0 = 0i64;
-    let mut acc1 = 0i64;
-    let mut acc2 = 0i64;
+    let mut acc_off = 0i64;
+    let mut acc_slp = 0i64;
+    let mut acc_pwr = 0i64;
     for k in 0..15 {
         let dy = dy_q16[k] as i64;
-        acc0 += (P_OFFSET_Q16[k] as i64) * dy;
-        acc1 += (P_SLOPE_Q16[k] as i64) * dy;
-        acc2 += (P_POWER_Q16[k] as i64) * dy;
+        acc_off += (P_OFFSET_Q16[k] as i64) * dy;
+        acc_slp += (P_SLOPE_Q16[k] as i64) * dy;
+        acc_pwr += (P_POWER_Q16[k] as i64) * dy;
     }
     (
-        round_shift_right(acc0, 16) as i32,
-        round_shift_right(acc1, 16) as i32,
-        round_shift_right(acc2, 16) as i32,
+        ((acc_off + 32768) >> 16) as i32,
+        ((acc_slp + 32768) >> 16) as i32,
+        ((acc_pwr + 32768) >> 16) as i32,
     )
 }
 
-#[inline]
-fn scale_trim_toward_neutral(trim: u16, num: u32, den: u32) -> u16 {
-    if den == 0 || num == 0 {
-        return L2_TRIM_NEUTRAL;
-    }
-    let delta = (trim as i64) - (L2_TRIM_NEUTRAL as i64);
-    let scaled = if delta >= 0 {
-        (delta * (num as i64) + ((den as i64) >> 1)) / (den as i64)
-    } else {
-        -((-delta * (num as i64) + ((den as i64) >> 1)) / (den as i64))
-    };
-    (L2_TRIM_NEUTRAL as i64 + scaled).clamp(0, 4095) as u16
-}
+/// Fits one Dolby Vision L2 trim block for `target_max_pq`, bit-exact with
+/// `fit_bezier_to_l2` in `src/dovi_hdr10plus.c`.
+pub fn fit_bezier_to_l2(md: &Hdr10PlusMd, target_max_pq: u16) -> L2Trim {
+    let mut out = L2Trim::neutral(target_max_pq);
 
-/// Fits two Dolby Vision CMv2.9 L2 trim blocks (`target_max_pq = PQ12(T_disp)` and
-/// `3079` = 1000 nits, or `2081` if `PQ12(T_disp) == 3079`) with zero floats and zero
-/// runtime matrix inversion.
-pub fn fit_l2_trims(meta: &Hdr10PlusMeta, l1: &L1Summary, tgt_min_pq: u16) -> [L2Trim; 2] {
-    let t_disp_pq = nits_x10000_to_pq12(meta.targeted_system_display_max_lum_x10000)
-        .clamp(PQ12_100_NITS, 4095);
-    let t_second_pq = if t_disp_pq == PQ12_1000_NITS {
-        PQ12_100_NITS
-    } else {
-        PQ12_1000_NITS
-    };
-
-    let sat_gain = if meta.color_saturation_mapping_flag {
-        (L2_TRIM_NEUTRAL as i32 + (meta.color_saturation_weight as i32 - 8) * 128).clamp(0, 4095)
-            as u16
-    } else {
-        L2_TRIM_NEUTRAL
-    };
-
-    let mut primary = L2Trim {
-        target_max_pq: t_disp_pq,
-        trim_saturation_gain: sat_gain,
-        ..L2Trim::neutral(t_disp_pq)
-    };
-
-    if meta.tone_mapping_flag {
-        let y_bez = sample_tone_curve_q16(meta);
-        let y_base = sample_hermite_base_q16(l1.min_pq, l1.max_pq, tgt_min_pq, t_disp_pq);
-        let mut dy_q16 = [0i32; 15];
-        for k in 0..15 {
-            dy_q16[k] = (y_bez[k] as i32) - (y_base[k] as i32);
-        }
-        let (c0, c1, c2) = fit_basis_coeffs_q16(&dy_q16);
-        let span = (t_disp_pq as i64 - tgt_min_pq as i64).max(1);
-
-        primary.trim_offset =
-            (L2_TRIM_NEUTRAL as i64 + round_shift_right((c0 as i64) * span * 8, 16))
-                .clamp(0, 4095) as u16;
-        primary.trim_slope =
-            (L2_TRIM_NEUTRAL as i64 + round_shift_right((c1 as i64) * 8192, 16)).clamp(0, 4095)
-                as u16;
-        primary.trim_power =
-            (L2_TRIM_NEUTRAL as i64 + round_shift_right((c2 as i64) * span * 4, 16))
-                .clamp(0, 4095) as u16;
+    if md.color_sat_flag {
+        let ds = ((md.color_sat_weight as i32) - 8) * 128;
+        out.trim_saturation_gain = (2048 + ds).clamp(0, 4095) as u16;
     }
 
-    // Second anchor (1000 nits = 3079, or 100 nits = 2081 when T_disp is already 1000 nits)
-    // attenuates proportionally toward neutral between T_disp and L1 max_pq so displays
-    // like an 867-nit LG OLED (t_max_pq = 3030) interpolate smoothly.
-    let secondary = if t_second_pq > t_disp_pq {
-        if l1.max_pq <= t_second_pq {
-            L2Trim::neutral(t_second_pq)
-        } else {
-            let num = (l1.max_pq - t_second_pq) as u32;
-            let den = (l1.max_pq - t_disp_pq) as u32;
-            L2Trim {
-                target_max_pq: t_second_pq,
-                trim_slope: scale_trim_toward_neutral(primary.trim_slope, num, den),
-                trim_offset: scale_trim_toward_neutral(primary.trim_offset, num, den),
-                trim_power: scale_trim_toward_neutral(primary.trim_power, num, den),
-                trim_chroma_weight: L2_TRIM_NEUTRAL,
-                trim_saturation_gain: scale_trim_toward_neutral(
-                    primary.trim_saturation_gain,
-                    num,
-                    den,
-                ),
-                ms_weight: L2_TRIM_NEUTRAL,
-            }
-        }
-    } else {
-        // t_second_pq == 2081 when t_disp_pq == 3079: keep same creative look
-        L2Trim {
-            target_max_pq: t_second_pq,
-            ..primary
-        }
-    };
+    if !md.tone_mapping_flag {
+        return out;
+    }
 
-    [primary, secondary]
+    let y_bez = sample_tone_curve_q16(md);
+    let mut dy = [0i32; 15];
+    for k in 1..=15usize {
+        dy[k - 1] = y_bez[k - 1] - ((k as i32) << 12);
+    }
+
+    let (off_q16, slp_q16, pwr_q16) = fit_basis_coeffs_q16(&dy);
+
+    out.trim_offset = (2048 + ((off_q16 * 2048) >> 16)).clamp(0, 4095) as u16;
+    out.trim_slope = (2048 + ((slp_q16 * 2048) >> 16)).clamp(0, 4095) as u16;
+    out.trim_power = (2048 + ((pwr_q16 * 1024) >> 16)).clamp(0, 4095) as u16;
+    out
 }
 
-/// Packs a complete Dolby Vision Profile 8.1 CMv2.9 RPU (`0x19 .. payload .. CRC32 .. 0x80`)
-/// with H.265 `0x00 0x00 0x03` emulation-prevention bytes and **no unsolicited `L254`**.
-///
-/// The resulting buffer parses cleanly under `crate::rpu::parse_rpu(..., ParseOptions::STRICT)`.
-pub fn pack_p81_rpu(
-    l1: &L1Summary,
-    l2: &[L2Trim],
-    mastering: &MasteringContext,
-    scene_refresh_flag: u8,
+/// Synthesizes a CMv2.9 Dolby Vision Profile 8.1 RPU (`0x19 .. payload .. CRC32 .. 0x80`
+/// with H.265 `0x00 0x00 0x03` emulation prevention and **no unsolicited `L254`**),
+/// bit-exact with `dovi_hdr10plus_to_rpu` in `src/dovi_hdr10plus.c`.
+pub fn hdr10plus_to_rpu(
+    ctx: Option<&mut Hdr10PlusCtx>,
+    md: &Hdr10PlusMd,
     out: &mut [u8],
 ) -> Result<usize, Error> {
-    if out.len() < 16 {
-        return Err(Error::Overflow);
+    if out.len() < 32 {
+        return Err(Error::InvalidArgs);
     }
 
-    let mut raw = [0u8; MAX_P81_RPU_BYTES];
-    let payload_len = {
-        let mut bw = BitWriter::new(&mut raw[..MAX_P81_RPU_BYTES - 5]);
+    let (src_min_pq, src_max_pq) = if md.has_mdcv {
+        let mut smin = md.source_min_pq;
+        if smin == 0 && md.min_lum_10000 > 0 {
+            smin = pq12_from_0001_nits(md.min_lum_10000 as u32);
+        }
+        let mut smax = md.source_max_pq;
+        if smax < PQ12_100_NITS && md.max_lum > 0 {
+            let derived = pq12_from_01_nits((md.max_lum as u32) * 10);
+            smax = derived.max(PQ12_100_NITS);
+        }
+        if smax < PQ12_100_NITS {
+            smax = PQ12_1000_NITS;
+        }
+        (smin, smax)
+    } else {
+        (62u16, PQ12_1000_NITS)
+    };
 
-        // rpu_data_header (Profile 8.1, 10-bit BL, 12-bit VDR, disable_residual_flag=1)
+    let l1_raw = compute_l1_pq12(md, src_min_pq);
+    let min_pq = l1_raw.min_pq;
+    let mut max_pq = l1_raw.max_pq;
+    let mut avg_pq = l1_raw.avg_pq;
+    let mut scene_refresh = 0u32;
+
+    if let Some(c) = ctx {
+        let n_anc = (md.num_anchors as usize).min(MAX_BEZIER_ANCHORS);
+        let mut anchor_changed = md.num_anchors != c.prev_num_anchors;
+        if !anchor_changed {
+            for i in 0..n_anc {
+                if md.anchors_10[i] != c.prev_anchors_10[i] {
+                    anchor_changed = true;
+                    break;
+                }
+            }
+        }
+
+        if !c.valid
+            || anchor_changed
+            || avg_pq.abs_diff(c.prev_avg_pq) > 128
+            || max_pq.abs_diff(c.prev_max_pq) > 256
+        {
+            scene_refresh = 1;
+            c.ema_avg_pq = avg_pq;
+            c.ema_max_pq = max_pq;
+        } else {
+            c.ema_avg_pq = (((c.ema_avg_pq as u32) * 3 + (avg_pq as u32) + 2) >> 2) as u16;
+            c.ema_max_pq = (((c.ema_max_pq as u32) * 3 + (max_pq as u32) + 2) >> 2) as u16;
+            avg_pq = c.ema_avg_pq;
+            max_pq = c.ema_max_pq.max(PQ12_100_NITS);
+            if avg_pq <= min_pq {
+                avg_pq = min_pq + 1;
+            }
+            if avg_pq >= max_pq {
+                avg_pq = max_pq - 1;
+            }
+        }
+
+        c.valid = true;
+        c.prev_min_pq = min_pq;
+        c.prev_max_pq = max_pq;
+        c.prev_avg_pq = avg_pq;
+        c.prev_num_anchors = md.num_anchors;
+        for i in 0..n_anc {
+            c.prev_anchors_10[i] = md.anchors_10[i];
+        }
+    }
+
+    let mut tgt_pq = pq12_from_0001_nits(md.target_display_max_lum_0001);
+    if !(PQ12_100_NITS..=3696).contains(&tgt_pq) {
+        tgt_pq = PQ12_400_NITS_FALLBACK;
+    }
+
+    let l2_disp = fit_bezier_to_l2(md, tgt_pq);
+    let mut l2_1000 = fit_bezier_to_l2(md, PQ12_1000_NITS);
+    if tgt_pq < PQ12_1000_NITS {
+        l2_1000.trim_slope = (l2_disp.trim_slope + L2_TRIM_NEUTRAL) >> 1;
+        l2_1000.trim_offset = (l2_disp.trim_offset + L2_TRIM_NEUTRAL) >> 1;
+        l2_1000.trim_power = (l2_disp.trim_power + L2_TRIM_NEUTRAL) >> 1;
+    }
+
+    let emit_l6 = md.has_mdcv || md.has_cll;
+    let nblk = 3u32 + u32::from(emit_l6);
+
+    let mut raw = [0u8; 256];
+    let payload_bytes = {
+        let mut bw = BitWriter::new(&mut raw[..251]);
+
+        // rpu_data_header: Profile 8.1, 10b BL -> 12b VDR, no residual/EL
         bw.write_u(6, 2)?; // rpu_type = 2
         bw.write_u(11, 18)?; // rpu_format = 18
-        bw.write_u(4, 1)?; // vdr_rpu_profile = 1 (Profile 8)
+        bw.write_u(4, 1)?; // vdr_rpu_profile = 1 (P8)
         bw.write_u(4, 0)?; // vdr_rpu_level = 0
         bw.write_bool(true)?; // vdr_seq_info_present_flag
         bw.write_bool(false)?; // chroma_resampling_explicit_filter_flag
-        bw.write_u(2, 0)?; // coefficient_data_type = 0 (fixed-point)
-        bw.write_ue(23)?; // coefficient_log2_denom = 23
+        bw.write_u(2, 0)?; // coefficient_data_type = fixed-point
+        bw.write_ue(13)?; // coefficient_log2_denom = 13
         bw.write_u(2, 1)?; // vdr_rpu_normalized_idc = 1
         bw.write_bool(false)?; // bl_video_full_range_flag = 0 (limited)
-        bw.write_ue(2)?; // bl_bit_depth_minus8 = 2 (10-bit)
-        bw.write_ue(2)?; // el_bit_depth_minus8 = 2 (10-bit)
-        bw.write_ue(4)?; // vdr_bit_depth_minus8 = 4 (12-bit)
+        bw.write_ue(2)?; // bl_bit_depth_minus8 = 2 (10b)
+        bw.write_ue(2)?; // el_bit_depth_minus8 = 2 (10b)
+        bw.write_ue(4)?; // vdr_bit_depth_minus8 = 4 (12b)
         bw.write_bool(false)?; // spatial_resampling_filter_flag
         bw.write_u(3, 0)?; // reserved_zero_3bits
         bw.write_bool(false)?; // el_spatial_resampling_filter_flag
-        bw.write_bool(true)?; // disable_residual_flag = 1 (no EL/NLQ)
-        bw.write_bool(true)?; // vdr_dm_metadata_present_flag
-        bw.write_bool(false)?; // use_prev_vdr_rpu_flag
+        bw.write_bool(true)?; // disable_residual_flag = 1 (P8.1)
+        bw.write_bool(true)?; // vdr_dm_metadata_present_flag = 1
+        bw.write_bool(false)?; // use_prev_vdr_rpu_flag = 0
 
-        // rpu_data_mapping: 10->12-bit identity polynomial across Y/Cb/Cr
-        bw.write_ue(0)?; // vdr_rpu_id
-        bw.write_ue(0)?; // mapping_color_space = YCbCr
-        bw.write_ue(0)?; // mapping_chroma_format_idc = 4:2:0
+        // rpu_data_mapping: 2-pivot [0, 1023] order-1 identity across Y/Cb/Cr
+        bw.write_ue(0)?; // vdr_rpu_id = 0
+        bw.write_ue(0)?; // mapping_color_space = 0
+        bw.write_ue(0)?; // mapping_chroma_format_idc = 0
         for _ in 0..3 {
-            bw.write_ue(0)?; // num_pivots_minus2 = 0 -> 2 pivots
+            bw.write_ue(0)?; // num_pivots_minus2 = 0 (2 pivots)
             bw.write_u(10, 0)?; // pivot[0] = 0
-            bw.write_u(10, 1023)?; // pivot[1] delta = 1023
+            bw.write_u(10, 1023)?; // pivot[1] = 1023
         }
         bw.write_ue(0)?; // num_x_partitions_minus1 = 0
         bw.write_ue(0)?; // num_y_partitions_minus1 = 0
@@ -1031,16 +872,15 @@ pub fn pack_p81_rpu(
             bw.write_ue(0)?; // poly_order_minus1 = 0 (order 1)
             bw.write_bool(false)?; // linear_interp_flag = 0
             bw.write_se(0)?; // c0_int = 0
-            bw.write_u(23, 0)?; // c0_frac = 0
+            bw.write_u(13, 0)?; // c0_frac = 0
             bw.write_se(1)?; // c1_int = 1
-            bw.write_u(23, 0)?; // c1_frac = 0
+            bw.write_u(13, 0)?; // c1_frac = 0
         }
 
-        // vdr_dm_data_payload (BT.2020 limited-range PQ)
+        // vdr_dm_data_payload: BT.2020 NCLS limited-range 12-bit PQ
         bw.write_ue(0)?; // affected_dm_metadata_id
         bw.write_ue(0)?; // current_dm_metadata_id
-        bw.write_ue((scene_refresh_flag & 1) as u32)?;
-
+        bw.write_ue(scene_refresh)?;
         for &c in &P81_BT2020_YCC_TO_RGB_Q13 {
             bw.write_u(16, (c as u16) as u32)?;
         }
@@ -1051,7 +891,7 @@ pub fn pack_p81_rpu(
             bw.write_u(16, (c as u16) as u32)?;
         }
 
-        bw.write_u(16, 0xffff)?; // signal_eotf = ST 2084 PQ
+        bw.write_u(16, 65535)?; // signal_eotf = PQ
         bw.write_u(16, 0)?; // signal_eotf_param0
         bw.write_u(16, 0)?; // signal_eotf_param1
         bw.write_u(32, 0)?; // signal_eotf_param2
@@ -1059,227 +899,73 @@ pub fn pack_p81_rpu(
         bw.write_u(2, 0)?; // signal_color_space = YCbCr
         bw.write_u(2, 0)?; // signal_chroma_format = 4:2:0
         bw.write_u(2, 0)?; // signal_full_range_flag = limited
-
-        let src_min_pq = mastering.source_min_pq.min(4095);
-        let src_max_pq = if mastering.source_max_pq == 0 {
-            PQ12_1000_NITS
-        } else {
-            mastering.source_max_pq.min(4095)
-        };
-        let src_diag = if mastering.source_diagonal == 0 {
-            42
-        } else {
-            mastering.source_diagonal.min(1023)
-        };
         bw.write_u(12, src_min_pq as u32)?;
         bw.write_u(12, src_max_pq as u32)?;
-        bw.write_u(10, src_diag as u32)?;
+        bw.write_u(10, 42)?; // source_diagonal
 
-        // CMv2.9 extension blocks: L1 + L2[...] + optional L6 (no unsolicited L254)
-        let num_l2 = l2.len().min(8);
-        let num_ext = 1 + num_l2 + usize::from(mastering.has_l6);
-        bw.write_ue(num_ext as u32)?;
+        // CMv2.9 extension blocks (no unsolicited L254)
+        bw.write_ue(nblk)?;
         bw.align_byte_zero()?;
 
-        // L1 block (ext_block_length = 5 bytes = 40 bits: 3x12b + 4b pad)
+        // Block 0: L1 (ext_len = 5 bytes = 40 bits: 3x12 + 4 pad)
         bw.write_ue(5)?;
         bw.write_u(8, 1)?;
-        bw.write_u(12, (l1.min_pq.min(4095)) as u32)?;
-        bw.write_u(12, (l1.max_pq.min(4095)) as u32)?;
-        bw.write_u(12, (l1.avg_pq.min(4095)) as u32)?;
+        bw.write_u(12, min_pq as u32)?;
+        bw.write_u(12, max_pq as u32)?;
+        bw.write_u(12, avg_pq as u32)?;
         bw.write_u(4, 0)?;
 
-        // L2 blocks (ext_block_length = 11 bytes = 88 bits: 7x12b + 4b pad)
-        for trim in l2.iter().take(num_l2) {
-            bw.write_ue(11)?;
-            bw.write_u(8, 2)?;
-            bw.write_u(12, (trim.target_max_pq.min(4095)) as u32)?;
-            bw.write_u(12, (trim.trim_slope.min(4095)) as u32)?;
-            bw.write_u(12, (trim.trim_offset.min(4095)) as u32)?;
-            bw.write_u(12, (trim.trim_power.min(4095)) as u32)?;
-            bw.write_u(12, (trim.trim_chroma_weight.min(4095)) as u32)?;
-            bw.write_u(12, (trim.trim_saturation_gain.min(4095)) as u32)?;
-            bw.write_u(12, (trim.ms_weight.min(4095)) as u32)?;
-            bw.write_u(4, 0)?;
-        }
+        // Block 1: L2 for ST 2094-40 target display (ext_len = 11 bytes = 88 bits)
+        bw.write_ue(11)?;
+        bw.write_u(8, 2)?;
+        bw.write_u(12, l2_disp.target_max_pq as u32)?;
+        bw.write_u(12, l2_disp.trim_slope as u32)?;
+        bw.write_u(12, l2_disp.trim_offset as u32)?;
+        bw.write_u(12, l2_disp.trim_power as u32)?;
+        bw.write_u(12, l2_disp.trim_chroma_weight as u32)?;
+        bw.write_u(12, l2_disp.trim_saturation_gain as u32)?;
+        bw.write_u(12, l2_disp.ms_weight as u32)?;
+        bw.write_u(4, 0)?;
 
-        // Optional L6 block (ext_block_length = 8 bytes = 64 bits: 4x16b)
-        if mastering.has_l6 {
+        // Block 2: L2 for 1000-nit reference target (ext_len = 11 bytes = 88 bits)
+        bw.write_ue(11)?;
+        bw.write_u(8, 2)?;
+        bw.write_u(12, l2_1000.target_max_pq as u32)?;
+        bw.write_u(12, l2_1000.trim_slope as u32)?;
+        bw.write_u(12, l2_1000.trim_offset as u32)?;
+        bw.write_u(12, l2_1000.trim_power as u32)?;
+        bw.write_u(12, l2_1000.trim_chroma_weight as u32)?;
+        bw.write_u(12, l2_1000.trim_saturation_gain as u32)?;
+        bw.write_u(12, l2_1000.ms_weight as u32)?;
+        bw.write_u(4, 0)?;
+
+        // Optional Block 3: L6 HDR10 static mastering/CLL (ext_len = 8 bytes)
+        if emit_l6 {
             bw.write_ue(8)?;
             bw.write_u(8, 6)?;
-            bw.write_u(16, mastering.max_display_mastering_lum as u32)?;
-            bw.write_u(16, mastering.min_display_mastering_lum as u32)?;
-            bw.write_u(16, mastering.max_cll as u32)?;
-            bw.write_u(16, mastering.max_fall as u32)?;
+            bw.write_u(16, if md.max_lum != 0 { md.max_lum } else { 1000 } as u32)?;
+            bw.write_u(
+                16,
+                if md.min_lum_10000 != 0 {
+                    md.min_lum_10000
+                } else {
+                    50
+                } as u32,
+            )?;
+            bw.write_u(16, md.max_cll as u32)?;
+            bw.write_u(16, md.max_fall as u32)?;
         }
 
         bw.align_byte_zero()?;
         bw.byte_len()
     };
 
-    let crc = crc32_mpeg2(&raw[..payload_len], 0);
+    let crc = crc32_mpeg2(&raw[..payload_bytes], 0);
     let crc_bytes = crc.to_be_bytes();
-    raw[payload_len..payload_len + 4].copy_from_slice(&crc_bytes);
-    raw[payload_len + 4] = 0x80;
+    raw[payload_bytes..payload_bytes + 4].copy_from_slice(&crc_bytes);
+    raw[payload_bytes + 4] = 0x80;
 
     out[0] = 0x19;
-    let escaped = insert_emulation(&raw[..payload_len + 5], &mut out[1..])?;
+    let escaped = insert_emulation(&raw[..payload_bytes + 5], &mut out[1..])?;
     Ok(1 + escaped)
-}
-
-/// Stateful HDR10+ -> Dolby Vision Profile 8.1 converter maintaining PTS-ordered
-/// shot-boundary detection (`scene_refresh_flag`) and intra-shot EMA smoothing.
-#[derive(Clone, Debug)]
-pub struct Hdr10PlusConverter {
-    initialized: bool,
-    prev_l1: L1Summary,
-    prev_tone_mapping: bool,
-    prev_knee_x: u16,
-    prev_knee_y: u16,
-    prev_num_anchors: u8,
-    prev_anchors: [u16; MAX_BEZIER_ANCHORS],
-}
-
-impl Default for Hdr10PlusConverter {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-impl Hdr10PlusConverter {
-    /// Creates a fresh converter instance (next frame will emit `scene_refresh_flag = 1`).
-    pub const fn new() -> Self {
-        Self {
-            initialized: false,
-            prev_l1: L1Summary {
-                min_pq: 0,
-                max_pq: PQ12_1000_NITS,
-                avg_pq: 1539,
-            },
-            prev_tone_mapping: false,
-            prev_knee_x: 0,
-            prev_knee_y: 0,
-            prev_num_anchors: 0,
-            prev_anchors: [0; MAX_BEZIER_ANCHORS],
-        }
-    }
-
-    /// Resets temporal shot-hysteresis state (call on seek or stream restart).
-    pub fn reset(&mut self) {
-        self.initialized = false;
-    }
-
-    fn detect_shot_cut(&self, raw_l1: &L1Summary, meta: &Hdr10PlusMeta) -> bool {
-        if !self.initialized {
-            return true;
-        }
-        if raw_l1.avg_pq.abs_diff(self.prev_l1.avg_pq) > 128 {
-            return true;
-        }
-        if raw_l1.max_pq.abs_diff(self.prev_l1.max_pq) > 256 {
-            return true;
-        }
-        if meta.tone_mapping_flag != self.prev_tone_mapping {
-            return true;
-        }
-        if meta.tone_mapping_flag {
-            if meta.num_bezier_anchors != self.prev_num_anchors {
-                return true;
-            }
-            if meta.knee_point_x.abs_diff(self.prev_knee_x) > 64
-                || meta.knee_point_y.abs_diff(self.prev_knee_y) > 64
-            {
-                return true;
-            }
-            let n = (meta.num_bezier_anchors as usize).min(MAX_BEZIER_ANCHORS);
-            for i in 0..n {
-                if meta.bezier_anchors[i].abs_diff(self.prev_anchors[i]) > 16 {
-                    return true;
-                }
-            }
-        }
-        false
-    }
-
-    /// Converts parsed [`Hdr10PlusMeta`] into a packed Profile 8.1 CMv2.9 RPU.
-    pub fn convert_meta(
-        &mut self,
-        meta: &Hdr10PlusMeta,
-        mastering: &MasteringContext,
-        out_rpu: &mut [u8],
-    ) -> Result<Hdr10PlusConverted, Error> {
-        let raw_l1 = compute_l1(meta, mastering);
-        let is_cut = self.detect_shot_cut(&raw_l1, meta);
-
-        let l1 = if is_cut {
-            raw_l1
-        } else {
-            // 1/4 integer EMA within a stable shot to prevent OLED brightness pumping
-            let ema = |prev: u16, curr: u16| -> u16 {
-                (((prev as u32) * 3 + (curr as u32) + 2) >> 2) as u16
-            };
-            let max_pq = ema(self.prev_l1.max_pq, raw_l1.max_pq).clamp(PQ12_100_NITS, 4095);
-            let min_pq = ema(self.prev_l1.min_pq, raw_l1.min_pq).min(max_pq.saturating_sub(2));
-            let avg_pq = ema(self.prev_l1.avg_pq, raw_l1.avg_pq)
-                .clamp(min_pq.saturating_add(1), max_pq.saturating_sub(1));
-            L1Summary {
-                min_pq,
-                max_pq,
-                avg_pq,
-            }
-        };
-
-        self.initialized = true;
-        self.prev_l1 = l1;
-        self.prev_tone_mapping = meta.tone_mapping_flag;
-        self.prev_knee_x = meta.knee_point_x;
-        self.prev_knee_y = meta.knee_point_y;
-        self.prev_num_anchors = meta.num_bezier_anchors;
-        self.prev_anchors = meta.bezier_anchors;
-
-        let l2 = fit_l2_trims(meta, &l1, mastering.source_min_pq.min(4095));
-        let scene_refresh_flag = u8::from(is_cut);
-        let rpu_len = pack_p81_rpu(&l1, &l2, mastering, scene_refresh_flag, out_rpu)?;
-
-        Ok(Hdr10PlusConverted {
-            scene_refresh_flag,
-            l1,
-            l2,
-            num_l2: 2,
-            rpu_len,
-        })
-    }
-
-    /// Parses a clean (RBSP) ITU-T T.35 ST 2094-40 payload and converts it to a Profile 8.1 RPU.
-    pub fn convert_t35(
-        &mut self,
-        t35: &[u8],
-        mastering: &MasteringContext,
-        out_rpu: &mut [u8],
-    ) -> Result<Hdr10PlusConverted, Error> {
-        let meta = parse_t35(t35)?;
-        self.convert_meta(&meta, mastering, out_rpu)
-    }
-
-    /// Strips H.265 `0x00 0x00 0x03` EPB from an EBSP T.35 payload and converts it to a P8.1 RPU.
-    pub fn convert_t35_epb(
-        &mut self,
-        t35_ebsp: &[u8],
-        mastering: &MasteringContext,
-        out_rpu: &mut [u8],
-    ) -> Result<Hdr10PlusConverted, Error> {
-        let meta = parse_t35_epb(t35_ebsp)?;
-        self.convert_meta(&meta, mastering, out_rpu)
-    }
-
-    /// Parses a 27-byte CTA-861 HDR10+ HDMI VSIF payload and converts it to a Profile 8.1 RPU.
-    pub fn convert_vsif27(
-        &mut self,
-        vsif: &[u8],
-        mastering: &MasteringContext,
-        out_rpu: &mut [u8],
-    ) -> Result<Hdr10PlusConverted, Error> {
-        let meta = parse_vsif27(vsif)?;
-        self.convert_meta(&meta, mastering, out_rpu)
-    }
 }
