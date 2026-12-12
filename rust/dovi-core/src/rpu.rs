@@ -37,6 +37,7 @@ impl ParseOptions {
     }
 }
 
+#[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct RpuHeader {
     pub rpu_nal_prefix: u8,
@@ -62,6 +63,7 @@ pub struct RpuHeader {
     pub prev_vdr_rpu_id: u32,
 }
 
+#[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RpuMapping {
     pub vdr_rpu_id: u32,
@@ -117,6 +119,7 @@ impl Default for RpuMapping {
     }
 }
 
+#[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DmExtBlock {
     pub length: u32,
@@ -134,6 +137,7 @@ impl Default for DmExtBlock {
     }
 }
 
+#[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DmData {
     pub affected_dm_metadata_id: u32,
@@ -183,6 +187,7 @@ impl Default for DmData {
     }
 }
 
+#[repr(C)]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RpuParsed {
     pub header: RpuHeader,

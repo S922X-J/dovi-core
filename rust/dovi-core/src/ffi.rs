@@ -6,8 +6,18 @@ use core::slice;
 
 use crate::bitstream::strip_emulation;
 use crate::crc32::crc32_mpeg2;
-use crate::rpu::{dm_to_bytes, parse_rpu, ParseOptions};
-use crate::tm_lut::{fill_g2l_lut, fill_tm_lut_ext, l_to_pq12, pq12_to_l, DmLut, G2lMode, TrimParams};
+use crate::ctrl::{
+    build_hdr10_infoframe, build_output_dm, compute_vpp_gbr_post_matrix, pack_composer_regs,
+    pack_md_core3, rpu_to_comp_cfg, synthesize_composer, synthesize_core3,
+    synthesize_core3_tv_led_bypass, synthesize_dm_reg1, synthesize_dm_reg2, ComposerRegIpcore,
+    Core3Config, DmRegIpcore1, DmRegIpcore2, DmRegIpcore3, Hdr10InfoFrame, Hdr10Param,
+    MdRegIpcore3, RpuExtConfigFixptMain, SignalFormat, VppPostMatrix,
+};
+use crate::rpu::{dm_to_bytes, parse_rpu, DmData, ParseOptions, RpuParsed};
+use crate::tm_lut::{
+    fill_g2l_lut, fill_identity_lut, fill_tm_lut_ext, l_to_pq12, pq12_to_l, DmLut, G2lMode,
+    TrimParams,
+};
 use crate::vsvdb::{build_vsif, parse_vsvdb, vsem_pack, vsem_unpack, VsifParam, VsvdbInfo};
 
 /// Compact C-ABI summary returned by `dovi_rs_parse_rpu_summary`.
@@ -223,6 +233,209 @@ pub unsafe extern "C" fn dovi_rs_vsem_unpack(
     let dst = slice::from_raw_parts_mut(ds_out, ds_cap);
     match vsem_unpack(src, dst) {
         Ok(n) => n as i32,
+        Err(_) => -1,
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn dovi_rs_fill_identity_lut(lut: *mut DmLut) {
+    if lut.is_null() {
+        return;
+    }
+    fill_identity_lut(&mut *lut);
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn dovi_rs_synthesize_dm_reg1(
+    dm: *const DmData,
+    src_format: i32,
+    out: *mut DmRegIpcore1,
+) -> i32 {
+    if out.is_null() {
+        return -1;
+    }
+    let d = if dm.is_null() { None } else { Some(&*dm) };
+    *out = synthesize_dm_reg1(d, SignalFormat::from_i32(src_format));
+    0
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn dovi_rs_synthesize_dm_reg2(
+    osd_width: u32,
+    osd_height: u32,
+    out: *mut DmRegIpcore2,
+) -> i32 {
+    if out.is_null() {
+        return -1;
+    }
+    *out = synthesize_dm_reg2(osd_width, osd_height);
+    0
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn dovi_rs_synthesize_core3(
+    dst_format: i32,
+    use_ll_flag: bool,
+    ll_rgb_desired: bool,
+    out: *mut Core3Config,
+) -> i32 {
+    if out.is_null() {
+        return -1;
+    }
+    *out = synthesize_core3(SignalFormat::from_i32(dst_format), use_ll_flag, ll_rgb_desired, None);
+    0
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn dovi_rs_synthesize_core3_vsvdb(
+    dst_format: i32,
+    use_ll_flag: bool,
+    ll_rgb_desired: bool,
+    vsvdb: *const VsvdbInfo,
+    out: *mut Core3Config,
+) -> i32 {
+    if out.is_null() {
+        return -1;
+    }
+    let v = if vsvdb.is_null() { None } else { Some(&*vsvdb) };
+    *out = synthesize_core3(SignalFormat::from_i32(dst_format), use_ll_flag, ll_rgb_desired, v);
+    0
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn dovi_rs_build_hdr10_infoframe(
+    dm: *const DmData,
+    hdr10_in: *const Hdr10Param,
+    out: *mut Hdr10InfoFrame,
+) -> i32 {
+    if out.is_null() {
+        return -1;
+    }
+    let d = if dm.is_null() { None } else { Some(&*dm) };
+    let h = if hdr10_in.is_null() { None } else { Some(&*hdr10_in) };
+    build_hdr10_infoframe(d, h, &mut *out);
+    0
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn dovi_rs_synthesize_core3_tv_led_bypass(out: *mut Core3Config) -> i32 {
+    if out.is_null() {
+        return -1;
+    }
+    *out = synthesize_core3_tv_led_bypass();
+    0
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn dovi_rs_build_output_dm(
+    in_dm: *const DmData,
+    out_dm: *mut DmData,
+) -> i32 {
+    if out_dm.is_null() {
+        return -1;
+    }
+    let src = if in_dm.is_null() { None } else { Some(&*in_dm) };
+    build_output_dm(src, &mut *out_dm);
+    0
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn dovi_rs_dm_to_bytes(
+    dm: *const DmData,
+    out: *mut u8,
+    out_cap: usize,
+) -> i32 {
+    if dm.is_null() || out.is_null() {
+        return crate::Error::InvalidArgs.to_errno();
+    }
+    let dst = slice::from_raw_parts_mut(out, out_cap);
+    match dm_to_bytes(&*dm, dst) {
+        Ok(n) => n as i32,
+        Err(e) => e.to_errno(),
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn dovi_rs_pack_md_core3(
+    dm_bytes: *const u8,
+    dm_len: usize,
+    out: *mut MdRegIpcore3,
+) -> i32 {
+    if out.is_null() {
+        return -1;
+    }
+    let src = if dm_bytes.is_null() || dm_len == 0 {
+        &[]
+    } else {
+        slice::from_raw_parts(dm_bytes, dm_len)
+    };
+    match pack_md_core3(src, &mut *out) {
+        Ok(()) => 0,
+        Err(_) => -1,
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn dovi_rs_vpp_gbr_post_matrix(
+    dm_reg3: *const DmRegIpcore3,
+    out: *mut VppPostMatrix,
+) -> i32 {
+    if dm_reg3.is_null() || out.is_null() {
+        return -1;
+    }
+    *out = compute_vpp_gbr_post_matrix(&*dm_reg3);
+    0
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn dovi_rs_rpu_to_comp_cfg(
+    rpu: *const RpuParsed,
+    cfg: *mut RpuExtConfigFixptMain,
+) -> i32 {
+    if rpu.is_null() || cfg.is_null() {
+        return crate::Error::InvalidArgs.to_errno();
+    }
+    match rpu_to_comp_cfg(&*rpu, &mut *cfg) {
+        Ok(()) => 0,
+        Err(e) => e.to_errno(),
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn dovi_rs_pack_composer_regs(
+    cfg: *const RpuExtConfigFixptMain,
+    width: u32,
+    height: u32,
+    reg: *mut ComposerRegIpcore,
+) -> i32 {
+    if cfg.is_null() || reg.is_null() {
+        return -1;
+    }
+    match pack_composer_regs(&*cfg, width, height, &mut *reg) {
+        Ok(()) => 0,
+        Err(_) => -1,
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn dovi_rs_synthesize_composer(
+    rpu: *const RpuParsed,
+    width: u32,
+    height: u32,
+    el_enabled: bool,
+    reg: *mut ComposerRegIpcore,
+    out_el_active: *mut bool,
+) -> i32 {
+    if rpu.is_null() || reg.is_null() {
+        return -1;
+    }
+    match synthesize_composer(&*rpu, width, height, el_enabled, &mut *reg) {
+        Ok(el_active) => {
+            if !out_el_active.is_null() {
+                *out_el_active = el_active;
+            }
+            0
+        }
         Err(_) => -1,
     }
 }
