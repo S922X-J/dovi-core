@@ -1073,6 +1073,92 @@ static void test_hdr10plus_to_p81_rpu(void)
 	assert(dovi_rpu_parse(&parser, rpu1, (size_t)rlen_v,
 			      DOVI_RPU_OPT_VERIFY_CRC, &parsed) == DOVI_RPU_OK);
 	assert(parsed.dm.num_ext_blocks == 3u); /* L1 + 2xL2 */
+
+	/*
+	 * 2-window T.35 (153-bit secondary window geometry per ST 2094-40
+	 * Table 1), 1-nit target scaling (1000 -> 10000000), 0-anchor knee
+	 * (piecewise linear deg=1), and MDCV source_min/max_pq derivation
+	 * from min_lum_10000 / max_lum when source_{min,max}_pq == 0.
+	 */
+	{
+		uint8_t t35_2w[96];
+		struct dovi_hdr10plus_md md2w;
+		size_t bp = 0u;
+
+		memset(t35_2w, 0, sizeof(t35_2w));
+#define PUT_BITS(val, nbits) do { \
+		for (unsigned int _i = 0; _i < (nbits); _i++) { \
+			if (((uint32_t)(val) >> ((nbits) - 1u - _i)) & 1u) \
+				t35_2w[bp >> 3] |= (uint8_t)(1u << (7u - (bp & 7u))); \
+			bp++; \
+		} \
+	} while (0)
+		PUT_BITS(0xb5u, 8);
+		PUT_BITS(0x003cu, 16);
+		PUT_BITS(0x0001u, 16);
+		PUT_BITS(0x04u, 8);
+		PUT_BITS(0x01u, 8);        /* app_ver = 1 */
+		PUT_BITS(2u, 2);           /* num_windows = 2 */
+		/* Window 1 geometry: exactly 153 bits (4*16+2*16+8+3*16+1) */
+		for (unsigned int i = 0; i < 9u; i++)
+			PUT_BITS(0x1234u, 16);
+		PUT_BITS(0x55u, 8);
+		PUT_BITS(1u, 1);
+		PUT_BITS(1000u, 27);       /* 1000 nits in 1-nit units -> 10000000 */
+		PUT_BITS(0u, 1);           /* targeted_actual_peak_flag = 0 */
+		/* Window 0 luminance */
+		PUT_BITS(40000u, 17);      /* 4000 nits */
+		PUT_BITS(38000u, 17);
+		PUT_BITS(36000u, 17);
+		PUT_BITS(5000u, 17);       /* avg = 500 nits */
+		PUT_BITS(1u, 4);           /* 1 distribution entry */
+		PUT_BITS(99u, 7);
+		PUT_BITS(40000u, 17);
+		PUT_BITS(0u, 10);          /* fraction_bright_pixels */
+		/* Window 1 luminance */
+		PUT_BITS(20000u, 17);
+		PUT_BITS(20000u, 17);
+		PUT_BITS(20000u, 17);
+		PUT_BITS(2000u, 17);
+		PUT_BITS(0u, 4);
+		PUT_BITS(0u, 10);
+		PUT_BITS(0u, 1);           /* mastering_actual_peak_flag = 0 */
+		/* Window 0 tone mapping: 0-anchor knee (deg=1) */
+		PUT_BITS(1u, 1);           /* tone_mapping_flag = 1 */
+		PUT_BITS(1200u, 12);       /* knee_x */
+		PUT_BITS(600u, 12);        /* knee_y (non-identity slope!) */
+		PUT_BITS(0u, 4);           /* num_anchors = 0 */
+		PUT_BITS(0u, 1);           /* color_sat_flag = 0 */
+		/* Window 1 tone mapping */
+		PUT_BITS(0u, 1);
+		PUT_BITS(0u, 1);
+#undef PUT_BITS
+		assert(dovi_hdr10plus_parse_t35(t35_2w, (bp + 7u) >> 3, &md2w) == 0);
+		assert(md2w.target_display_max_lum_0001 == 10000000u);
+		assert(md2w.maxscl_01[0] == 40000u && md2w.avg_maxrgb_01 == 5000u);
+		assert(md2w.tone_mapping_flag && md2w.num_anchors == 0u);
+		assert(md2w.knee_x_12 == 1200u && md2w.knee_y_12 == 600u);
+
+		/* Only SEI 137 min_lum_10000 / max_lum populated (source_*_pq = 0) */
+		md2w.has_mdcv = true;
+		md2w.min_lum_10000 = 50u;   /* 0.005 nit -> ~62 PQ12 */
+		md2w.max_lum = 4000u;       /* 4000 nit -> ~3696 PQ12 */
+		dovi_hdr10plus_ctx_init(&hctx);
+		int rlen_2w = dovi_hdr10plus_to_rpu(&hctx, &md2w, rpu1, sizeof(rpu1));
+		assert(rlen_2w > 40);
+		assert(dovi_rpu_parse(&parser, rpu1, (size_t)rlen_2w,
+				      DOVI_RPU_OPT_VERIFY_CRC, &parsed) == DOVI_RPU_OK);
+		/* Derived source_min_pq (~62) and source_max_pq (~3696) */
+		assert(parsed.dm.source_min_pq >= 55u && parsed.dm.source_min_pq <= 70u);
+		assert(parsed.dm.source_max_pq >= 3690u && parsed.dm.source_max_pq <= 3705u);
+		/* 0-anchor knee must produce non-neutral L2 trim */
+		assert(parsed.dm.ext_blocks[1].level == 2u);
+		uint16_t l2_slope = ((uint16_t)parsed.dm.ext_blocks[1].payload[2] << 8) |
+				    parsed.dm.ext_blocks[1].payload[3];
+		uint16_t l2_offset = ((uint16_t)parsed.dm.ext_blocks[1].payload[4] << 8) |
+				     parsed.dm.ext_blocks[1].payload[5];
+		assert(l2_slope != 2048u || l2_offset != 2048u);
+	}
 }
 
 int main(void)

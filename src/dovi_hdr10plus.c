@@ -234,16 +234,18 @@ int dovi_hdr10plus_parse_t35(const uint8_t *buf, size_t len,
 	if (num_win < 1u || num_win > 3u)
 		return DOVI_RPU_ERR_RANGE;
 
-	/* Skip optional extra window geometry headers (num_win - 1) */
+	/* Skip optional extra window geometry headers (ST 2094-40 Table 1: 153 bits each) */
 	for (w = 1u; w < num_win; w++) {
-		br_skip(&br, 16u * 8u + 1u);
-		if (br_read_u(&br, 1))
-			br_skip(&br, 16u * 4u + 8u * 2u + 16u);
+		br_skip(&br, 153u);
 		if (br.error)
 			return DOVI_RPU_ERR_TRUNCATED;
 	}
 
 	out->target_display_max_lum_0001 = br_read_u(&br, 27);
+	/* Normalize encoders emitting 1 cd/m^2 units (e.g. 400/1000) to 0.0001 cd/m^2 */
+	if (out->target_display_max_lum_0001 > 0u &&
+	    out->target_display_max_lum_0001 <= 10000u)
+		out->target_display_max_lum_0001 *= 10000u;
 	if (br_read_u(&br, 1)) {
 		uint32_t rows = br_read_u(&br, 5);
 		uint32_t cols = br_read_u(&br, 5);
@@ -565,7 +567,7 @@ static void fit_bezier_to_l2(const struct dovi_hdr10plus_md *md,
 		out->sat_gain = (uint16_t)clamp_s32(2048 + ds, 0, 4095);
 	}
 
-	if (!md->tone_mapping_flag || md->num_anchors == 0u)
+	if (!md->tone_mapping_flag)
 		return;
 
 	deg = (unsigned int)md->num_anchors + 1u; /* endpoints 0 and 1 + anchors */
@@ -662,9 +664,23 @@ int dovi_hdr10plus_to_rpu(struct dovi_hdr10plus_ctx *ctx,
 	if (!md || !out || out_cap < 32u)
 		return DOVI_RPU_ERR_ARGS;
 
-	src_min_pq = md->has_mdcv ? md->source_min_pq : 62u;    /* ~0.005 nit */
-	src_max_pq = (md->has_mdcv && md->source_max_pq >= 2081u)
-		     ? md->source_max_pq : 3079u;               /* 1000 nit */
+	if (md->has_mdcv) {
+		src_min_pq = md->source_min_pq;
+		if (src_min_pq == 0u && md->min_lum_10000 > 0u)
+			src_min_pq = pq12_from_0001_nits(md->min_lum_10000);
+
+		src_max_pq = md->source_max_pq;
+		if (src_max_pq < 2081u && md->max_lum > 0u) {
+			uint16_t derived = pq12_from_01_nits((uint32_t)md->max_lum * 10u);
+
+			src_max_pq = (derived > 2081u) ? derived : 2081u;
+		}
+		if (src_max_pq < 2081u)
+			src_max_pq = 3079u;
+	} else {
+		src_min_pq = 62u;   /* ~0.005 nit */
+		src_max_pq = 3079u; /* 1000 nit */
+	}
 
 	compute_l1_pq12(md, src_min_pq, &min_pq, &max_pq, &avg_pq);
 
