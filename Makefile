@@ -11,8 +11,8 @@ else
   SHFLAGS := -shared -fPIC
 endif
 
-SRCS := src/dovi_rpu.c src/dovi_ctrl.c
-HDRS := include/dovi_abi.h include/dovi_rpu.h include/dovi_ctrl.h
+SRCS := src/dovi_rpu.c src/dovi_ctrl.c src/dovi_hdr10plus.c
+HDRS := include/dovi_abi.h include/dovi_rpu.h include/dovi_ctrl.h include/dovi_hdr10plus.h
 
 .PHONY: all test clean
 
