@@ -1,7 +1,0 @@
-{
-  "database": "dolt",
-  "backend": "dolt",
-  "dolt_mode": "embedded",
-  "dolt_database": "dovi_ko_reverse_eng",
-  "project_id": "7289e878-eb5d-45fd-9b37-6293cf7e02f1"
-}
