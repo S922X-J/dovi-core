@@ -16,8 +16,8 @@ modern mainline Linux alongside `../linux-ugoos-am6b`.
 - Separate directly observed behavior (disassembly, runtime readings, test
   vectors) from hypotheses or inferred behavior.
 - When authoring, reviewing, or preparing Linux kernel integration patches for
-  `../linux-ugoos-am6b`, load the installed **`linux-kernel-dev`** skill
-  (`~/.gemini/config/skills/linux-kernel-dev/SKILL.md`) and follow upstream
+  `../linux-ugoos-am6b`, load the **`linux-kernel-dev`** skill via
+  `domain-runbooks` (`~/.agents/knowledge/skills/linux-kernel-dev/SKILL.md`) and follow upstream
   `Documentation/process/coding-assistants.rst` and `generated-content.rst`
   (human-only `Signed-off-by:`, accurate `Assisted-by:`, and explicit disclosure
   of untested/unverified paths).
